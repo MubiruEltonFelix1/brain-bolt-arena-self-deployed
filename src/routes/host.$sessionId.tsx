@@ -8,7 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { HostShell } from "@/components/host-shell";
 import { TEAM_COLORS } from "@/lib/game";
 import { toast } from "sonner";
-import { toastError } from "@/lib/errors";
+import { logActionError, safeErrorMessage, toastError } from "@/lib/errors";
+import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { QRCodeSVG } from "qrcode.react";
 import { QuestionIntro } from "@/components/QuestionIntro";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -36,14 +37,24 @@ import {
 
 export const Route = createFileRoute("/host/$sessionId")({
   component: HostControl,
-  errorComponent: () => (
-    <LiveScreenState
-      spinner={false}
-      title="Control room disconnected"
-      message="The game keeps running on our servers. Reconnect to regain the controls."
-      action={{ label: "RECONNECT", onClick: () => window.location.reload() }}
-    />
-  ),
+  errorComponent: ({ error }) => {
+    // Surface the real error to the operator instead of masking it behind a
+    // generic "Control room disconnected" screen. The game keeps running
+    // server-side; this screen only means this browser lost its view of it.
+    logActionError(error, "control room error boundary");
+    reportLovableError(error, {
+      source: "control_room",
+      route: window.location.pathname,
+    });
+    return (
+      <LiveScreenState
+        spinner={false}
+        title="Control room disconnected"
+        message={safeErrorMessage(error)}
+        action={{ label: "RECONNECT", onClick: () => window.location.reload() }}
+      />
+    );
+  },
 });
 
 type Session = {
