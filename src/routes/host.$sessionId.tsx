@@ -843,96 +843,15 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
-  if (!session) {
-    return (
-      <HostShell path={`/host/${sessionId}`}>
-        {loadFailed ? (
-          <LiveScreenState
-            spinner={false}
-            title="Can't load this game"
-            message="The game keeps running on our servers even while this screen is disconnected."
-            action={{
-              label: "RETRY",
-              onClick: () => {
-                setLoadFailed(false);
-                void load();
-              },
-            }}
-          />
-        ) : (
-          <LiveScreenState
-            title={connStatus === "offline" ? "Waiting for connection" : "Loading control room"}
-            message={
-              connStatus === "offline"
-                ? "You appear to be offline. We'll reconnect automatically."
-                : undefined
-            }
-          />
-        )}
-      </HostShell>
-    );
-  }
-
-  async function createTeam() {
-    const name = prompt("Team name?");
-    if (!name) return;
-    const color = TEAM_COLORS[teams.length % TEAM_COLORS.length];
-    await supabase.from("teams").insert({ session_id: sessionId, name, color });
-  }
-  // Phase 9D.2 P0-D: one statement replaces the per-participant UPDATE loop.
-  async function autoAssignTeams() {
-    if (teams.length === 0) return toast.error("Create teams first");
-    const { data, error } = await (supabase.rpc as any)("auto_assign_teams", { p_session_id: sessionId });
-    if (error) {
-      toastError(error, { context: "autoAssignTeams (auto_assign_teams)" });
-      return;
-    }
-    const row = Array.isArray(data) ? data[0] : data;
-    const assigned = row?.assignments ?? 0;
-    if (assigned === 0) {
-      toast.error("Everyone already has a team");
-      return;
-    }
-    toast.success(`Assigned ${assigned} player${assigned === 1 ? "" : "s"} to teams`);
-    // Team flag changes are not part of the answer-activity broadcast; refresh explicitly.
-    void refetchParticipants();
-  }
-
+  // Keyboard shortcuts must be subscribed on the loading render too. This used
+  // to sit below the `!session` return, so the first paint (no session) ran
+  // fewer hooks than the paint after load() resolved — React then threw
+  // "Rendered more hooks than during the previous render" and the route error
+  // boundary replaced the control room with "Control room disconnected".
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const joinUrl = origin ? joinUrlFor(origin, session.code) : "";
-  const totalVotes = roundStats.reduce((s, r) => s + r.vote_count, 0);
-  const isLastRound = currentIndex + 1 >= totalRounds;
+  const joinUrl = session && origin ? joinUrlFor(origin, session.code) : "";
+  const inLobby = session?.status === "lobby";
 
-  const layout = lobbyLayout(viewportWidth);
-  const inLobby = session.status === "lobby";
-  const stateCopy = gameState(session.status, isPaused);
-  // Once the game is under way, an expired host session must not navigate away
-  // from the control room. The gate degrades to a banner instead.
-  const gameInProgress = session.status === "active" || session.status === "question_results";
-
-  function copyJoinLink() {
-    if (!joinUrl) return;
-    navigator.clipboard.writeText(joinUrl).then(
-      () => {
-        setLinkCopied(true);
-        window.setTimeout(() => setLinkCopied(false), 2000);
-      },
-      () => toast.error("Couldn't copy the link. Select it and copy manually."),
-    );
-  }
-
-  function toggleFullscreen() {
-    if (typeof document === "undefined") return;
-    if (document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => undefined);
-    } else {
-      void document.documentElement.requestFullscreen().catch(() => {
-        toast.error("This browser blocked fullscreen. Press F11 instead.");
-      });
-    }
-  }
-
-  // Host keyboard shortcuts — disabled while typing or when a confirmation/QR modal is open.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1001,6 +920,92 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
+
+  if (!session) {
+    return (
+      <HostShell path={`/host/${sessionId}`}>
+        {loadFailed ? (
+          <LiveScreenState
+            spinner={false}
+            title="Can't load this game"
+            message="The game keeps running on our servers even while this screen is disconnected."
+            action={{
+              label: "RETRY",
+              onClick: () => {
+                setLoadFailed(false);
+                void load();
+              },
+            }}
+          />
+        ) : (
+          <LiveScreenState
+            title={connStatus === "offline" ? "Waiting for connection" : "Loading control room"}
+            message={
+              connStatus === "offline"
+                ? "You appear to be offline. We'll reconnect automatically."
+                : undefined
+            }
+          />
+        )}
+      </HostShell>
+    );
+  }
+
+  async function createTeam() {
+    const name = prompt("Team name?");
+    if (!name) return;
+    const color = TEAM_COLORS[teams.length % TEAM_COLORS.length];
+    await supabase.from("teams").insert({ session_id: sessionId, name, color });
+  }
+  // Phase 9D.2 P0-D: one statement replaces the per-participant UPDATE loop.
+  async function autoAssignTeams() {
+    if (teams.length === 0) return toast.error("Create teams first");
+    const { data, error } = await (supabase.rpc as any)("auto_assign_teams", { p_session_id: sessionId });
+    if (error) {
+      toastError(error, { context: "autoAssignTeams (auto_assign_teams)" });
+      return;
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    const assigned = row?.assignments ?? 0;
+    if (assigned === 0) {
+      toast.error("Everyone already has a team");
+      return;
+    }
+    toast.success(`Assigned ${assigned} player${assigned === 1 ? "" : "s"} to teams`);
+    // Team flag changes are not part of the answer-activity broadcast; refresh explicitly.
+    void refetchParticipants();
+  }
+
+  const totalVotes = roundStats.reduce((s, r) => s + r.vote_count, 0);
+  const isLastRound = currentIndex + 1 >= totalRounds;
+
+  const layout = lobbyLayout(viewportWidth);
+  const stateCopy = gameState(session.status, isPaused);
+  // Once the game is under way, an expired host session must not navigate away
+  // from the control room. The gate degrades to a banner instead.
+  const gameInProgress = session.status === "active" || session.status === "question_results";
+
+  function copyJoinLink() {
+    if (!joinUrl) return;
+    navigator.clipboard.writeText(joinUrl).then(
+      () => {
+        setLinkCopied(true);
+        window.setTimeout(() => setLinkCopied(false), 2000);
+      },
+      () => toast.error("Couldn't copy the link. Select it and copy manually."),
+    );
+  }
+
+  function toggleFullscreen() {
+    if (typeof document === "undefined") return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    } else {
+      void document.documentElement.requestFullscreen().catch(() => {
+        toast.error("This browser blocked fullscreen. Press F11 instead.");
+      });
+    }
+  }
 
   return (
     <HostShell title="Host" gateSuspended={gameInProgress}>
