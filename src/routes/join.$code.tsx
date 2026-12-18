@@ -4,8 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { TEAM_COLORS } from "@/lib/game";
 import { getParticipant, saveParticipant } from "@/lib/participant-storage";
 import { BrandBanner } from "@/components/BrandBanner";
-import { AvatarPicker } from "@/components/AvatarPicker";
+import { InlineAvatarPicker3d } from "@/components/lobby/InlineAvatarPicker3d";
 import { DEFAULT_AVATAR_ID } from "@/lib/avatar";
+import { AVATARS3D } from "@/lib/avatar3d";
 import type { BrandingProfile } from "@/lib/branding";
 import { toast } from "sonner";
 import { toastError, logActionError } from "@/lib/errors";
@@ -44,7 +45,7 @@ function JoinPage() {
   const [teams, setTeams] = useState<Team[]>([]);
   const [nickname, setNickname] = useState("");
   const [teamId, setTeamId] = useState<string | null>(null);
-  const [avatarId, setAvatarId] = useState<string>(DEFAULT_AVATAR_ID);
+  const [avatarId, setAvatarId] = useState<string>(AVATARS3D[0]?.id ?? DEFAULT_AVATAR_ID);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<"network" | "missing" | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -192,7 +193,7 @@ function JoinPage() {
 
           <div className="space-y-2">
             <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/60">Pick your champion</p>
-            <AvatarPicker value={avatarId} onChange={setAvatarId} columns={5} />
+            <InlineAvatarPicker3d value={avatarId} onChange={setAvatarId} />
           </div>
 
           {session.team_mode && (
