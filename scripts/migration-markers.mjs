@@ -804,5 +804,17 @@ export function createMarkers({ q, yes }) {
         "prepare_competition_session_internal sets presentation_mode and section_snapshot (Phase 12 competition RPC snapshot)",
       applied: () => fnBodyLike("prepare_competition_session_internal", "section_snapshot"),
     },
+    {
+      file: "20261010000000_open_hosting_setting.sql",
+      marker:
+        "platform_settings.open_hosting_enabled + admin_set_open_hosting + is_open_hosting_enabled wired into host gates",
+      applied: () =>
+        colExists("platform_settings", "open_hosting_enabled") &&
+        fnExists("is_open_hosting_enabled") &&
+        fnExists("admin_set_open_hosting") &&
+        fnBodyLike("is_authorized_host", "is_open_hosting_enabled") &&
+        fnBodyLike("enforce_host_authorization", "is_open_hosting_enabled") &&
+        fnBodyLike("can", "is_open_hosting_enabled"),
+    },
   ];
 }

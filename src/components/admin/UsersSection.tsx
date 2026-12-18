@@ -1,9 +1,9 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toastError, logActionError } from "@/lib/errors";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 
 type AdminUser = {
   id: string;
@@ -165,6 +165,8 @@ export function UsersSection() {
         </div>
       </div>
 
+      <OpenHostingPanel />
+
       <HostRequestsPanel onChange={load} loading={loading} />
 
       <div className="border border-border">
@@ -191,6 +193,106 @@ export function UsersSection() {
             />
           ))
         )}
+      </div>
+    </div>
+  );
+}
+
+function OpenHostingPanel() {
+  const [enabled, setEnabled] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const { data, error } = await supabase
+        .from("platform_settings" as never)
+        .select("open_hosting_enabled")
+        .eq("id", 1)
+        .maybeSingle();
+      if (!active) return;
+      if (error) {
+        setUnavailable(true);
+        setLoading(false);
+        return;
+      }
+      setEnabled(
+        (data as { open_hosting_enabled?: boolean } | null)?.open_hosting_enabled === true,
+      );
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function toggle(next: boolean) {
+    const prev = enabled;
+    setEnabled(next);
+    setSaving(true);
+    const { error } = await supabase.rpc(
+      "admin_set_open_hosting" as never,
+      { p_enabled: next } as never,
+    );
+    setSaving(false);
+    if (error) {
+      setEnabled(prev);
+      toastError(error, { context: "admin set open hosting" });
+      return;
+    }
+    toast.success(
+      next
+        ? "Open hosting enabled — all signed-in users can now host"
+        : "Open hosting disabled — individual approval required",
+    );
+  }
+
+  return (
+    <div
+      className={`border bg-card p-4 flex items-center justify-between gap-4 flex-wrap ${
+        enabled ? "border-volt/30" : "border-border"
+      }`}
+    >
+      <div className="space-y-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <p className="font-mono text-[10px] uppercase tracking-widest text-volt">
+            Platform hosting access
+          </p>
+          <span
+            className={`font-mono text-[10px] uppercase px-2 py-0.5 border ${
+              enabled
+                ? "border-volt/30 bg-volt/10 text-volt"
+                : "border-amber-spark/30 bg-amber-spark/15 text-amber-spark"
+            }`}
+          >
+            {loading ? "Loading..." : enabled ? "Open to all users" : "Approval required"}
+          </span>
+        </div>
+        <p className="font-display text-xl italic uppercase">Accept all users to host</p>
+        <p className="font-mono text-xs text-foreground/60">
+          {unavailable
+            ? "Apply the open-hosting database migration to enable this switch."
+            : enabled
+              ? "Every signed-in user can create quizzes and start live sessions without waiting for approval or consuming credits."
+              : "Only admins, host-role users, and users with an active authorization can start live sessions."}
+        </p>
+      </div>
+      <div className="flex items-center gap-3 shrink-0">
+        <label
+          htmlFor="open-hosting-switch"
+          className="font-mono text-xs uppercase text-foreground/70 cursor-pointer"
+        >
+          {enabled ? "On" : "Off"}
+        </label>
+        <Switch
+          id="open-hosting-switch"
+          checked={enabled}
+          disabled={loading || saving || unavailable}
+          onCheckedChange={toggle}
+          aria-label="Accept all users to host"
+        />
       </div>
     </div>
   );

@@ -1,15 +1,11 @@
 // Brain Bolt — unified quiz creation entry point.
 //
-// One coherent workflow: Source → Quiz Brief → Preparation → Review → Quiz Editor.
-//
-// Entry options:
-//   * Blank Quiz — create an empty quiz and open the editor (replaces "+ NEW QUIZ")
-//   * From a Topic — topic text + brief config → topic-based prep job → /create/$jobId
-//   * From Material — document upload → existing /prep/new flow (unchanged)
-//   * From Existing Questions — deferred (Question Bank not yet implemented)
-//
-// Hosts never need to create an empty quiz before starting. The quiz is
-// created implicitly when the draft is published to /quizzes/$id.
+// Fast creation paths:
+//   * Quick Start Templates — 1-click ready-to-edit / ready-to-play starter quizzes
+//   * Blank Quiz — tailored fast setup (title, default round timer, layout)
+//   * Quick Paste — paste from spreadsheets (TSV) or plain-text Q&A blocks
+//   * From a Topic — topic text + brief config → AI topic prep → /create/$jobId
+//   * From Material — direct signed upload + validation → /create/$jobId
 
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -27,13 +23,24 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { prepCreateTopicJob } from "@/lib/api/prep-topic.functions";
-import { prepSetBlueprint } from "@/lib/api/prep.functions";
+import {
+  PREP_MAX_FILE_SIZE,
+  prepConfirmUpload,
+  prepSetBlueprint,
+  prepUploadDocument,
+} from "@/lib/api/prep.functions";
+import { parseQuickQuestions } from "@/lib/quiz/quick-parse";
+import { createQuizFromQuickPaste, createQuizFromTemplate } from "@/lib/quiz/clone-and-seed";
+import { STARTER_TEMPLATES, type StarterTemplate } from "@/lib/quiz/templates";
+import type { QuestionFlow } from "@/lib/quiz/sections";
 import { toastError } from "@/lib/errors";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/create")({
   component: CreateQuiz,
 });
 
+type SourceId = "blank" | "paste" | "topic" | "material";
 type Difficulty = "easy" | "medium" | "hard";
 
 type Brief = {
@@ -52,57 +59,112 @@ const DEFAULT_BRIEF: Brief = {
   instructions: "",
 };
 
-const SOURCE_TYPES = {
-  blank: {
-    id: "blank" as const,
+const SOURCE_CARDS: Array<{
+  id: SourceId;
+  label: string;
+  badge: string;
+  description: string;
+  icon: string;
+}> = [
+  {
+    id: "blank",
     label: "Blank Quiz",
-    description:
-      "Create an empty quiz and add questions yourself in the editor.",
+    badge: "Fastest manual",
+    description: "Pick a title, default timer, and layout — jump straight into the editor.",
     icon: "📝",
   },
-  topic: {
-    id: "topic" as const,
+  {
+    id: "paste",
+    label: "Quick Paste",
+    badge: "Sheets / Text",
+    description: "Paste rows from Google Sheets, Excel, or plain-text Q&A to build in seconds.",
+    icon: "📋",
+  },
+  {
+    id: "topic",
     label: "From a Topic",
-    description:
-      "Describe what the quiz should cover. Brain Bolt AI drafts questions from the topic.",
+    badge: "AI draft",
+    description: "Describe a topic and difficulty. Brain Bolt AI drafts questions for review.",
     icon: "💡",
   },
-  material: {
-    id: "material" as const,
+  {
+    id: "material",
     label: "From Material",
-    description:
-      "Upload a PDF or image. Brain Bolt reads it and drafts source-grounded questions.",
+    badge: "PDF / Image",
+    description: "Upload a PDF or slide image directly. Brain Bolt reads it and drafts questions.",
     icon: "📄",
   },
-  bank: {
-    id: "bank" as const,
-    label: "From Existing Questions",
-    description: "Build from your Question Bank. (Coming soon — not yet implemented.)",
-    icon: "🏦",
-    disabled: true,
-  },
-} as const;
+];
 
 const ALL_TYPES = ["mcq", "true_false", "number", "type", "ordering", "feedback", "map_pin"];
+const TIME_PRESETS = [10, 15, 20, 30, 45];
+const COUNT_PRESETS = [5, 10, 15, 20];
+const TOPIC_CHIPS = [
+  { label: "Cybersecurity Basics", topic: "Phishing awareness, strong passwords, and MFA best practices" },
+  { label: "World Geography", topic: "World capitals, famous landmarks, and physical geography" },
+  { label: "Science & Tech", topic: "Space exploration, computing history, and everyday physics" },
+  { label: "Team Onboarding", topic: "Remote collaboration, agile ceremonies, and communication norms" },
+];
+const ACCEPTED_MATERIAL_EXTS = [".pdf", ".png", ".jpg", ".jpeg", ".webp"];
+
+function fileExt(name: string): string {
+  const idx = name.lastIndexOf(".");
+  return idx >= 0 ? name.slice(idx).toLowerCase() : "";
+}
 
 function CreateQuiz() {
   const navigate = useNavigate();
   const { user } = useAuthUser();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [source, setSource] = useState<"blank" | "topic" | "material" | "bank" | null>(null);
+
+  const [source, setSource] = useState<SourceId | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  // Shared / AI brief state
   const [brief, setBrief] = useState<Brief>({ ...DEFAULT_BRIEF });
   const [topic, setTopic] = useState("");
+
+  // Blank quiz state
+  const [blankTime, setBlankTime] = useState(20);
+  const [blankFlow, setBlankFlow] = useState<QuestionFlow>("flat");
+  const [seedStarterQuestion, setSeedStarterQuestion] = useState(true);
+
+  // Quick paste state
+  const [pasteText, setPasteText] = useState("");
+  const [pasteTime, setPasteTime] = useState(20);
+
+  // Material upload state
   const [file, setFile] = useState<File | null>(null);
+  const [uploadStage, setUploadStage] = useState<string | null>(null);
+
+  // Submission state
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [templateBusyId, setTemplateBusyId] = useState<string | null>(null);
+
+  const updateBrief = useCallback((patch: Partial<Brief>) => {
+    setBrief((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  useEffect(() => {
+    if (source) setDialogOpen(true);
+  }, [source]);
+
+  const toggleType = useCallback((t: string) => {
+    setBrief((prev) => ({
+      ...prev,
+      types: prev.types.includes(t) ? prev.types.filter((x) => x !== t) : [...prev.types, t],
+    }));
+  }, []);
+
+  const parsedPaste = source === "paste" ? parseQuickQuestions(pasteText) : null;
 
   if (!user) {
     return (
       <HostShell>
         <div className="max-w-3xl mx-auto px-6 py-10 space-y-4">
           <p className="font-mono text-xs uppercase tracking-widest text-pink-shock">Sign in</p>
-          <p className="text-foreground/70">Sign in to create a quiz with AI preparation.</p>
+          <p className="text-foreground/70">Sign in to create a quiz.</p>
           <Link
             to="/dashboard"
             className="inline-block border border-border px-4 py-2 font-mono text-xs uppercase hover:border-volt hover:text-volt transition-colors"
@@ -114,24 +176,118 @@ function CreateQuiz() {
     );
   }
 
-  const updateBrief = useCallback(
-    (patch: Partial<Brief>) => {
-      setBrief((prev) => ({ ...prev, ...patch }));
-    },
-    [],
-  );
+  function resetDialogState() {
+    setDialogOpen(false);
+    setSource(null);
+    setUploadError(null);
+    setUploadStage(null);
+    setBrief({ ...DEFAULT_BRIEF });
+    setTopic("");
+    setFile(null);
+    setPasteText("");
+    setPasteTime(20);
+    setBlankTime(20);
+    setBlankFlow("flat");
+    setSeedStarterQuestion(true);
+  }
 
-  // Open the brief dialog whenever a source is selected.
-  useEffect(() => {
-    if (source) setDialogOpen(true);
-  }, [source]);
+  async function launchTemplate(template: StarterTemplate) {
+    if (!user || templateBusyId) return;
+    setTemplateBusyId(template.id);
+    const { quizId, error } = await createQuizFromTemplate(user.id, template);
+    setTemplateBusyId(null);
+    if (error || !quizId) {
+      toastError(error, { context: "create quiz from template", fallback: "Couldn't create quiz." });
+      return;
+    }
+    toast.success(`"${template.name}" ready`);
+    navigate({ to: "/quizzes/$id", params: { id: quizId } });
+  }
 
-  const toggleType = useCallback((t: string) => {
-    setBrief((prev) => ({
-      ...prev,
-      types: prev.types.includes(t) ? prev.types.filter((x) => x !== t) : [...prev.types, t],
-    }));
-  }, []);
+  async function startBlankQuiz(e?: React.FormEvent) {
+    e?.preventDefault();
+    const title = brief.title.trim();
+    if (!title) {
+      setUploadError("Give your quiz a title first.");
+      return;
+    }
+    setCreating(true);
+    setUploadError(null);
+    try {
+      const { data, error } = await supabase
+        .from("quizzes")
+        .insert({
+          owner_principal_id: user!.id,
+          title,
+          time_per_question: blankTime,
+          question_flow: blankFlow,
+        } as never)
+        .select("id")
+        .single();
+      if (error || !data) {
+        setUploadError("Couldn't create the quiz. Try again.");
+        return;
+      }
+
+      if (seedStarterQuestion) {
+        await supabase.from("questions").insert({
+          quiz_id: data.id,
+          text: "Question 1",
+          options: ["Option A", "Option B", "Option C", "Option D"],
+          correct_index: 0,
+          position: 0,
+          point_value: 1000,
+          question_type: "mcq",
+          image_url: null,
+          double_points: false,
+          max_distance_km: 5000,
+        } as never);
+      }
+
+      setDialogOpen(false);
+      navigate({ to: "/quizzes/$id", params: { id: data.id } });
+    } catch (err) {
+      console.error("[create/blank] failed", err);
+      setUploadError("Couldn't create the quiz. Try again.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function startQuickPasteQuiz() {
+    const title = brief.title.trim();
+    if (!title) {
+      setUploadError("Give your quiz a title first.");
+      return;
+    }
+    if (!parsedPaste || parsedPaste.questions.length === 0) {
+      setUploadError("Paste at least one valid question before creating.");
+      return;
+    }
+    setCreating(true);
+    setUploadError(null);
+    try {
+      const { quizId, error } = await createQuizFromQuickPaste(user!.id, {
+        title,
+        timePerQuestion: pasteTime,
+        questions: parsedPaste.questions,
+      });
+      if (error || !quizId) {
+        setUploadError("Couldn't create the quiz. Try again.");
+        return;
+      }
+      toast.success(
+        `Created "${title}" with ${parsedPaste.questions.length} question${parsedPaste.questions.length === 1 ? "" : "s"}`,
+      );
+      setDialogOpen(false);
+      navigate({ to: "/quizzes/$id", params: { id: quizId } });
+    } catch (err) {
+      console.error("[create/paste] failed", err);
+      setUploadError("Couldn't create the quiz. Try again.");
+    } finally {
+      setCreating(false);
+    }
+  }
 
   async function startTopicPrep() {
     if (!topic.trim()) {
@@ -154,20 +310,19 @@ function CreateQuiz() {
             ? "You're not allowed to start a preparation job."
             : started.error === "over_limit"
               ? "AI preparation is temporarily unavailable."
-            : "Couldn't start the preparation. Try again.",
+              : "Couldn't start the preparation. Try again.",
         );
         return;
       }
 
-      // Save the quiz brief (blueprint) on the job.
       const confirmed = await prepSetBlueprint({
         data: {
           jobId: started.jobId,
-          title: brief.title || "Quiz",
+          title: brief.title.trim() || "Quiz",
           difficulty: brief.difficulty,
           questionCount: brief.questionCount,
-          types: brief.types as any,
-          includedPageNumbers: [1], // topic-based: single synthetic source
+          types: brief.types as never,
+          includedPageNumbers: [1],
           instructions: brief.instructions || undefined,
         },
       });
@@ -182,174 +337,579 @@ function CreateQuiz() {
 
       setDialogOpen(false);
       navigate({ to: `/create/$jobId`, params: { jobId: started.jobId } });
-    } catch (e) {
-      console.error("[create/topic] failed", e);
+    } catch (err) {
+      console.error("[create/topic] failed", err);
       setUploadError("Couldn't start the preparation. Try again.");
     } finally {
       setCreating(false);
     }
   }
 
-  function startMaterialPrep() {
+  function onMaterialFileChange(f: File | null) {
+    setUploadError(null);
+    if (!f) {
+      setFile(null);
+      return;
+    }
+    if (!ACCEPTED_MATERIAL_EXTS.includes(fileExt(f.name))) {
+      setFile(null);
+      setUploadError("Unsupported file type. Upload a PDF, PNG, JPEG, or WebP.");
+      return;
+    }
+    if (f.size > PREP_MAX_FILE_SIZE) {
+      setFile(null);
+      setUploadError("File exceeds the 25 MB limit.");
+      return;
+    }
+    setFile(f);
+  }
+
+  async function startMaterialPrep() {
     if (!file) {
       setUploadError("Choose a PDF or image to upload.");
       return;
     }
-    // Documents go through the existing /prep/new flow, which handles
-    // signed upload, validation, extraction, OCR, and content mapping.
-    // The brief is configured on the job page at the host_blueprint stage.
-    setDialogOpen(false);
-    navigate({ to: "/prep/new" });
-  }
-
-  async function startBlankQuiz() {
-    if (!brief.title) {
-      setUploadError("Give your quiz a title first.");
+    if (!ACCEPTED_MATERIAL_EXTS.includes(fileExt(file.name))) {
+      setUploadError("Unsupported file type. Upload a PDF, PNG, JPEG, or WebP.");
       return;
     }
     setCreating(true);
     setUploadError(null);
     try {
-      const { data, error } = await supabase
-        .from("quizzes")
-        .insert({ owner_principal_id: user!.id, title: brief.title } as never)
-        .select("id")
-        .single();
-      if (error || !data) {
-        setUploadError("Couldn't create the quiz. Try again.");
+      setUploadStage("Requesting upload slot...");
+      const started = await prepUploadDocument({
+        data: { fileName: file.name, mimeType: file.type },
+      });
+      if (started.error || !started.uploadUrl || !started.jobId) {
+        setUploadError(
+          started.error === "not_authorized"
+            ? "You're not allowed to start a preparation job."
+            : started.error === "over_limit"
+              ? "AI preparation is temporarily unavailable."
+              : "Couldn't start the upload. Try again.",
+        );
         return;
       }
+
+      setUploadStage("Uploading file...");
+      const putRes = await fetch(started.uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type },
+      });
+      if (!putRes.ok) {
+        setUploadError("The file upload failed. Try again.");
+        return;
+      }
+
+      setUploadStage("Validating document...");
+      const confirmed = await prepConfirmUpload({ data: { jobId: started.jobId } });
+      if (confirmed.error) {
+        const confirmErrors: Record<string, string> = {
+          validation_failed: "Unsupported file type or the file could not be read.",
+          over_limit: "File exceeds the size or page limit.",
+          not_authorized: "You don't have permission to access this upload. Try again.",
+          "not-found": "Upload not found. Start a new preparation.",
+          principal_resolve_failed: "Couldn't resolve your account. Sign in again and try again.",
+          invalid_state: "This upload was already processed. Start a new preparation.",
+          download_failed: "Couldn't read the uploaded file from storage. Try again.",
+        };
+        setUploadError(confirmErrors[confirmed.error] ?? "Couldn't validate the upload. Try again.");
+        return;
+      }
+
       setDialogOpen(false);
-      navigate({ to: `/quizzes/${data.id}` });
-    } catch (e) {
-      console.error("[create/blank] failed", e);
-      setUploadError("Couldn't create the quiz. Try again.");
+      navigate({ to: "/create/$jobId", params: { jobId: started.jobId } });
+    } catch (err) {
+      console.error("[create/material] failed", err);
+      setUploadError("Couldn't complete the upload. Try again.");
     } finally {
       setCreating(false);
+      setUploadStage(null);
     }
   }
 
   return (
     <HostShell title="Create a Quiz">
-      <div className="max-w-4xl mx-auto px-6 py-10 space-y-12">
-        <div>
-          <p className="font-mono text-xs uppercase tracking-widest text-volt">
-            ✦ Create a Quiz
-          </p>
-          <h1 className="font-display text-5xl italic uppercase mt-1">
-            New quiz preparation
-          </h1>
-          <p className="mt-2 text-foreground/60">
-            Choose how you&rsquo;d like to build the quiz. Brain Bolt AI drafts
-            the questions; you review and approve them before they go live.
-          </p>
+      <div className="max-w-4xl mx-auto px-6 py-10 space-y-10">
+        <div className="flex items-end justify-between gap-4 flex-wrap">
+          <div>
+            <Link
+              to="/dashboard"
+              className="font-mono text-xs uppercase text-foreground/50 hover:text-volt"
+            >
+              ← Back to dashboard
+            </Link>
+            <p className="font-mono text-xs uppercase tracking-widest text-volt mt-4">
+              ✦ Fast quiz setup
+            </p>
+            <h1 className="font-display text-5xl italic uppercase mt-1">Create a quiz</h1>
+            <p className="mt-2 text-foreground/60">
+              Start from a ready-made template in one click, paste questions straight from a
+              spreadsheet, or let AI draft from a topic or PDF.
+            </p>
+          </div>
         </div>
 
-        {/* Step 1: Source selection */}
-        <div className="border border-border bg-card/40 p-6">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50 mb-4 block">
-            01 · Source
-          </p>
-          <div className="grid gap-3 md:grid-cols-3">
-            {Object.values(SOURCE_TYPES).map((s) => {
-              const selected = source === s.id;
-              const isDisabled = (s as { disabled?: boolean }).disabled === true;
+        {/* 00 · 1-Click Starter Templates */}
+        <section className="border border-border bg-card/40 p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <p className="font-mono text-[10px] uppercase tracking-widest text-volt">
+              00 · Quick Start Templates (1 click)
+            </p>
+            <span className="font-mono text-[10px] uppercase text-foreground/40">
+              Pre-built &amp; editable
+            </span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {STARTER_TEMPLATES.map((t) => {
+              const busy = templateBusyId === t.id;
               return (
                 <button
-                  key={s.id}
+                  key={t.id}
                   type="button"
-                  disabled={isDisabled}
-                  onClick={isDisabled ? undefined : () => setSource(s.id)}
-                  className={`flex flex-col items-center gap-3 p-5 border rounded-sm transition-colors ${
-                    selected
-                      ? "border-volt bg-volt/5"
-                      : "border-border hover:border-foreground/40"
-                  } ${isDisabled ? "opacity-50 cursor-not-allowed" : ""}`}
+                  disabled={templateBusyId !== null}
+                  onClick={() => void launchTemplate(t)}
+                  className="text-left border border-border bg-card p-4 hover:border-volt transition-colors flex flex-col justify-between gap-3 disabled:opacity-50"
                 >
-                  <div className="size-14 grid place-items-center bg-background/30 rounded border border-border/40 mb-2">
-                    <span className="text-2xl">{s.icon}</span>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] uppercase px-2 py-0.5 border border-volt/30 bg-volt/10 text-volt">
+                        {t.tag}
+                      </span>
+                      <span className="font-mono text-[10px] uppercase text-foreground/50">
+                        {t.durationLabel}
+                      </span>
+                    </div>
+                    <p className="font-display text-xl italic uppercase">{t.name}</p>
+                    <p className="text-xs text-foreground/60 leading-snug">{t.description}</p>
                   </div>
-                  <p className="font-display text-xl italic uppercase text-foreground">
-                    {s.label}
-                  </p>
-                  <p className="text-[11px] text-foreground/60 leading-snug text-center">
-                    {s.description}
-                  </p>
-                  {isDisabled && (
-                    <span className="mt-2 font-mono text-[9px] uppercase text-pink-shock">
-                      Coming soon
-                    </span>
-                  )}
+                  <span className="font-mono text-[11px] uppercase text-volt">
+                    {busy ? "Creating..." : "Use template →"}
+                  </span>
                 </button>
               );
             })}
           </div>
-        </div>
+        </section>
 
-        {/* Step 2: Quiz Brief (overlay dialog) */}
-        <Dialog open={dialogOpen} onOpenChange={(open) => {
-          if (!open) {
-            setDialogOpen(false);
-            setSource(null);
-            setUploadError(null);
-            setBrief({ ...DEFAULT_BRIEF });
-            setTopic("");
-            setFile(null);
-          } else {
-            setDialogOpen(true);
-          }
-        }}>
+        {/* 01 · Custom Source Selection */}
+        <section className="border border-border bg-card/40 p-6 space-y-4">
+          <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
+            01 · Build from scratch, paste, or AI
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {SOURCE_CARDS.map((s) => {
+              const selected = source === s.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSource(s.id)}
+                  className={`flex items-start gap-4 p-5 border text-left transition-colors ${
+                    selected
+                      ? "border-volt bg-volt/5"
+                      : "border-border bg-card hover:border-volt/60"
+                  }`}
+                >
+                  <div className="size-12 shrink-0 grid place-items-center bg-background/50 border border-border">
+                    <span className="text-xl">{s.icon}</span>
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-display text-xl italic uppercase text-foreground">
+                        {s.label}
+                      </p>
+                      <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 border border-border text-foreground/60">
+                        {s.badge}
+                      </span>
+                    </div>
+                    <p className="text-xs text-foreground/60 leading-snug">{s.description}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          <p className="font-mono text-[10px] uppercase text-foreground/40">
+            Question Bank reuse is coming soon. Meanwhile, duplicate any existing quiz from your{" "}
+            <Link to="/dashboard" className="text-volt hover:underline">
+              dashboard
+            </Link>
+            .
+          </p>
+        </section>
+
+        {/* Step 2: Source-tailored Dialog */}
+        <Dialog
+          open={dialogOpen}
+          onOpenChange={(open) => {
+            if (!open && !creating) resetDialogState();
+            else if (open) setDialogOpen(true);
+          }}
+        >
           <DialogTrigger asChild>
             <button type="button" style={{ display: "none" }} />
           </DialogTrigger>
-          <DialogContent className="flex flex-col max-h-[88vh]">
+          <DialogContent className="flex flex-col max-h-[88vh] sm:max-w-xl">
             <DialogHeader>
               <DialogTitle>
-                {source === "blank" ? "New Blank Quiz" : source === "topic" ? "New Topic Quiz" : "New Material Quiz"}
+                {source === "blank"
+                  ? "New Blank Quiz"
+                  : source === "paste"
+                    ? "Quick Paste Quiz"
+                    : source === "topic"
+                      ? "New Topic Quiz (AI)"
+                      : "Upload Study Material (AI)"}
               </DialogTitle>
               <DialogDescription>
-                Configure the quiz before preparation starts.
+                {source === "blank"
+                  ? "Set the basics and jump straight into editing questions."
+                  : source === "paste"
+                    ? "Paste questions from Google Sheets, Excel, Notion, or plain text."
+                    : source === "topic"
+                      ? "Describe the topic and pick question constraints for Brain Bolt AI."
+                      : "Upload a PDF or image. We'll extract pages and let you pick what to quiz on."}
               </DialogDescription>
             </DialogHeader>
+
             <div className="flex-1 overflow-y-auto space-y-4 py-2">
-              <div className="space-y-2">
-                <label className="font-mono text-[10px] uppercase text-foreground/60">
-                  Quiz title
-                </label>
-                <input
-                  value={brief.title}
-                  onChange={(e) => updateBrief({ title: e.target.value })}
-                  placeholder="e.g. Genetics 101"
-                  className="w-full bg-background border border-border p-3 font-sans text-sm focus:border-volt"
-                  autoFocus
-                />
-              </div>
+              {source === "blank" && (
+                <form id="blank-quiz-form" onSubmit={startBlankQuiz} className="space-y-4">
+                  <div className="space-y-2">
+                    <label className="font-mono text-[10px] uppercase text-foreground/60">
+                      Quiz title
+                    </label>
+                    <input
+                      value={brief.title}
+                      onChange={(e) => updateBrief({ title: e.target.value })}
+                      placeholder="e.g. Friday Engineering Trivia"
+                      className="w-full bg-background border border-border p-3 font-sans text-sm focus:outline-none focus:border-volt"
+                      autoFocus
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="font-mono text-[10px] uppercase text-foreground/60">
+                      Default seconds per round
+                    </label>
+                    <div className="flex flex-wrap gap-2 items-center">
+                      {TIME_PRESETS.map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => setBlankTime(sec)}
+                          className={`px-3 py-2 font-mono text-xs border transition-colors ${
+                            blankTime === sec
+                              ? "border-volt bg-volt/10 text-volt"
+                              : "border-border text-foreground/70 hover:border-volt/50"
+                          }`}
+                        >
+                          {sec}s
+                        </button>
+                      ))}
+                      <input
+                        type="number"
+                        min={5}
+                        max={120}
+                        value={blankTime}
+                        onChange={(e) =>
+                          setBlankTime(Math.max(5, Math.min(120, Number(e.target.value) || 20)))
+                        }
+                        className="w-20 bg-background border border-border p-2 font-mono text-xs text-center focus:outline-none focus:border-volt"
+                        aria-label="Custom seconds per round"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="font-mono text-[10px] uppercase text-foreground/60">
+                      Quiz structure
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setBlankFlow("flat")}
+                        className={`p-3 border text-left transition-colors ${
+                          blankFlow === "flat"
+                            ? "border-volt bg-volt/10 text-volt"
+                            : "border-border text-foreground/70 hover:border-volt/50"
+                        }`}
+                      >
+                        <p className="font-mono text-xs uppercase">Standard</p>
+                        <p className="text-[11px] text-foreground/50 mt-0.5">
+                          Single continuous round order
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBlankFlow("categorized")}
+                        className={`p-3 border text-left transition-colors ${
+                          blankFlow === "categorized"
+                            ? "border-volt bg-volt/10 text-volt"
+                            : "border-border text-foreground/70 hover:border-volt/50"
+                        }`}
+                      >
+                        <p className="font-mono text-xs uppercase">Categorized</p>
+                        <p className="text-[11px] text-foreground/50 mt-0.5">
+                          Grouped into named sections
+                        </p>
+                      </button>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2 border border-border bg-background/40 p-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={seedStarterQuestion}
+                      onChange={(e) => setSeedStarterQuestion(e.target.checked)}
+                      className="accent-volt"
+                    />
+                    <span className="font-mono text-xs text-foreground/80">
+                      Pre-create Question 1 so I can start typing immediately
+                    </span>
+                  </label>
+                </form>
+              )}
+
+              {source === "paste" && (
+                <div className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="space-y-1 sm:col-span-2">
+                      <label className="font-mono text-[10px] uppercase text-foreground/60">
+                        Quiz title
+                      </label>
+                      <input
+                        value={brief.title}
+                        onChange={(e) => updateBrief({ title: e.target.value })}
+                        placeholder="e.g. Biology Chapter 4"
+                        className="w-full bg-background border border-border p-3 font-sans text-sm focus:outline-none focus:border-volt"
+                        autoFocus
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-mono text-[10px] uppercase text-foreground/60">
+                        Time / round (s)
+                      </label>
+                      <input
+                        type="number"
+                        min={5}
+                        max={120}
+                        value={pasteTime}
+                        onChange={(e) =>
+                          setPasteTime(Math.max(5, Math.min(120, Number(e.target.value) || 20)))
+                        }
+                        className="w-full bg-background border border-border p-3 font-mono text-sm text-center focus:outline-none focus:border-volt"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="font-mono text-[10px] uppercase text-foreground/60">
+                        Paste questions
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPasteText(
+                            [
+                              "1. What does HTTP stand for?",
+                              "*A) HyperText Transfer Protocol",
+                              "B) High Transmission Text Process",
+                              "C) Host Transport Protocol",
+                              "",
+                              "2. Earth is the third planet from the Sun.",
+                              "Answer: TRUE",
+                              "",
+                              "TEXT: Capital of Australia? -> Canberra;Canberra ACT",
+                            ].join("\n"),
+                          )
+                        }
+                        className="font-mono text-[10px] uppercase text-volt hover:underline"
+                      >
+                        Insert example
+                      </button>
+                    </div>
+                    <textarea
+                      value={pasteText}
+                      onChange={(e) => setPasteText(e.target.value)}
+                      rows={7}
+                      placeholder={
+                        "Paste from Google Sheets/Excel (Question\\tOptA\\tOptB\\tOptC\\tOptD\\tCorrect)\nor plain text:\n1. Question?\n*A) Right answer\nB) Wrong answer"
+                      }
+                      className="w-full bg-background border border-border p-3 font-mono text-xs focus:outline-none focus:border-volt"
+                    />
+                  </div>
+
+                  {parsedPaste && (
+                    <div className="border border-border bg-background/40 p-3 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[10px] uppercase text-volt">
+                          Detected {parsedPaste.questions.length} question
+                          {parsedPaste.questions.length === 1 ? "" : "s"}
+                        </span>
+                        {parsedPaste.warnings.length > 0 && (
+                          <span className="font-mono text-[10px] uppercase text-amber-spark">
+                            {parsedPaste.warnings.length} note
+                            {parsedPaste.warnings.length === 1 ? "" : "s"}
+                          </span>
+                        )}
+                      </div>
+                      {parsedPaste.warnings.length > 0 && (
+                        <ul className="space-y-0.5 max-h-24 overflow-y-auto">
+                          {parsedPaste.warnings.map((w, i) => (
+                            <li key={i} className="font-mono text-[10px] text-amber-spark">
+                              ! {w}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {source === "topic" && (
                 <>
                   <div className="space-y-2">
-                    <label className="font-mono text-[10px] uppercase text-foreground/60 block">
-                      Topic
+                    <label className="font-mono text-[10px] uppercase text-foreground/60">
+                      Quiz title
                     </label>
+                    <input
+                      value={brief.title}
+                      onChange={(e) => updateBrief({ title: e.target.value })}
+                      placeholder="e.g. Genetics 101"
+                      className="w-full bg-background border border-border p-3 font-sans text-sm focus:outline-none focus:border-volt"
+                      autoFocus
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <label className="font-mono text-[10px] uppercase text-foreground/60">
+                        Topic
+                      </label>
+                      <span className="font-mono text-[9px] uppercase text-foreground/40">
+                        Quick ideas:
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {TOPIC_CHIPS.map((chip) => (
+                        <button
+                          key={chip.label}
+                          type="button"
+                          onClick={() => {
+                            setTopic(chip.topic);
+                            if (!brief.title.trim()) updateBrief({ title: chip.label });
+                          }}
+                          className="font-mono text-[10px] uppercase px-2 py-1 border border-border text-foreground/70 hover:border-volt hover:text-volt transition-colors"
+                        >
+                          + {chip.label}
+                        </button>
+                      ))}
+                    </div>
                     <textarea
                       value={topic}
                       onChange={(e) => setTopic(e.target.value)}
                       rows={3}
                       placeholder="e.g. Mendelian inheritance, Punnett squares, and genetic probability"
-                      className="w-full bg-background border border-border p-3 font-sans text-sm focus:border-volt"
+                      className="w-full bg-background border border-border p-3 font-sans text-sm focus:outline-none focus:border-volt"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <label className="font-mono text-[10px] uppercase text-foreground/60">
+                        Difficulty
+                      </label>
+                      <select
+                        value={brief.difficulty}
+                        onChange={(e) => updateBrief({ difficulty: e.target.value as Difficulty })}
+                        className="w-full bg-background border border-border p-3 font-sans text-sm focus:outline-none focus:border-volt"
+                      >
+                        <option value="easy">Easy</option>
+                        <option value="medium">Medium</option>
+                        <option value="hard">Hard</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="font-mono text-[10px] uppercase text-foreground/60">
+                        Questions
+                      </label>
+                      <div className="flex gap-1.5">
+                        {COUNT_PRESETS.map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => updateBrief({ questionCount: n })}
+                            className={`flex-1 py-3 font-mono text-xs border transition-colors ${
+                              brief.questionCount === n
+                                ? "border-volt bg-volt/10 text-volt"
+                                : "border-border text-foreground/70 hover:border-volt/50"
+                            }`}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="font-mono text-[10px] uppercase text-foreground/60">
+                      Question types
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {ALL_TYPES.map((t) => {
+                        const isSelected = brief.types.includes(t);
+                        return (
+                          <label
+                            key={t}
+                            className={`flex items-center gap-2 p-2.5 border cursor-pointer transition-colors ${
+                              isSelected
+                                ? "border-volt text-volt bg-volt/5"
+                                : "border-border text-foreground/70 hover:border-foreground/40"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleType(t)}
+                              className="accent-volt"
+                            />
+                            <span className="font-mono text-[10px] uppercase">
+                              {getQuestionType(t).label}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="font-mono text-[10px] uppercase text-foreground/60 block">
+                      Additional instructions (optional, max 500 chars)
+                    </label>
+                    <textarea
+                      value={brief.instructions}
+                      onChange={(e) => updateBrief({ instructions: e.target.value.slice(0, 500) })}
+                      rows={2}
+                      placeholder="e.g. Focus on practical applications, not just theory."
+                      className="w-full bg-background border border-border p-3 font-sans text-sm focus:outline-none focus:border-volt"
                     />
                   </div>
                 </>
               )}
 
               {source === "material" && (
-                <>
+                <div className="space-y-4">
                   <div className="space-y-2">
                     <label className="font-mono text-[10px] uppercase text-foreground/60 block">
-                      Source file (PDF, PNG, JPEG, WebP)
+                      Source file (PDF, PNG, JPEG, WebP · max 25 MB)
                     </label>
                     <div
-                      className="border border-border bg-background/20 p-6 rounded cursor-pointer"
+                      className="border border-dashed border-border bg-background/40 p-6 cursor-pointer hover:border-volt transition-colors text-center"
                       onClick={() => fileInputRef.current?.click()}
                     >
                       <input
@@ -357,135 +917,76 @@ function CreateQuiz() {
                         type="file"
                         accept=".pdf,.png,.jpg,.jpeg,.webp"
                         hidden
-                        onChange={(e) => {
-                          const f = e.target.files?.[0] ?? null;
-                          setFile(f);
-                          setUploadError(null);
-                        }}
+                        onChange={(e) => onMaterialFileChange(e.target.files?.[0] ?? null)}
                       />
                       {file ? (
-                        <p className="font-mono text-xs uppercase text-foreground/70">
-                          {file.name} · {((file.size / 1024 / 1024).toFixed(2))} MB
-                        </p>
+                        <div className="space-y-1">
+                          <p className="font-mono text-xs uppercase text-volt">{file.name}</p>
+                          <p className="font-mono text-[10px] text-foreground/50">
+                            {(file.size / 1024 / 1024).toFixed(2)} MB · Click to swap
+                          </p>
+                        </div>
                       ) : (
                         <p className="font-mono text-xs uppercase text-foreground/60">
-                          Choose file
+                          Click to choose PDF or image
                         </p>
                       )}
                     </div>
-                    <p className="font-mono text-[9px] uppercase text-foreground/40">
-                      The quiz brief is configured on the preparation page after upload.
+                    {uploadStage && (
+                      <p className="font-mono text-xs uppercase text-cyan-jolt">{uploadStage}</p>
+                    )}
+                    <p className="font-mono text-[10px] text-foreground/50">
+                      After upload, you&apos;ll pick pages and configure difficulty on the preparation
+                      screen.
                     </p>
                   </div>
-                </>
+                </div>
               )}
 
-              <div className="space-y-2">
-                <label className="font-mono text-[10px] uppercase text-foreground/60">
-                  Difficulty
-                </label>
-                <select
-                  value={brief.difficulty}
-                  onChange={(e) => updateBrief({ difficulty: e.target.value as Difficulty })}
-                  className="w-full bg-background border border-border p-3 font-sans text-sm focus:border-volt"
-                >
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
-                </select>
-              </div>
-
-              <div className="space-y-2">
-                <label className="font-mono text-[10px] uppercase text-foreground/60">
-                  Number of questions
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={brief.questionCount}
-                  onChange={(e) =>
-                    updateBrief({
-                      questionCount: Math.max(1, Math.min(20, Number(e.target.value) || 1)),
-                    })
-                  }
-                  className="w-full bg-background border border-border p-3 font-mono text-sm text-center focus:border-volt"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="font-mono text-[10px] uppercase text-foreground/60">
-                  Question types
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {ALL_TYPES.map((t) => {
-                    const isSelected = brief.types.includes(t);
-                    return (
-                      <label
-                        key={t}
-                        className={`flex items-center gap-2 p-3 border rounded-sm cursor-pointer transition-colors ${
-                          isSelected
-                            ? "border-volt text-volt bg-volt/5"
-                            : "border-border text-foreground/70 hover:border-foreground/40"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleType(t)}
-                          className="accent-volt"
-                        />
-                        <span className="font-mono text-[10px] uppercase">
-                          {getQuestionType(t).label}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="font-mono text-[10px] uppercase text-foreground/60 block">
-                  Additional instructions (optional, max 500 chars)
-                </label>
-                <textarea
-                  value={brief.instructions}
-                  onChange={(e) => updateBrief({ instructions: e.target.value.slice(0, 500) })}
-                  rows={2}
-                  placeholder="e.g. Focus on practical applications, not just theory."
-                  className="w-full bg-background border border-border p-3 font-sans text-sm focus:border-volt"
-                />
-              </div>
-
               {uploadError && (
-                <div className="border border-pink-shock/40 bg-pink-shock/5 p-4 font-mono text-xs uppercase text-pink-shock">
+                <div className="border border-pink-shock/40 bg-pink-shock/5 p-3 font-mono text-xs uppercase text-pink-shock">
                   {uploadError}
                 </div>
               )}
             </div>
+
             <DialogFooter>
               <button
                 type="button"
-                onClick={() => setDialogOpen(false)}
-                className="border border-border px-4 py-2 font-mono text-xs uppercase hover:border-volt hover:text-volt transition-colors"
+                disabled={creating}
+                onClick={resetDialogState}
+                className="border border-border px-4 py-2 font-mono text-xs uppercase hover:border-volt hover:text-volt transition-colors disabled:opacity-40"
               >
                 Cancel
               </button>
               {source === "blank" ? (
                 <button
-                  type="button"
-                  onClick={startBlankQuiz}
-                  disabled={creating || !brief.title || brief.types.length === 0}
+                  type="submit"
+                  form="blank-quiz-form"
+                  disabled={creating || !brief.title.trim()}
                   className="bg-volt text-background font-display text-sm uppercase px-6 py-3 skew-cta disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  {creating ? "Creating…" : "Create Empty Quiz"}
+                  {creating ? "Creating…" : "Create & Open Editor"}
+                </button>
+              ) : source === "paste" ? (
+                <button
+                  type="button"
+                  onClick={startQuickPasteQuiz}
+                  disabled={
+                    creating || !brief.title.trim() || !parsedPaste || parsedPaste.questions.length === 0
+                  }
+                  className="bg-volt text-background font-display text-sm uppercase px-6 py-3 skew-cta disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {creating
+                    ? "Creating…"
+                    : `Create Quiz (${parsedPaste?.questions.length ?? 0} Qs)`}
                 </button>
               ) : source === "topic" ? (
                 <button
                   type="button"
                   onClick={startTopicPrep}
                   disabled={
-                    creating || !topic.trim() || brief.types.length === 0 || !brief.title
+                    creating || !topic.trim() || brief.types.length === 0 || !brief.title.trim()
                   }
                   className="bg-volt text-background font-display text-sm uppercase px-6 py-3 skew-cta disabled:opacity-40 disabled:cursor-not-allowed"
                 >
@@ -498,7 +999,7 @@ function CreateQuiz() {
                   disabled={!file || creating}
                   className="bg-volt text-background font-display text-sm uppercase px-6 py-3 skew-cta disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  {creating ? "Uploading…" : "Start from Material"}
+                  {creating ? "Uploading…" : "Upload & Prepare"}
                 </button>
               )}
             </DialogFooter>

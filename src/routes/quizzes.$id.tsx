@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { MapPicker } from "@/components/MapPicker";
 import { AiQuestionBuilderPanel } from "@/components/quiz/AiQuestionBuilderPanel";
+import { QuickPasteImportPanel } from "@/components/quiz/QuickPasteImportPanel";
 import type { GeoRegion } from "@/lib/question-registry";
 import {
   questionTypeHelpText,
@@ -239,6 +240,7 @@ function QuizEditor() {
   const [sectionsError, setSectionsError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const [csvErrors, setCsvErrors] = useState<string[]>([]);
+  const [pasteOpen, setPasteOpen] = useState(false);
   const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   // Guards against a stale in-flight load (e.g. a failure-path reload for the
@@ -1487,6 +1489,17 @@ function QuizEditor() {
                 Template
               </button>
               <CsvButton onImport={importCsv} />
+              <button
+                type="button"
+                onClick={() => setPasteOpen((v) => !v)}
+                className={`border px-3 py-2.5 font-mono text-xs uppercase transition-colors ${
+                  pasteOpen
+                    ? "border-cyan-jolt text-cyan-jolt bg-cyan-jolt/15"
+                    : "border-border hover:border-volt hover:text-volt"
+                }`}
+              >
+                Quick Paste
+              </button>
               {questions.length > 0 && (
                 <button
                   onClick={exportCsv}
@@ -1525,6 +1538,16 @@ function QuizEditor() {
               </button>
             </div>
           </div>
+
+          {pasteOpen && (
+            <QuickPasteImportPanel
+              quizId={id}
+              startPosition={questions.length}
+              sections={categorized ? orderedSections : null}
+              onImported={(rows) => setQuestions([...questions, ...(rows as unknown as Question[])])}
+              onClose={() => setPasteOpen(false)}
+            />
+          )}
 
           <AiQuestionBuilderPanel
             quizId={id}

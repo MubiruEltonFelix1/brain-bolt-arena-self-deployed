@@ -1,11 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { HostShell } from "@/components/host-shell";
 import { useHostStatus } from "@/hooks/use-host-status";
 import { generateGameCode, seededShuffle } from "@/lib/game";
-import { toastError, toastHostAccessError, safeErrorMessage } from "@/lib/errors";
+import { toastError, toastHostAccessError } from "@/lib/errors";
 import {
   type QuizSection,
   type SectionableQuestion,
@@ -14,6 +14,8 @@ import {
   isQuestionFlow,
   validateQuizSections,
 } from "@/lib/quiz/sections";
+import { createQuizFromTemplate, duplicateQuizForOwner } from "@/lib/quiz/clone-and-seed";
+import { STARTER_TEMPLATES } from "@/lib/quiz/templates";
 import { toast } from "sonner";
 import { HostAuthorizationCard } from "@/components/HostAuthorizationCard";
 import { EmptyState, SkeletonList } from "@/components/EmptyState";
@@ -32,12 +34,39 @@ type Quiz = {
 };
 type League = { id: string; name: string };
 type BrandingLite = { id: string; organization_name: string };
+type LaunchPrefs = { teamMode: boolean; leagueId: string; brandingId: string };
+
+function readLaunchPrefs(quizId: string): LaunchPrefs {
+  if (typeof window === "undefined") return { teamMode: false, leagueId: "", brandingId: "" };
+  try {
+    const raw = window.localStorage.getItem(`brainbolt:launch-prefs:${quizId}`);
+    if (!raw) return { teamMode: false, leagueId: "", brandingId: "" };
+    const parsed = JSON.parse(raw) as Partial<LaunchPrefs>;
+    return {
+      teamMode: parsed.teamMode === true,
+      leagueId: typeof parsed.leagueId === "string" ? parsed.leagueId : "",
+      brandingId: typeof parsed.brandingId === "string" ? parsed.brandingId : "",
+    };
+  } catch {
+    return { teamMode: false, leagueId: "", brandingId: "" };
+  }
+}
+
+function writeLaunchPrefs(quizId: string, prefs: LaunchPrefs) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(`brainbolt:launch-prefs:${quizId}`, JSON.stringify(prefs));
+  } catch {
+    /* ignore storage quota / privacy mode failures */
+  }
+}
 
 function Dashboard() {
   const {
     user,
     canHost,
     isAdmin,
+    openHostingEnabled,
     authorization,
     loading: hostLoading,
     refresh: refreshHost,
@@ -47,7 +76,10 @@ function Dashboard() {
   const [leagues, setLeagues] = useState<League[]>([]);
   const [brandingProfiles, setBrandingProfiles] = useState<BrandingLite[]>([]);
   const [creatingId, setCreatingId] = useState<string | null>(null);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  const [seedingSample, setSeedingSample] = useState(false);
   const [loadingQuizzes, setLoadingQuizzes] = useState(true);
+  const [search, setSearch] = useState("");
 
   async function load() {
     if (!user) return;
@@ -91,9 +123,36 @@ function Dashboard() {
     setQuizzes((qs) => qs.filter((q) => q.id !== quizId));
   }
 
-  useEffect(() => {
-    load(); /* eslint-disable-next-line */
-  }, [user?.id]);
+  async function duplicateQuiz(quizId: string) {
+    if (!user || duplicatingId) return;
+    setDuplicatingId(quizId);
+    const { quiz, error } = await duplicateQuizForOwner(user.id, quizId);
+    setDuplicatingId(null);
+    if (error || !quiz) {
+      toastError(error, { context: "duplicate quiz", fallback: "Couldn't duplicate quiz." });
+      return;
+    }
+    setQuizzes((qs) => [quiz, ...qs]);
+    toast.success(`Duplicated "${quiz.title}"`, {
+      action: {
+        label: "Edit",
+        onClick: () => navigate({ to: "/quizzes/$id", params: { id: quiz.id } }),
+      },
+    });
+  }
+
+  async function trySampleQuiz() {
+    if (!user || seedingSample) return;
+    setSeedingSample(true);
+    const { quizId, error } = await createQuizFromTemplate(user.id, STARTER_TEMPLATES[0]);
+    setSeedingSample(false);
+    if (error || !quizId) {
+      toastError(error, { context: "create sample quiz", fallback: "Couldn't create sample quiz." });
+      return;
+    }
+    toast.success("5-question sample quiz created");
+    navigate({ to: "/quizzes/$id", params: { id: quizId } });
+  }
 
   useEffect(() => {
     load(); /* eslint-disable-next-line */
@@ -176,7 +235,10 @@ function Dashboard() {
     } else {
       // Flat quizzes keep the existing behaviour exactly: seeded shuffle of
       // playable question ids, no snapshot, no new validation requirements.
-      order = seededShuffle(qs.map((q) => q.id), code);
+      order = seededShuffle(
+        qs.map((q) => q.id),
+        code,
+      );
     }
 
     const { data, error } = await supabase
@@ -209,6 +271,16 @@ function Dashboard() {
     navigate({ to: "/host/$sessionId", params: { sessionId: data.id } });
   }
 
+  const filteredQuizzes = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return quizzes;
+    return quizzes.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        (item.description ?? "").toLowerCase().includes(q),
+    );
+  }, [quizzes, search]);
+
   return (
     <HostShell title="Dashboard">
       <div className="max-w-4xl mx-auto px-6 py-10 space-y-12">
@@ -227,6 +299,7 @@ function Dashboard() {
 
         <HostAuthorizationCard
           isAdmin={isAdmin}
+          openHostingEnabled={openHostingEnabled}
           authorization={authorization}
           loading={hostLoading}
         />
@@ -237,13 +310,21 @@ function Dashboard() {
           <EmptyState
             eyebrow="Your control room"
             title="Build your first quiz"
-            body="Quizzes are the source of every BrainBolt match. Create one, add questions, then start a live session and share the game code with your players."
+            body="Quizzes are the source of every BrainBolt match. Create one from a template, paste questions, or let AI draft it — then start a live session and share the game code."
           >
             <button
               onClick={() => navigate({ to: "/create" })}
               className="bg-volt text-background font-display text-lg px-6 py-3 skew-cta active:scale-95"
             >
               CREATE A QUIZ
+            </button>
+            <button
+              type="button"
+              disabled={seedingSample}
+              onClick={() => void trySampleQuiz()}
+              className="border border-volt/40 text-volt px-5 py-3 font-mono text-xs uppercase hover:bg-volt/10 transition-colors disabled:opacity-50"
+            >
+              {seedingSample ? "Creating..." : "Try 5-Q sample quiz"}
             </button>
             <Link
               to="/arena"
@@ -253,19 +334,44 @@ function Dashboard() {
             </Link>
           </EmptyState>
         ) : (
-          <div className="grid gap-3">
-            {quizzes.map((q) => (
-              <QuizCard
-                key={q.id}
-                quiz={q}
-                leagues={leagues}
-                brandingProfiles={brandingProfiles}
-                canHost={canHost}
-                onStart={(opts) => startSession(q.id, opts)}
-                onDelete={() => archiveQuiz(q.id, q.title)}
-                starting={creatingId === q.id}
-              />
-            ))}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <p className="font-mono text-xs uppercase text-foreground/50">
+                {filteredQuizzes.length} of {quizzes.length} quiz
+                {quizzes.length === 1 ? "" : "zes"}
+              </p>
+              {quizzes.length > 2 && (
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Filter quizzes..."
+                  aria-label="Filter quizzes"
+                  className="w-full sm:w-64 bg-card border border-border px-3 py-2 font-mono text-xs focus:outline-none focus:border-volt"
+                />
+              )}
+            </div>
+            {filteredQuizzes.length === 0 ? (
+              <div className="border border-border bg-card p-6 text-center font-mono text-xs uppercase text-foreground/50">
+                No quizzes match &ldquo;{search}&rdquo;
+              </div>
+            ) : (
+              <div className="grid gap-3">
+                {filteredQuizzes.map((q) => (
+                  <QuizCard
+                    key={q.id}
+                    quiz={q}
+                    leagues={leagues}
+                    brandingProfiles={brandingProfiles}
+                    canHost={canHost}
+                    onStart={(opts) => startSession(q.id, opts)}
+                    onDuplicate={() => duplicateQuiz(q.id)}
+                    onDelete={() => archiveQuiz(q.id, q.title)}
+                    starting={creatingId === q.id}
+                    duplicating={duplicatingId === q.id}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -291,8 +397,10 @@ function QuizCard({
   brandingProfiles,
   canHost,
   onStart,
+  onDuplicate,
   onDelete,
   starting,
+  duplicating,
 }: {
   quiz: Quiz;
   leagues: League[];
@@ -303,15 +411,26 @@ function QuizCard({
     leagueId: string | null;
     brandingProfileId: string | null;
   }) => void;
+  onDuplicate: () => void;
   onDelete: () => void;
   starting: boolean;
+  duplicating: boolean;
 }) {
-  const [teamMode, setTeamMode] = useState(false);
-  const [leagueId, setLeagueId] = useState<string>("");
-  const [brandingId, setBrandingId] = useState<string>("");
+  const [prefs, setPrefs] = useState<LaunchPrefs>(() => readLaunchPrefs(quiz.id));
+  const validLeagueId = leagues.some((l) => l.id === prefs.leagueId) ? prefs.leagueId : "";
+  const validBrandingId = brandingProfiles.some((b) => b.id === prefs.brandingId)
+    ? prefs.brandingId
+    : "";
+
+  function updatePrefs(patch: Partial<LaunchPrefs>) {
+    const next = { ...prefs, ...patch };
+    setPrefs(next);
+    writeLaunchPrefs(quiz.id, next);
+  }
+
   return (
     <div className="bg-card border border-border p-5 flex flex-col gap-4 md:flex-row md:items-center">
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         <Link
           to="/quizzes/$id"
           params={{ id: quiz.id }}
@@ -327,16 +446,16 @@ function QuizCard({
         <label className="font-mono text-[10px] uppercase text-foreground/60 flex items-center gap-2 px-3 py-2 border border-border bg-background cursor-pointer">
           <input
             type="checkbox"
-            checked={teamMode}
-            onChange={(e) => setTeamMode(e.target.checked)}
+            checked={prefs.teamMode}
+            onChange={(e) => updatePrefs({ teamMode: e.target.checked })}
             className="accent-volt"
           />
           Teams
         </label>
         {leagues.length > 0 && (
           <select
-            value={leagueId}
-            onChange={(e) => setLeagueId(e.target.value)}
+            value={validLeagueId}
+            onChange={(e) => updatePrefs({ leagueId: e.target.value })}
             className="bg-background border border-border px-3 py-2 font-mono text-xs uppercase focus:outline-none focus:border-volt"
           >
             <option value="">No league</option>
@@ -349,8 +468,8 @@ function QuizCard({
         )}
         {brandingProfiles.length > 0 && (
           <select
-            value={brandingId}
-            onChange={(e) => setBrandingId(e.target.value)}
+            value={validBrandingId}
+            onChange={(e) => updatePrefs({ brandingId: e.target.value })}
             title="Branding profile"
             className="bg-background border border-border px-3 py-2 font-mono text-xs uppercase focus:outline-none focus:border-volt"
           >
@@ -366,11 +485,24 @@ function QuizCard({
           disabled={starting || !canHost}
           title={!canHost ? "Hosting not authorized" : undefined}
           onClick={() =>
-            onStart({ teamMode, leagueId: leagueId || null, brandingProfileId: brandingId || null })
+            onStart({
+              teamMode: prefs.teamMode,
+              leagueId: validLeagueId || null,
+              brandingProfileId: validBrandingId || null,
+            })
           }
           className="bg-volt text-background font-display text-base px-5 py-2.5 skew-cta active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {starting ? "..." : canHost ? "START" : "LOCKED"}
+        </button>
+        <button
+          type="button"
+          onClick={onDuplicate}
+          disabled={duplicating}
+          title="Duplicate quiz"
+          className="border border-border px-3 py-2.5 font-mono text-xs uppercase text-foreground/70 hover:border-volt hover:text-volt transition-colors disabled:opacity-40"
+        >
+          {duplicating ? "..." : "Copy"}
         </button>
         <button
           onClick={onDelete}
