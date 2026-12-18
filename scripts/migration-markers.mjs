@@ -816,5 +816,10 @@ export function createMarkers({ q, yes }) {
         fnBodyLike("enforce_host_authorization", "is_open_hosting_enabled") &&
         fnBodyLike("can", "is_open_hosting_enabled"),
     },
+    {
+      file: "20261011000000_lobby_reactions.sql",
+      marker: "send_lobby_reaction() RPC broadcasts lobby:reaction on private session channel",
+      applied: () => fnExists("send_lobby_reaction"),
+    },
   ];
 }

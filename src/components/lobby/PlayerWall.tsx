@@ -1,6 +1,7 @@
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { playerCountLabel } from "@/lib/terminology";
 import { playerWallSlice, type LobbyLayout } from "@/lib/lobby-layout";
+import type { LobbyReactionEvent } from "@/lib/lobby-reactions";
 
 export type LobbyPlayer = {
   id: string;
@@ -20,9 +21,13 @@ export type LobbyPlayer = {
 export function PlayerWall({
   players,
   layout,
+  reactions,
+  reactionFeed,
 }: {
   players: readonly LobbyPlayer[];
   layout: LobbyLayout;
+  reactions?: Record<string, string>;
+  reactionFeed?: readonly LobbyReactionEvent[];
 }) {
   const { visible, hiddenCount } = playerWallSlice(players, layout.playerCapacity);
 
@@ -38,13 +43,29 @@ export function PlayerWall({
       aria-labelledby="lobby-players-heading"
       className="border-2 border-border bg-card p-5 sm:p-6 space-y-4"
     >
-      <div className="flex items-baseline justify-between gap-4">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
         <h2
           id="lobby-players-heading"
           className="font-display text-2xl sm:text-3xl italic uppercase tracking-tight"
         >
           {players.length === 0 ? "No players yet" : playerCountLabel(players.length)}
         </h2>
+        {reactionFeed && reactionFeed.length > 0 && (
+          <div
+            aria-live="off"
+            className="flex items-center gap-1.5 flex-wrap justify-end"
+          >
+            {reactionFeed.slice(-6).map((r) => (
+              <span
+                key={r.key}
+                className="inline-flex items-center gap-1 px-2 py-0.5 border border-volt/30 bg-volt/10 font-mono text-[11px] text-foreground motion-safe:animate-join"
+              >
+                <span aria-hidden="true">{r.emoji}</span>
+                <span className="truncate max-w-[7rem]">{r.nickname}</span>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {players.length === 0 ? (
@@ -57,22 +78,32 @@ export function PlayerWall({
             {playerCountLabel(players.length)}
           </p>
           <ul className={`grid ${columnClass} gap-2`}>
-            {visible.map((p) => (
-              <li
-                key={p.id}
-                className="flex min-w-0 items-center gap-2 border border-border bg-background/60 px-2.5 py-2 motion-safe:animate-join"
-              >
-                {p.teamColor && (
-                  <span
-                    aria-hidden="true"
-                    className="size-2.5 shrink-0"
-                    style={{ background: p.teamColor }}
-                  />
-                )}
-                <PlayerAvatar avatarId={p.avatarId ?? null} seed={p.id} size={24} />
-                <span className="truncate text-sm font-medium">{p.nickname}</span>
-              </li>
-            ))}
+            {visible.map((p) => {
+              const activeEmoji = reactions?.[p.id];
+              return (
+                <li
+                  key={p.id}
+                  className={`flex min-w-0 items-center gap-2 border bg-background/60 px-2.5 py-2 motion-safe:animate-join transition-colors ${
+                    activeEmoji ? "border-volt/50" : "border-border"
+                  }`}
+                >
+                  {p.teamColor && (
+                    <span
+                      aria-hidden="true"
+                      className="size-2.5 shrink-0"
+                      style={{ background: p.teamColor }}
+                    />
+                  )}
+                  <PlayerAvatar avatarId={p.avatarId ?? null} seed={p.id} size={24} />
+                  <span className="truncate text-sm font-medium flex-1">{p.nickname}</span>
+                  {activeEmoji && (
+                    <span aria-hidden="true" className="text-base leading-none shrink-0">
+                      {activeEmoji}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           {hiddenCount > 0 && (
             <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">

@@ -22,7 +22,7 @@ import {
   logActionError,
 } from "@/lib/errors";
 import { toast } from "sonner";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import {
   SECTION_TITLE_MAX,
   type QuizSection,
@@ -241,6 +241,7 @@ function QuizEditor() {
   const [saving, setSaving] = useState(false);
   const [csvErrors, setCsvErrors] = useState<string[]>([]);
   const [pasteOpen, setPasteOpen] = useState(false);
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   // Guards against a stale in-flight load (e.g. a failure-path reload for the
@@ -1363,6 +1364,38 @@ function QuizEditor() {
   // `!== false` (not truthiness) so a row that somehow lacks the flag reads as
   // included — same default the host console, MCP and the DB column use.
   const excludedCount = questions.filter((q) => q.is_playable === false).length;
+  const allCollapsed =
+    questions.length > 0 && questions.every((q) => collapsedIds.has(q.id));
+
+  function toggleCollapsed(qid: string) {
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(qid)) next.delete(qid);
+      else next.add(qid);
+      return next;
+    });
+  }
+
+  function setAllCollapsed(collapse: boolean) {
+    setCollapsedIds(collapse ? new Set(questions.map((q) => q.id)) : new Set());
+  }
+
+  function jumpToQuestion(qid: string) {
+    setCollapsedIds((prev) => {
+      if (!prev.has(qid)) return prev;
+      const next = new Set(prev);
+      next.delete(qid);
+      return next;
+    });
+    if (typeof document !== "undefined") {
+      requestAnimationFrame(() => {
+        document.getElementById(`question-${qid}`)?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    }
+  }
 
   return (
     <HostShell title="Editor">
@@ -1516,6 +1549,24 @@ function QuizEditor() {
               {questions.length > 0 && (
                 <>
                   <button
+                    type="button"
+                    onClick={() => setAllCollapsed(!allCollapsed)}
+                    title={allCollapsed ? "Expand all question cards" : "Collapse all question cards"}
+                    className="border border-border px-3 py-2.5 font-mono text-xs uppercase hover:border-volt hover:text-volt inline-flex items-center gap-1.5"
+                  >
+                    {allCollapsed ? (
+                      <>
+                        <ChevronsUpDown className="size-3.5" />
+                        Expand all
+                      </>
+                    ) : (
+                      <>
+                        <ChevronsDownUp className="size-3.5" />
+                        Collapse all
+                      </>
+                    )}
+                  </button>
+                  <button
                     onClick={() => setAllPlayable(true)}
                     disabled={excludedCount === 0}
                     className="border border-border px-3 py-2.5 font-mono text-xs uppercase hover:border-volt hover:text-volt disabled:opacity-30 disabled:hover:border-border disabled:hover:text-foreground"
@@ -1583,6 +1634,35 @@ function QuizEditor() {
             </div>
           )}
 
+          {questions.length >= 4 && (
+            <div className="flex items-center gap-1.5 flex-wrap border border-border bg-card/40 px-3 py-2">
+              <span className="font-mono text-[10px] uppercase text-foreground/40 mr-1">
+                Jump
+              </span>
+              {questions.map((q, idx) => {
+                const isExcluded = q.is_playable === false;
+                const isCollapsed = collapsedIds.has(q.id);
+                return (
+                  <button
+                    key={q.id}
+                    type="button"
+                    onClick={() => jumpToQuestion(q.id)}
+                    title={q.text || `Question ${idx + 1}`}
+                    className={`font-mono text-[10px] px-2 py-1 border transition-colors ${
+                      isExcluded
+                        ? "border-pink-shock/30 text-pink-shock/70 hover:border-pink-shock"
+                        : isCollapsed
+                          ? "border-border text-foreground/50 hover:border-volt hover:text-volt"
+                          : "border-volt/30 bg-volt/10 text-volt hover:border-volt"
+                    }`}
+                  >
+                    {String(idx + 1).padStart(2, "0")}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div className="space-y-3">
             {(() => {
               // One card renderer shared by both layouts so the flat view stays
@@ -1597,6 +1677,8 @@ function QuizEditor() {
                     question={q}
                     quizDefaultTime={quiz.time_per_question}
                     sections={categorized ? orderedSections : null}
+                    collapsed={collapsedIds.has(q.id)}
+                    onToggleCollapse={() => toggleCollapsed(q.id)}
                     onAssignSection={(sectionId) => assignQuestionToSection(q.id, sectionId)}
                     onChange={(patch) => updateQuestion(q.id, patch)}
                     onDelete={() => deleteQuestion(q.id)}
@@ -1736,6 +1818,8 @@ function QuestionEditor({
   question,
   quizDefaultTime,
   sections,
+  collapsed,
+  onToggleCollapse,
   onAssignSection,
   onChange,
   onDelete,
@@ -1747,6 +1831,8 @@ function QuestionEditor({
   quizDefaultTime: number;
   /** Non-null only while the quiz is categorized. */
   sections: QuizSection[] | null;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
   onAssignSection: (sectionId: string | null) => void;
   onChange: (patch: Partial<Question>) => void;
   onDelete: () => void;
@@ -2038,50 +2124,104 @@ function QuestionEditor({
     onChange({ accepted_answers: arr });
   }
 
+  const effectiveTime = local.time_limit_sec ?? quizDefaultTime;
+  const typeLabel = questionTypeLabel(local.question_type);
+  const sectionLabel = sections
+    ? normalizeSectionTitle(sections.find((s) => s.id === local.section_id)?.title)
+    : "";
+
   return (
     <div
-      className={`bg-card border p-5 space-y-4 ${
+      id={`question-${question.id}`}
+      className={`bg-card border scroll-mt-6 ${collapsed ? "p-4" : "p-5 space-y-4"} ${
         local.is_playable !== false ? "border-border" : "border-pink-shock/30 opacity-70"
       }`}
     >
-      <div className="flex items-start gap-3">
-        <div className="flex flex-col items-center gap-1 shrink-0">
-          <span className="font-display text-2xl italic text-volt">
-            {String(index + 1).padStart(2, "0")}
-          </span>
-          <div className="flex flex-col">
-            <button
-              onClick={() => onMove(-1)}
-              disabled={index === 0}
-              className="font-mono text-[10px] text-foreground/40 hover:text-volt disabled:opacity-20"
-              title="Move up"
-            >
-              ▲
-            </button>
-            <button
-              onClick={() => onMove(1)}
-              disabled={index === total - 1}
-              className="font-mono text-[10px] text-foreground/40 hover:text-volt disabled:opacity-20"
-              title="Move down"
-            >
-              ▼
-            </button>
+      <div className={`flex ${collapsed ? "items-center" : "items-start"} gap-3`}>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? `Expand question ${index + 1}` : `Collapse question ${index + 1}`}
+            title={collapsed ? "Expand card" : "Collapse card"}
+            className="size-7 grid place-items-center border border-border text-foreground/60 hover:border-volt hover:text-volt transition-colors"
+          >
+            {collapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
+          </button>
+          <div className="flex flex-col items-center gap-0.5">
+            <span className="font-display text-2xl italic text-volt leading-none">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => onMove(-1)}
+                disabled={index === 0}
+                className="font-mono text-[10px] text-foreground/40 hover:text-volt disabled:opacity-20"
+                title="Move up"
+              >
+                ▲
+              </button>
+              <button
+                onClick={() => onMove(1)}
+                disabled={index === total - 1}
+                className="font-mono text-[10px] text-foreground/40 hover:text-volt disabled:opacity-20"
+                title="Move down"
+              >
+                ▼
+              </button>
+            </div>
           </div>
         </div>
-        <textarea
-          value={local.text}
-          onChange={(e) => setLocal({ ...local, text: e.target.value })}
-          onBlur={blurSave}
-          rows={2}
-          className="flex-1 bg-background border border-border p-3 text-base focus:outline-none focus:border-volt"
-        />
+
+        {collapsed ? (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            className="flex-1 min-w-0 text-left flex items-center justify-between gap-3 flex-wrap group"
+          >
+            <div className="min-w-0 flex items-center gap-2 flex-1">
+              <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 border border-volt/30 bg-volt/10 text-volt shrink-0">
+                {typeLabel}
+              </span>
+              <span className="text-sm font-medium truncate group-hover:text-volt transition-colors">
+                {local.text?.trim() || "Untitled question"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 font-mono text-[10px] uppercase text-foreground/50">
+              {sectionLabel && (
+                <span className="px-1.5 py-0.5 border border-cyan-jolt/30 text-cyan-jolt max-w-[8rem] truncate">
+                  {sectionLabel}
+                </span>
+              )}
+              {local.double_points && <span className="text-amber-spark">2×</span>}
+              <span>{effectiveTime}s</span>
+              {!isFeedback && <span>{local.point_value ?? 1000}pt</span>}
+              {local.is_playable === false && (
+                <span className="text-pink-shock">Excluded</span>
+              )}
+            </div>
+          </button>
+        ) : (
+          <textarea
+            value={local.text}
+            onChange={(e) => setLocal({ ...local, text: e.target.value })}
+            onBlur={blurSave}
+            rows={2}
+            className="flex-1 bg-background border border-border p-3 text-base focus:outline-none focus:border-volt"
+          />
+        )}
+
         <button
           onClick={onDelete}
-          className="font-mono text-xs uppercase text-pink-shock hover:underline"
+          className="font-mono text-xs uppercase text-pink-shock hover:underline shrink-0"
         >
           Del
         </button>
       </div>
+
+      {!collapsed && (
+        <>
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-[10px] uppercase text-foreground/60">Type</span>
@@ -2761,6 +2901,8 @@ function QuestionEditor({
           />
         </label>
       </div>
+        </>
+      )}
     </div>
   );
 }

@@ -29,6 +29,10 @@ import { getSessionResults } from "@/lib/api/results.functions";
 import type { SessionResults as ServerSessionResults } from "@/lib/api/results.functions";
 import type { SessionSnapshot } from "@/lib/quiz/sections";
 import { SectionResults } from "@/components/host/SectionResults";
+import {
+  getLobbyReaction,
+  type LobbyReactionEvent,
+} from "@/lib/lobby-reactions";
 
 export const Route = createFileRoute("/host/$sessionId")({
   component: HostControl,
@@ -132,6 +136,9 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const [confirmEndEarly, setConfirmEndEarly] = useState(false);
   const [confirmSkip, setConfirmSkip] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [lobbyReactions, setLobbyReactions] = useState<LobbyReactionEvent[]>([]);
+  const [playerReactionMap, setPlayerReactionMap] = useState<Record<string, string>>({});
   const [loadFailed, setLoadFailed] = useState(false);
   // Completed-session section results, fetched once when the session ends.
   // Authorized hosts only: `getSessionResults` enforces host ownership server-side.
@@ -437,6 +444,38 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                   },
                 ],
           );
+        })
+        .on("broadcast", { event: "lobby:reaction" }, (msg) => {
+          const p = (msg?.payload ?? msg) as {
+            participant_id?: string;
+            nickname?: string;
+            reaction?: string;
+          } | null;
+          if (!p?.participant_id || !p.reaction) return;
+          const def = getLobbyReaction(p.reaction);
+          if (!def) return;
+          const pid = p.participant_id;
+          const key = `${pid}-${def.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          setLobbyReactions((prev) => [
+            ...prev.slice(-11),
+            {
+              key,
+              participantId: pid,
+              nickname: p.nickname ?? "Player",
+              reactionId: def.id,
+              emoji: def.emoji,
+            },
+          ]);
+          setPlayerReactionMap((prev) => ({ ...prev, [pid]: def.emoji }));
+          window.setTimeout(() => {
+            setLobbyReactions((prev) => prev.filter((item) => item.key !== key));
+            setPlayerReactionMap((prev) => {
+              if (prev[pid] !== def.emoji) return prev;
+              const copy = { ...prev };
+              delete copy[pid];
+              return copy;
+            });
+          }, 3200);
         })
         .on("broadcast", { event: "game:team" }, () => onTeamsChanged())
         .on(
@@ -882,6 +921,76 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     }
   }
 
+  // Host keyboard shortcuts — disabled while typing or when a confirmation/QR modal is open.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
+        return;
+      }
+
+      if (e.key === "Escape") {
+        if (shortcutsOpen) setShortcutsOpen(false);
+        else if (confirmEndEarly) setConfirmEndEarly(false);
+        else if (confirmSkip) setConfirmSkip(false);
+        else if (moreOpen) setMoreOpen(false);
+        else if (qrExpanded) setQrExpanded(false);
+        return;
+      }
+
+      if (e.key === "?" || (e.key.toLowerCase() === "h" && !confirmEndEarly && !confirmSkip)) {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+        return;
+      }
+
+      if (shortcutsOpen || confirmEndEarly || confirmSkip || qrExpanded) return;
+
+      const lower = e.key.toLowerCase();
+      if (lower === "f") {
+        e.preventDefault();
+        toggleFullscreen();
+        return;
+      }
+
+      if (lower === "q" && inLobby && joinUrl) {
+        e.preventDefault();
+        setQrExpanded((v) => !v);
+        return;
+      }
+
+      const isActivePlay = session?.status === "active" && !!currentQuestion && !revealed && !inIntro;
+      if (lower === "p" && isActivePlay && !controlPending) {
+        e.preventDefault();
+        void togglePause();
+        return;
+      }
+
+      if ((e.key === "+" || e.key === "=") && isActivePlay && !controlPending) {
+        e.preventDefault();
+        void addTime(15);
+        return;
+      }
+
+      if (e.key === " " && tag !== "BUTTON" && tag !== "A") {
+        if (session?.status === "lobby" && !controlPending) {
+          e.preventDefault();
+          void startGame();
+        } else if (isActivePlay && !controlPending) {
+          e.preventDefault();
+          setConfirmEndEarly(true);
+        } else if (session?.status === "active" && !!currentQuestion && revealed && !controlPending) {
+          e.preventDefault();
+          void nextRound();
+        }
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
   return (
     <HostShell title="Host" gateSuspended={gameInProgress}>
       <div
@@ -941,6 +1050,8 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                   teamColor: teams.find((t) => t.id === p.team_id)?.color ?? null,
                 }))}
                 layout={layout}
+                reactions={playerReactionMap}
+                reactionFeed={lobbyReactions}
               />
             )}
 
@@ -1365,6 +1476,49 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           </p>
         </ConfirmModal>
       )}
+      {shortcutsOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Host keyboard shortcuts"
+          onClick={() => setShortcutsOpen(false)}
+          className="fixed inset-0 z-[60] bg-background/85 backdrop-blur-sm grid place-items-center p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md border border-border bg-card p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-2xl italic uppercase">Keyboard shortcuts</h3>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                className="font-mono text-xs uppercase text-foreground/50 hover:text-volt"
+              >
+                Esc
+              </button>
+            </div>
+            <div className="divide-y divide-border font-mono text-xs">
+              {[
+                { keys: "Space", desc: "Start game / Reveal / Next question" },
+                { keys: "P", desc: "Pause or resume active round" },
+                { keys: "+ / =", desc: "Add 15 seconds to active round" },
+                { keys: "Q", desc: "Enlarge join QR code in lobby" },
+                { keys: "F", desc: "Toggle fullscreen projector mode" },
+                { keys: "? / H", desc: "Toggle this shortcuts panel" },
+                { keys: "Esc", desc: "Close open dialogs or menus" },
+              ].map((s) => (
+                <div key={s.keys} className="py-2.5 flex items-center justify-between gap-4">
+                  <span className="text-foreground/75">{s.desc}</span>
+                  <kbd className="px-2 py-0.5 border border-volt/30 bg-volt/10 text-volt shrink-0">
+                    {s.keys}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       {(() => {
         const showStart = session.status === "lobby";
         const showActive =
@@ -1383,13 +1537,15 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                     className="flex-1 min-w-[220px] disabled:opacity-60 bg-volt text-background font-display text-xl py-3 skew-cta"
                   >
                     {controlPending ? "STARTING…" : `START GAME · ${playerCountShort(participants.length)}`}
+                    <span className="hidden md:inline font-mono text-[10px] ml-2 opacity-70">[SPACE]</span>
                   </button>
                   <button
                     onClick={toggleFullscreen}
                     className="min-h-11 font-mono text-xs uppercase border border-border px-4 hover:border-volt hover:text-volt focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
-                    title="Fill the screen with the game board — best on a projector"
+                    title="Fill the screen with the game board — best on a projector (Shortcut: F)"
                   >
                     {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+                    <span className="hidden md:inline text-foreground/40 ml-1.5">[F]</span>
                   </button>
                 </>
               )}
@@ -1399,15 +1555,17 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                     onClick={togglePause}
                     disabled={controlPending}
                     className="font-mono text-xs uppercase border border-border px-4 py-3 hover:border-volt hover:text-volt min-w-[110px]"
-                    title={isPaused ? "Resume — players can answer again" : "Pause — freeze every player"}
+                    title={isPaused ? "Resume — players can answer again (Shortcut: P)" : "Pause — freeze every player (Shortcut: P)"}
                   >
                     {isPaused ? "▶ RESUME" : "⏸ PAUSE"}
+                    <span className="hidden md:inline text-foreground/40 ml-1.5">[P]</span>
                   </button>
                   <button
                     onClick={() => setConfirmEndEarly(true)}
                     className="flex-1 min-w-[200px] bg-volt text-background font-display text-xl py-3 skew-cta"
                   >
                     REVEAL ANSWER NOW
+                    <span className="hidden md:inline font-mono text-[10px] ml-2 opacity-70">[SPACE]</span>
                   </button>
                   <div className="relative">
                     <button
@@ -1426,9 +1584,10 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                         <button
                           role="menuitem"
                           onClick={() => addTime(15)}
-                          className="w-full text-left px-4 py-3 hover:bg-background/60 font-mono text-xs uppercase"
+                          className="w-full text-left px-4 py-3 hover:bg-background/60 font-mono text-xs uppercase flex items-center justify-between"
                         >
-                          ➕ Add 15 seconds
+                          <span>➕ Add 15 seconds</span>
+                          <span className="text-foreground/40">[+]</span>
                         </button>
                         <button
                           role="menuitem"
@@ -1459,6 +1618,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                   className="flex-1 disabled:opacity-60 bg-volt text-background font-display text-xl py-3 skew-cta"
                 >
                   {isLastRound ? "FINISH GAME" : "NEXT QUESTION →"}
+                  <span className="hidden md:inline font-mono text-[10px] ml-2 opacity-70">[SPACE]</span>
                 </button>
               )}
               {showEnded && (
@@ -1467,6 +1627,17 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                   className="flex-1 bg-volt text-background font-display text-xl py-3 skew-cta"
                 >
                   BACK TO DASHBOARD
+                </button>
+              )}
+              {!showEnded && (
+                <button
+                  type="button"
+                  onClick={() => setShortcutsOpen(true)}
+                  title="Keyboard shortcuts (?)"
+                  aria-label="Keyboard shortcuts"
+                  className="hidden md:inline-flex min-h-11 items-center font-mono text-xs uppercase border border-border px-3 text-foreground/60 hover:border-volt hover:text-volt"
+                >
+                  ?
                 </button>
               )}
             </div>
