@@ -32,6 +32,8 @@ export function InlineAvatarPicker3d({ value, onChange }: InlineAvatarPicker3dPr
         <Canvas
           camera={{ position: [0, 0, 4.5], fov: 30, near: 0.1, far: 100 }}
           gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+          dpr={[1, 2]}
+          style={{ width: "100%", height: "100%", display: "block" }}
         >
           <ambientLight intensity={0.7} />
           <directionalLight position={[5, 8, 5]} intensity={1} color="#ffffff" />
@@ -74,6 +76,8 @@ export function InlineAvatarPicker3d({ value, onChange }: InlineAvatarPicker3dPr
               <Canvas
                 camera={{ position: [0, 0, 3.5], fov: 30 }}
                 gl={{ alpha: true, powerPreference: "high-performance" }}
+                dpr={[1, 2]}
+                style={{ width: "100%", height: "100%", display: "block" }}
               >
                 <ambientLight intensity={0.6} />
                 <directionalLight position={[3, 4, 3]} intensity={0.8} />

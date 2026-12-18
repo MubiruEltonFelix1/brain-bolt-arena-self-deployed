@@ -89,13 +89,6 @@ export function PlayerCharacter({
   const skinMat = new THREE.MeshStandardMaterial({ color: preset.skin });
   const hairMat = new THREE.MeshStandardMaterial({ color: preset.hair });
   const clothesMat = new THREE.MeshStandardMaterial({ color: preset.clothes });
-  const accentMat = new THREE.MeshStandardMaterial({
-    color: preset.accent,
-    emissive: preset.accent,
-    emissiveIntensity: 0.5,
-    roughness: 0.4,
-    metalness: 0.3,
-  });
 
   return (
     <group
@@ -114,80 +107,95 @@ export function PlayerCharacter({
       </mesh>
 
       {/* --- Head --- */}
-      <group ref={headRef} position={[0, 1.05, 0]} userData={{ part: "head" }}>
-        <mesh>
-          <sphereGeometry args={[0.42, 24, 24]} />
+      <group
+        ref={headRef}
+        position={[0, 1.05, 0]}
+        userData={{ part: "head" }}
+        castShadow
+        receiveShadow
+      >
+        {/* Head skin — larger, more prominent for readability. */}
+        <mesh castShadow receiveShadow>
+          <sphereGeometry args={[0.5, 24, 24]} />
           <meshStandardMaterial color={preset.skin} />
         </mesh>
-        <mesh position={[0, 0.08, -0.05]}>
-          <sphereGeometry args={[0.46, 24, 24]} />
+        {/* Hair — sits slightly above and behind the head. */}
+        <mesh position={[0, 0.1, -0.02]}>
+          <sphereGeometry args={[0.54, 24, 24]} />
           <meshStandardMaterial color={preset.hair} />
         </mesh>
-        <group position={[0, 0.1, 0.32]}>
-          <mesh position={[-0.13, 0.03, 0.02]} scale={[0.5, 0.5, 0.5]}>
-            <sphereGeometry args={[0.1, 12, 12]} />
+        {/* Eyes — bright and distinct. */}
+        <group position={[0, 0.12, 0.4]}>
+          <mesh position={[-0.16, 0.04, 0.02]} scale={[0.6, 0.6, 0.6]}>
+            <sphereGeometry args={[0.12, 12, 12]} />
             <meshStandardMaterial color="#111827" />
           </mesh>
-          <mesh position={[0.13, 0.03, 0.02]} scale={[0.5, 0.5, 0.5]}>
-            <sphereGeometry args={[0.1, 12, 12]} />
+          <mesh position={[0.16, 0.04, 0.02]} scale={[0.6, 0.6, 0.6]}>
+            <sphereGeometry args={[0.12, 12, 12]} />
             <meshStandardMaterial color="#111827" />
           </mesh>
-          <mesh position={[-0.135, 0.045, 0.03]} scale={[0.3, 0.3, 0.3]}>
-            <sphereGeometry args={[0.04, 8, 8]} />
+          <mesh position={[-0.17, 0.06, 0.03]} scale={[0.35, 0.35, 0.35]}>
+            <sphereGeometry args={[0.05, 8, 8]} />
             <meshBasicMaterial color="#ffffff" />
           </mesh>
-          <mesh position={[0.125, 0.045, 0.03]} scale={[0.3, 0.3, 0.3]}>
-            <sphereGeometry args={[0.04, 8, 8]} />
+          <mesh position={[0.15, 0.06, 0.03]} scale={[0.35, 0.35, 0.35]}>
+            <sphereGeometry args={[0.05, 8, 8]} />
             <meshBasicMaterial color="#ffffff" />
           </mesh>
         </group>
-        <mesh position={[0, -0.04, 0.33]} scale={[0.14, 0.06, 0.08]}>
-          <sphereGeometry args={[0.09, 12, 12]} />
+        {/* Mouth. */}
+        <mesh position={[0, -0.05, 0.42]} scale={[0.18, 0.08, 0.1]}>
+          <sphereGeometry args={[0.11, 12, 12]} />
           <meshStandardMaterial color="#7a1f1f" />
         </mesh>
         {accessoryMesh(preset.accessory, preset.clothesSecondary)}
       </group>
 
       {/* --- Torso --- */}
-      <mesh position={[0, 0.55, 0]}>
-        <boxGeometry args={[0.5, 0.62, 0.32]} />
+      <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.55, 0.65, 0.35]} />
         <meshStandardMaterial color={preset.clothes} />
       </mesh>
-      <mesh position={[0, 0.55, 0.18]} scale={[0.42, 0.5, 0.02]}>
-        <boxGeometry args={[0.5, 0.62, 0.32]} />
+      <mesh position={[0, 0.55, 0.2]} scale={[0.45, 0.55, 0.02]}>
+        <boxGeometry args={[0.55, 0.65, 0.35]} />
         <meshStandardMaterial color={preset.accent} />
       </mesh>
 
       {/* --- Arms --- */}
-      <group ref={armLRef} position={[-0.32, 0.72, 0]}>
-        <mesh position={[0, -0.3, 0]} scale={[0.18, 0.62, 0.18]}>
+      <group ref={armLRef} position={[-0.35, 0.72, 0]}>
+        <mesh position={[0, -0.32, 0]} scale={[0.2, 0.65, 0.2]}>
           <boxGeometry args={[1, 1, 1]} />
           <meshStandardMaterial color={preset.skin} />
         </mesh>
       </group>
-      <group ref={armRRef} position={[0.32, 0.72, 0]}>
-        <mesh position={[0, -0.3, 0]} scale={[0.18, 0.62, 0.18]}>
+      <group ref={armRRef} position={[0.35, 0.72, 0]}>
+        <mesh position={[0, -0.32, 0]} scale={[0.2, 0.65, 0.2]}>
           <boxGeometry args={[1, 1, 1]} />
           <meshStandardMaterial color={preset.skin} />
         </mesh>
       </group>
 
       {/* --- Legs --- */}
-      <mesh position={[-0.14, 0.18, 0]} scale={[0.22, 0.42, 0.22]}>
+      <mesh position={[-0.15, 0.18, 0]} scale={[0.24, 0.45, 0.24]}>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial color={preset.clothesSecondary} />
       </mesh>
-      <mesh position={[0.14, 0.18, 0]} scale={[0.22, 0.42, 0.22]}>
+      <mesh position={[0.15, 0.18, 0]} scale={[0.24, 0.45, 0.24]}>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial color={preset.clothesSecondary} />
       </mesh>
 
       {/* Highlight ring for the current player. */}
       {isMine && (
-        <group position={[0, 1.15, 0]}>
+        <group position={[0, 1.2, 0]}>
           <mesh>
-            <torusGeometry args={[0.62, 0.025, 16, 32]} />
-            <meshBasicMaterial color={preset.accent} transparent opacity={0.9} depthWrite={false} />
+            <torusGeometry args={[0.65, 0.03, 16, 32]} />
+            <meshBasicMaterial
+              color={preset.accent}
+              transparent
+              opacity={0.9}
+              depthWrite={false}
+            />
           </mesh>
         </group>
       )}
@@ -198,9 +206,9 @@ export function PlayerCharacter({
 function accessoryMesh(type: string, color: string) {
   if (type === "cap") {
     return (
-      <group position={[0, 0.14, 0.02]} rotation={[-0.25, 0, 0]}>
+      <group position={[0, 0.16, 0.02]} rotation={[-0.25, 0, 0]}>
         <mesh>
-          <boxGeometry args={[0.72, 0.22, 0.55]} />
+          <boxGeometry args={[0.8, 0.24, 0.6]} />
           <meshStandardMaterial color={color} />
         </mesh>
       </group>
@@ -209,16 +217,16 @@ function accessoryMesh(type: string, color: string) {
   if (type === "headphones") {
     return (
       <group>
-        <mesh position={[-0.42, 0.05, 0]}>
-          <torusKnotGeometry args={[0.16, 0.05, 12, 8]} />
+        <mesh position={[-0.48, 0.06, 0]}>
+          <torusKnotGeometry args={[0.18, 0.06, 12, 8]} />
           <meshStandardMaterial color="#111827" />
         </mesh>
-        <mesh position={[0.42, 0.05, 0]}>
-          <torusKnotGeometry args={[0.16, 0.05, 12, 8]} />
+        <mesh position={[0.48, 0.06, 0]}>
+          <torusKnotGeometry args={[0.18, 0.06, 12, 8]} />
           <meshStandardMaterial color="#111827" />
         </mesh>
-        <mesh position={[0, 0.08, 0]} scale={[0.95, 0.35, 0.02]}>
-          <boxGeometry args={[0.9, 0.12, 0.12]} />
+        <mesh position={[0, 0.1, 0]} scale={[1.05, 0.4, 0.02]}>
+          <boxGeometry args={[1, 0.14, 0.14]} />
           <meshStandardMaterial color="#111827" />
         </mesh>
       </group>
@@ -226,17 +234,17 @@ function accessoryMesh(type: string, color: string) {
   }
   if (type === "goggles") {
     return (
-      <group position={[0, 0.06, 0.34]}>
-        <mesh position={[-0.15, 0, 0]}>
-          <torusGeometry args={[0.13, 0.02, 8, 16]} />
+      <group position={[0, 0.08, 0.42]}>
+        <mesh position={[-0.18, 0, 0]}>
+          <torusGeometry args={[0.15, 0.025, 8, 16]} />
           <meshStandardMaterial color="#1f2937" />
         </mesh>
-        <mesh position={[0.15, 0, 0]}>
-          <torusGeometry args={[0.13, 0.02, 8, 16]} />
+        <mesh position={[0.18, 0, 0]}>
+          <torusGeometry args={[0.15, 0.025, 8, 16]} />
           <meshStandardMaterial color="#1f2937" />
         </mesh>
-        <mesh position={[0, -0.02, 0]} scale={[1, 0.5, 0.2]}>
-          <boxGeometry args={[0.34, 0.08, 0.02]} />
+        <mesh position={[0, -0.025, 0]} scale={[1.1, 0.6, 0.2]}>
+          <boxGeometry args={[0.4, 0.1, 0.02]} />
           <meshStandardMaterial color="#1f2937" />
         </mesh>
       </group>
@@ -244,17 +252,17 @@ function accessoryMesh(type: string, color: string) {
   }
   if (type === "bow") {
     return (
-      <group position={[0, 0.02, 0.36]}>
-        <mesh position={[-0.16, 0, 0]} scale={[1, 0.5, 0.15]}>
-          <boxGeometry args={[0.18, 0.18, 0.02]} />
+      <group position={[0, 0.04, 0.44]}>
+        <mesh position={[-0.2, 0, 0]} scale={[1, 0.6, 0.2]}>
+          <boxGeometry args={[0.22, 0.22, 0.02]} />
           <meshStandardMaterial color={color} />
         </mesh>
-        <mesh position={[0.16, 0, 0]} scale={[1, 0.5, 0.15]}>
-          <boxGeometry args={[0.18, 0.18, 0.02]} />
+        <mesh position={[0.2, 0, 0]} scale={[1, 0.6, 0.2]}>
+          <boxGeometry args={[0.22, 0.22, 0.02]} />
           <meshStandardMaterial color={color} />
         </mesh>
-        <mesh position={[0, -0.06, 0]} scale={[0.3, 1, 0.15]}>
-          <boxGeometry args={[0.18, 0.18, 0.02]} />
+        <mesh position={[0, -0.08, 0]} scale={[0.35, 1.2, 0.2]}>
+          <boxGeometry args={[0.22, 0.22, 0.02]} />
           <meshStandardMaterial color={color} />
         </mesh>
       </group>
@@ -262,9 +270,9 @@ function accessoryMesh(type: string, color: string) {
   }
   if (type === "headband") {
     return (
-      <group position={[0, 0.09, 0.33]}>
-        <mesh scale={[1.05, 0.18, 0.05]}>
-          <torusGeometry args={[0.42, 0.02, 8, 16]} />
+      <group position={[0, 0.11, 0.41]}>
+        <mesh scale={[1.15, 0.2, 0.06]}>
+          <torusGeometry args={[0.48, 0.025, 8, 16]} />
           <meshStandardMaterial color={color} />
         </mesh>
       </group>
@@ -272,13 +280,13 @@ function accessoryMesh(type: string, color: string) {
   }
   if (type === "bandana") {
     return (
-      <group position={[0, 0.05, 0.35]}>
-        <mesh position={[0, -0.03, -0.02]} scale={[0.95, 0.35, 0.9]}>
-          <boxGeometry args={[0.9, 0.1, 0.02]} />
+      <group position={[0, 0.07, 0.43]}>
+        <mesh position={[0, -0.04, -0.02]} scale={[1.05, 0.4, 1]}>
+          <boxGeometry args={[1, 0.12, 0.02]} />
           <meshStandardMaterial color={color} />
         </mesh>
-        <mesh position={[0, -0.07, 0.02]}>
-          <coneGeometry args={[0.12, 0.08, 12]} />
+        <mesh position={[0, -0.09, 0.02]}>
+          <coneGeometry args={[0.14, 0.1, 12]} />
           <meshStandardMaterial color={color} />
         </mesh>
       </group>
