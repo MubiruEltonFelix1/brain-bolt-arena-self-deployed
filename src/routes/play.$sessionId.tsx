@@ -29,6 +29,12 @@ import { playSound, haptic, isSoundMuted, toggleSoundMuted, unlockAudio } from "
 import { Confetti } from "@/components/Confetti";
 import { SectionHeader } from "@/components/SectionHeader";
 import type { SessionSnapshot } from "@/lib/quiz/sections";
+import {
+  LOBBY_REACTIONS,
+  getLobbyReaction,
+  type LobbyReactionEvent,
+  type LobbyReactionId,
+} from "@/lib/lobby-reactions";
 import { Volume2, VolumeX } from "lucide-react";
 
 
@@ -213,6 +219,20 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   // single render.
   const [bannerSection, setBannerSection] = useState<{ id: string; title: string } | null>(null);
   const announcedSectionId = useRef<string | null>(null);
+  const [lobbyReactions, setLobbyReactions] = useState<LobbyReactionEvent[]>([]);
+  const lastLocalReactionRef = useRef<{ reactionId: string; at: number } | null>(null);
+  const [reactionBusy, setReactionBusy] = useState(false);
+
+  const pushLobbyReaction = useCallback(
+    (participantId: string, nickname: string, reactionId: LobbyReactionId, emoji: string) => {
+      const key = `${participantId}-${reactionId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setLobbyReactions((prev) => [...prev.slice(-11), { key, participantId, nickname, reactionId, emoji }]);
+      window.setTimeout(() => {
+        setLobbyReactions((prev) => prev.filter((item) => item.key !== key));
+      }, 3200);
+    },
+    [],
+  );
 
   // AudioContext must be created/resumed after a user gesture (autoplay policy).
   useEffect(() => {
@@ -410,6 +430,26 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         // own row. NO full refetch: with N players each answering, a full
         // refetch per broadcast is O(N^2) and is what causes the ~35-player
         // wall. The resync path reconciles on reconnect via onResync: loadState.
+        .on("broadcast", { event: "lobby:reaction" }, (msg) => {
+          const p = (msg?.payload ?? msg) as {
+            participant_id?: string;
+            nickname?: string;
+            reaction?: string;
+          } | null;
+          if (!p?.participant_id || !p.reaction) return;
+          const def = getLobbyReaction(p.reaction);
+          if (!def) return;
+          // Suppress immediate self-echo when we already rendered optimistically.
+          if (
+            identity?.id === p.participant_id &&
+            lastLocalReactionRef.current &&
+            lastLocalReactionRef.current.reactionId === def.id &&
+            Date.now() - lastLocalReactionRef.current.at < 2000
+          ) {
+            return;
+          }
+          pushLobbyReaction(p.participant_id, p.nickname ?? "Player", def.id, def.emoji);
+        })
         .on("broadcast", { event: "game:answer" }, (msg) => {
           const p = (msg?.payload ?? msg) as {
             participant_id?: string;
@@ -776,6 +816,28 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 
 
 
+  async function sendLobbyReaction(reactionId: LobbyReactionId) {
+    if (!identity || !session || session.status !== "lobby" || reactionBusy) return;
+    const def = getLobbyReaction(reactionId);
+    if (!def) return;
+    haptic(10);
+    playSound("select");
+    lastLocalReactionRef.current = { reactionId, at: Date.now() };
+    pushLobbyReaction(identity.id, me?.nickname ?? identity.nickname, def.id, def.emoji);
+    setReactionBusy(true);
+    window.setTimeout(() => setReactionBusy(false), 750);
+    try {
+      await (supabase.rpc as any)("send_lobby_reaction", {
+        p_session_id: sessionId,
+        p_participant_id: identity.id,
+        p_secret_token: identity.secretToken,
+        p_reaction: reactionId,
+      });
+    } catch {
+      /* reactions are ephemeral best-effort */
+    }
+  }
+
   // Authoritative standing. Replaces the old
   // `participants.findIndex(p => p.id === me.id) + 1`, which ranked in the
   // browser from a score-ordered list with no tie-break and could therefore
@@ -841,6 +903,9 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             count={participants.length}
             quizTitle={session.quiz?.title ?? "Your game"}
             code={session.code}
+            reactions={lobbyReactions}
+            reactionBusy={reactionBusy}
+            onReact={sendLobbyReaction}
           />
         )}
 
@@ -937,10 +1002,16 @@ function LobbyView({
   count,
   quizTitle,
   code,
+  reactions,
+  reactionBusy,
+  onReact,
 }: {
   count: number;
   quizTitle: string;
   code: string;
+  reactions: LobbyReactionEvent[];
+  reactionBusy: boolean;
+  onReact: (id: LobbyReactionId) => void;
 }) {
   return (
     <div className="text-center space-y-8 animate-float">
@@ -970,6 +1041,40 @@ function LobbyView({
       <p className="text-foreground/50 text-sm max-w-xs mx-auto">
         Waiting for the host to start. The first question appears here automatically.
       </p>
+
+      <div className="border border-border bg-card p-4 space-y-3">
+        <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
+          Send a reaction to the lobby
+        </p>
+        <div className="grid grid-cols-6 gap-2">
+          {LOBBY_REACTIONS.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              disabled={reactionBusy}
+              onClick={() => onReact(r.id)}
+              title={r.label}
+              aria-label={`React ${r.label}`}
+              className="min-h-11 grid place-items-center border border-border bg-background/60 text-xl hover:border-volt active:scale-90 transition-all disabled:opacity-60"
+            >
+              {r.emoji}
+            </button>
+          ))}
+        </div>
+        {reactions.length > 0 && (
+          <div className="flex items-center justify-center gap-1.5 flex-wrap pt-1">
+            {reactions.slice(-6).map((r) => (
+              <span
+                key={r.key}
+                className="inline-flex items-center gap-1 px-2 py-0.5 border border-volt/30 bg-volt/10 font-mono text-[10px] text-foreground animate-join"
+              >
+                <span aria-hidden="true">{r.emoji}</span>
+                <span className="truncate max-w-[6rem]">{r.nickname}</span>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -1038,6 +1143,43 @@ function QuestionView({
     haptic(15);
     playSound("select");
   };
+
+  // Desktop keyboard shortcuts for binary / multiple-choice questions:
+  // 1-6 or A-F for choice options; 1/T or 2/F for True/False.
+  useEffect(() => {
+    if (timedOut || isMap || isNum || isType || isFeedback || isOrdering) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (isTrueFalse) {
+        if (key === "1" || key === "t") {
+          e.preventDefault();
+          tapFeedback();
+          onAnswer(0);
+        } else if (key === "2" || key === "f") {
+          e.preventDefault();
+          tapFeedback();
+          onAnswer(1);
+        }
+        return;
+      }
+      const digit = /^[1-6]$/.test(key) ? parseInt(key, 10) - 1 : -1;
+      const letter = /^[a-f]$/.test(key) ? key.charCodeAt(0) - 97 : -1;
+      const displayIdx = digit >= 0 ? digit : letter;
+      if (displayIdx >= 0 && displayIdx < shuffledOptionIdx.length) {
+        e.preventDefault();
+        tapFeedback();
+        onAnswer(shuffledOptionIdx[displayIdx]);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   return (
     <div className="space-y-6 animate-float">

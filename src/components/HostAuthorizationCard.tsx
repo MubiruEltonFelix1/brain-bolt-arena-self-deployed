@@ -3,10 +3,12 @@ import { Link } from "@tanstack/react-router";
 
 export function HostAuthorizationCard({
   isAdmin,
+  openHostingEnabled = false,
   authorization,
   loading,
 }: {
   isAdmin: boolean;
+  openHostingEnabled?: boolean;
   authorization: HostAuthorization | null;
   loading: boolean;
 }) {
@@ -20,6 +22,18 @@ export function HostAuthorizationCard({
           <p className="font-display text-lg italic uppercase mt-1">Unlimited hosting</p>
         </div>
         <p className="text-foreground/50 text-xs font-mono uppercase">Platform administrator</p>
+      </div>
+    );
+  }
+
+  if (!authorization && openHostingEnabled) {
+    return (
+      <div className="border border-volt/50 bg-card p-4 flex items-center justify-between gap-4 flex-wrap">
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-widest text-volt">Open hosting</p>
+          <p className="font-display text-lg italic uppercase mt-1">Hosting enabled for all users</p>
+        </div>
+        <p className="font-mono text-xs uppercase text-foreground/70">Unlimited sessions active</p>
       </div>
     );
   }

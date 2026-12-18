@@ -19,6 +19,7 @@ export function useHostStatus() {
   const [authorization, setAuthorization] = useState<HostAuthorization | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [hasHostRole, setHasHostRole] = useState(false);
+  const [openHostingEnabled, setOpenHostingEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
 
   /**
@@ -39,11 +40,12 @@ export function useHostStatus() {
       setAuthorization(null);
       setIsAdmin(false);
       setHasHostRole(false);
+      setOpenHostingEnabled(false);
       setLoading(false);
       return;
     }
     // Roles come from the central role table — never from an email comparison.
-    const [{ data: roles }, { data }] = await Promise.all([
+    const [{ data: roles }, { data }, { data: settings, error: settingsErr }] = await Promise.all([
       supabase.from("user_roles").select("role").eq("user_id", user.id),
       supabase
         .from("host_authorizations")
@@ -53,11 +55,20 @@ export function useHostStatus() {
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
+      supabase
+        .from("platform_settings" as never)
+        .select("open_hosting_enabled")
+        .eq("id", 1)
+        .maybeSingle(),
     ]);
     const list = ((roles as { role: string }[] | null) ?? []).map((r) => r.role);
     setIsAdmin(list.includes("admin"));
     setHasHostRole(list.includes("host"));
     setAuthorization((data as HostAuthorization | null) ?? null);
+    setOpenHostingEnabled(
+      !settingsErr &&
+        (settings as { open_hosting_enabled?: boolean } | null)?.open_hosting_enabled === true,
+    );
     setLoading(false);
   }, [user]);
 
@@ -78,8 +89,9 @@ export function useHostStatus() {
     user,
     isAdmin,
     hasHostRole,
+    openHostingEnabled,
     authorization,
-    canHost: isAdmin || hasHostRole || isActive,
+    canHost: isAdmin || hasHostRole || isActive || openHostingEnabled,
     loading: !resolved || loading,
     /** Set when the session could not be checked. Not a sign-out. */
     authError,

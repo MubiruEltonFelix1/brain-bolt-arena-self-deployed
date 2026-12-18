@@ -831,5 +831,22 @@ export function createMarkers({ q, yes }) {
             WHERE p.polname = 'Arena quizzes are publicly readable'`,
         ),
     },
+    {
+      file: "20261010000000_open_hosting_setting.sql",
+      marker:
+        "platform_settings.open_hosting_enabled + admin_set_open_hosting + is_open_hosting_enabled wired into host gates",
+      applied: () =>
+        colExists("platform_settings", "open_hosting_enabled") &&
+        fnExists("is_open_hosting_enabled") &&
+        fnExists("admin_set_open_hosting") &&
+        fnBodyLike("is_authorized_host", "is_open_hosting_enabled") &&
+        fnBodyLike("enforce_host_authorization", "is_open_hosting_enabled") &&
+        fnBodyLike("can", "is_open_hosting_enabled"),
+    },
+    {
+      file: "20261011000000_lobby_reactions.sql",
+      marker: "send_lobby_reaction() RPC broadcasts lobby:reaction on private session channel",
+      applied: () => fnExists("send_lobby_reaction"),
+    },
   ];
 }

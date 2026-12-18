@@ -66,7 +66,7 @@ function RequestHosting() {
   const navigate = useNavigate();
   const gate = useAuthGate({ reason: "host" });
   const { user } = gate;
-  const { canHost, loading: hostLoading, refresh } = useHostStatus();
+  const { canHost, openHostingEnabled, loading: hostLoading, refresh } = useHostStatus();
 
   // The draft survives the round-trip through the sign-in page so returning
   // users do not have to retype an application they already wrote. It is
@@ -143,7 +143,15 @@ function RequestHosting() {
   if (!user) return null;
 
   const statusBanner = canHost
-    ? { className: "border-volt/50", tagClass: "text-volt", tag: "active", title: "Your hosting access is active", body: "You already have hosting access. Head to your dashboard to start a match." }
+    ? {
+        className: "border-volt/50",
+        tagClass: "text-volt",
+        tag: "active",
+        title: "Your hosting access is active",
+        body: openHostingEnabled
+          ? "Open hosting is currently enabled — all signed-in users can create and host matches from the dashboard."
+          : "You already have hosting access. Head to your dashboard to start a match.",
+      }
     : existing?.status === "pending"
     ? { className: "border-cyan-jolt/50", tagClass: "text-cyan-jolt", tag: "pending", title: "Your hosting request is under review", body: "An administrator will approve or reject your request shortly." }
     : existing?.status === "rejected"
