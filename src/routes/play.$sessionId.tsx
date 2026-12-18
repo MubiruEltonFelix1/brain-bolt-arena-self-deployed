@@ -28,9 +28,9 @@ import { liveRevealBlur, type GeoRegion } from "@/lib/question-registry";
 import { playSound, haptic, isSoundMuted, toggleSoundMuted, unlockAudio } from "@/lib/sound";
 import { Confetti } from "@/components/Confetti";
 import { SectionHeader } from "@/components/SectionHeader";
-import { Lobby3dView } from "@/components/lobby/Lobby3dView";
 import type { SessionSnapshot } from "@/lib/quiz/sections";
 import {
+  LOBBY_REACTIONS,
   getLobbyReaction,
   type LobbyReactionEvent,
   type LobbyReactionId,
@@ -899,25 +899,13 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 
       <div className="flex-1 px-6 py-8 max-w-md w-full mx-auto">
         {session.status === "lobby" && (
-          <Lobby3dView
-            session={{
-              id: session.id,
-              code: session.code,
-              status: session.status,
-              quiz: session.quiz,
-              branding: session.branding,
-            }}
-            participants={participants}
-            me={me}
-            identity={identity}
+          <LobbyView
+            count={participants.length}
+            quizTitle={session.quiz?.title ?? "Your game"}
+            code={session.code}
             reactions={lobbyReactions}
             reactionBusy={reactionBusy}
             onReact={sendLobbyReaction}
-            conn={{
-              status: connStatus,
-              recovered: connRecovered,
-              stalled: connStalled,
-            }}
           />
         )}
 
@@ -1005,6 +993,87 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           />
         )}
 
+      </div>
+    </div>
+  );
+}
+
+function LobbyView({
+  count,
+  quizTitle,
+  code,
+  reactions,
+  reactionBusy,
+  onReact,
+}: {
+  count: number;
+  quizTitle: string;
+  code: string;
+  reactions: LobbyReactionEvent[];
+  reactionBusy: boolean;
+  onReact: (id: LobbyReactionId) => void;
+}) {
+  return (
+    <div className="text-center space-y-8 animate-float">
+      <div className="inline-flex items-center gap-2 px-3 py-1 border border-volt/30 bg-volt/10">
+        <span aria-hidden="true" className="size-2 bg-volt rounded-full animate-pulse" />
+        <span className="font-mono text-[10px] uppercase tracking-widest text-volt">
+          You're in
+        </span>
+      </div>
+
+      {/* Which game am I in? Always answered, never implied. */}
+      <div className="space-y-2">
+        <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
+          Game Pin {code}
+        </p>
+        <h2 className="font-display text-3xl sm:text-4xl italic uppercase leading-none">
+          {quizTitle}
+        </h2>
+      </div>
+
+      <p className="font-display text-4xl italic uppercase leading-none text-volt">
+        Stand by
+      </p>
+      <p className="font-mono text-sm text-foreground/60 uppercase tracking-widest">
+        {count} {count === 1 ? "player" : "players"} joined
+      </p>
+      <p className="text-foreground/50 text-sm max-w-xs mx-auto">
+        Waiting for the host to start. The first question appears here automatically.
+      </p>
+
+      <div className="border border-border bg-card p-4 space-y-3">
+        <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
+          Send a reaction to the lobby
+        </p>
+        <div className="grid grid-cols-6 gap-2">
+          {LOBBY_REACTIONS.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              disabled={reactionBusy}
+              onClick={() => onReact(r.id)}
+              title={r.label}
+              aria-label={`React ${r.label}`}
+              className="min-h-11 grid place-items-center border border-border bg-background/60 text-xl hover:border-volt active:scale-90 transition-all disabled:opacity-60"
+            >
+              {r.emoji}
+            </button>
+          ))}
+        </div>
+        {reactions.length > 0 && (
+          <div className="flex items-center justify-center gap-1.5 flex-wrap pt-1">
+            {reactions.slice(-6).map((r) => (
+              <span
+                key={r.key}
+                className="inline-flex items-center gap-1 px-2 py-0.5 border border-volt/30 bg-volt/10 font-mono text-[10px] text-foreground animate-join"
+              >
+                <span aria-hidden="true">{r.emoji}</span>
+                <span className="truncate max-w-[6rem]">{r.nickname}</span>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
