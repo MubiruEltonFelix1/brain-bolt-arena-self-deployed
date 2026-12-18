@@ -64,7 +64,8 @@ type TopQuiz = {
   id: string;
   title: string;
   plays: number;
-  is_arena: boolean;
+  arena_publication_status: string;
+  arena_admin_status: string;
   avg_score: number | null;
   avg_accuracy: number | null;
 };

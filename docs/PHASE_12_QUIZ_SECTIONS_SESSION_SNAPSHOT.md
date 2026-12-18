@@ -56,18 +56,30 @@ A deterministic JSON array of section objects, one per quiz section, in canonica
 
 ### Session creation changes
 
-**`src/routes/dashboard.tsx` `startSession`** (hosted path) — this is the one call site that builds `question_order` today:
+**IMPLEMENTED (hardening phase)** — dashboard categorized creation is now a single atomic RPC:
 
-1. After fetching playable questions and before the `question_order` insert, look up `quizzes.question_flow`.
-2. If `categorized`:
-   - Load `quiz_sections` for the quiz (ordered canonically).
-   - Run `validateQuizSections` (already imported). If not `ok`, toast `validation.errors[0].message` and abort — do **not** create the session. This is the gate; Phase 12's `categorizedStartBlock` already does this validation inline.
-   - Build `section_snapshot` from sections + the playable questions.
-   - Build `question_order` as a flattened array: for each section in snapshot order, its `question_ids` then its `feedback_ids`; then the final ungrouped feedback entry. This keeps `current_question_index` meaningful as an index into a flat array.
-   - Set `presentation_mode = 'categorized'` on the insert.
-3. If `flat` (or missing): identical behavior to today — shuffled playable ids, `presentation_mode` defaults to `'flat'`, no `section_snapshot`.
+**`public.create_categorized_session(p_quiz_id, p_team_mode, p_league_id, p_branding_profile_id)`**
+(`supabase/migrations/20261010000000_phase_12_atomic_session_creation.sql`):
 
-**`prepare_competition_session_internal`** (autonomous/competition path, `src/lib/api/prep.functions.ts` + migration RPC): same logic, but server-side. The RPC receives only `p_competition_id`, so it must read `quizzes.question_flow` and `quiz_sections` itself and compute the flattened order + snapshot inside the transaction before the `INSERT INTO public.sessions(...)`.
+1. Locks the quiz row (`SELECT ... FOR UPDATE`) so no concurrent edit can change
+   sections/questions between read and insert.
+2. Verifies the caller owns the quiz via `public.principal_for_user(auth.uid())`.
+3. Rejects non-categorized quizzes.
+4. Runs the categorized validation rules (no playable scored question without a
+   section; at least one playable question).
+5. Builds the immutable `section_snapshot` and flat `question_order` from the
+   same locked data.
+6. Allocates a unique 6-digit code, inserts the session with
+   `presentation_mode='categorized'`, and returns `(session_id, code)`.
+
+`src/routes/dashboard.tsx` calls this RPC for categorized quizzes. Flat quizzes
+keep the original client-side path unchanged (seeded shuffle, no snapshot).
+
+**`prepare_competition_session_internal`** (competition/autonomous path): uses
+identical SQL ordering and snapshot construction inside its existing
+transaction. Parity between the two SQL paths and the TypeScript
+`buildSessionSnapshot()` is covered by
+`src/lib/quiz/sections.parity.test.ts`.
 
 ### Transaction boundary
 

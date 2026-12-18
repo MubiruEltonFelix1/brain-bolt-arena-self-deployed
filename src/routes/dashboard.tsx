@@ -1,19 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import type { Json } from "@/integrations/supabase/types";
 import { HostShell } from "@/components/host-shell";
 import { useHostStatus } from "@/hooks/use-host-status";
 import { generateGameCode, seededShuffle } from "@/lib/game";
-import { toastError, toastHostAccessError, safeErrorMessage } from "@/lib/errors";
-import {
-  type QuizSection,
-  type SectionableQuestion,
-  type SessionSnapshot,
-  buildSessionSnapshot,
-  isQuestionFlow,
-  validateQuizSections,
-} from "@/lib/quiz/sections";
+import { toastError, toastHostAccessError } from "@/lib/errors";
+import { isQuestionFlow } from "@/lib/quiz/sections";
 import { toast } from "sonner";
 import { HostAuthorizationCard } from "@/components/HostAuthorizationCard";
 import { EmptyState, SkeletonList } from "@/components/EmptyState";
@@ -112,20 +104,8 @@ function Dashboard() {
       return;
     }
     setCreatingId(quizId);
-    // Only playable questions enter the frozen session order; excluded ones stay stored in the quiz.
-    const { data: qs, error: qsErr } = await supabase
-      .from("questions")
-      .select("id,position,question_type,section_id")
-      .eq("quiz_id", quizId)
-      .eq("is_playable", true)
-      .order("position");
-    if (qsErr || !qs || qs.length === 0) {
-      setCreatingId(null);
-      toast.error("Nothing to play yet. Include at least one question before starting a game.");
-      return;
-    }
-    // Read the quiz's authoring layout so flat and categorized quizzes are
-    // started differently. Absent or unrecognised values read as `flat`.
+
+    // Read the quiz's flow mode to pick the creation path.
     const { data: quizRow, error: quizErr } = await supabase
       .from("quizzes")
       .select("question_flow")
@@ -137,76 +117,102 @@ function Dashboard() {
       return;
     }
     const flow = isQuestionFlow(quizRow?.question_flow) ? quizRow.question_flow : "flat";
-    const code = generateGameCode();
-
-    let order: string[];
-    let presentationMode: "flat" | "categorized" = "flat";
-    let sectionSnapshot: SessionSnapshot | null = null;
 
     if (flow === "categorized") {
-      // Load sections and validate before building anything, so an invalid
-      // categorized quiz is refused rather than silently flattened.
-      const { data: sectionRows, error: sectionErr } = await supabase
-        .from("quiz_sections")
-        .select("id,quiz_id,title,position,created_at")
-        .eq("quiz_id", quizId);
-      if (sectionErr) {
-        setCreatingId(null);
-        toastError(sectionErr, {
-          context: "start session",
-          fallback: "Could not load this quiz's sections.",
-        });
-        return;
-      }
-      const sections = (sectionRows as QuizSection[] | null) ?? [];
-      const validation = validateQuizSections({
-        flow: "categorized",
-        sections,
-        questions: qs as SectionableQuestion[],
+      // Atomic server-side creation: authorization, validation, snapshot,
+      // order and insert all happen inside one database transaction. No
+      // partial session can be created if validation or insertion fails.
+      //
+      // The RPC is not in the generated Supabase type map yet, so it is typed
+      // locally here — type-safe without an `any` cast.
+      const categorizedRpc = supabase as unknown as {
+        rpc: (
+          fn: "create_categorized_session",
+          args: {
+            p_quiz_id: string;
+            p_team_mode: boolean;
+            p_league_id: string | null;
+            p_branding_profile_id: string | null;
+          },
+        ) => Promise<{
+          data: Array<{ session_id: string; code: string }> | null;
+          error: unknown;
+        }>;
+      };
+      const { data, error } = await categorizedRpc.rpc("create_categorized_session", {
+        p_quiz_id: quizId,
+        p_team_mode: opts.teamMode,
+        p_league_id: opts.leagueId,
+        p_branding_profile_id: opts.brandingProfileId,
       });
-      if (!validation.ok) {
-        setCreatingId(null);
-        toast.error(validation.errors[0].message);
+      setCreatingId(null);
+      if (error || !data || data.length === 0) {
+        toastError(error, {
+          context: "start session",
+          fallback: "Could not start the session.",
+          retry: () => startSession(quizId, opts),
+          onHostAccess: () => navigate({ to: "/request-hosting" }),
+        });
+        await refreshHost();
         return;
       }
-      const built = buildSessionSnapshot("categorized", sections, qs as SectionableQuestion[]);
-      order = built.questionOrder;
-      presentationMode = "categorized";
-      sectionSnapshot = built.snapshot ?? null;
+      const sessionId = data[0]?.session_id;
+      if (!sessionId) {
+        setCreatingId(null);
+        toast.error("Could not start the session.");
+        await refreshHost();
+        return;
+      }
+      await refreshHost();
+      navigate({ to: "/host/$sessionId", params: { sessionId } });
     } else {
       // Flat quizzes keep the existing behaviour exactly: seeded shuffle of
       // playable question ids, no snapshot, no new validation requirements.
-      order = seededShuffle(qs.map((q) => q.id), code);
-    }
-
-    const { data, error } = await supabase
-      .from("sessions")
-      .insert({
-        quiz_id: quizId,
-        host_id: user.id,
+      const { data: qs, error: qsErr } = await supabase
+        .from("questions")
+        .select("id")
+        .eq("quiz_id", quizId)
+        .eq("is_playable", true)
+        .order("position");
+      if (qsErr || !qs || qs.length === 0) {
+        setCreatingId(null);
+        toast.error("Nothing to play yet. Include at least one question before starting a game.");
+        return;
+      }
+      const code = generateGameCode();
+      const order = seededShuffle(
+        qs.map((q) => q.id),
         code,
-        team_mode: opts.teamMode,
-        league_id: opts.leagueId,
-        branding_profile_id: opts.brandingProfileId,
-        question_order: order,
-        presentation_mode: presentationMode,
-        section_snapshot: sectionSnapshot as unknown as Json | null,
-      })
-      .select("id")
-      .single();
-    setCreatingId(null);
-    if (error || !data) {
-      toastError(error, {
-        context: "start session",
-        fallback: "Could not start the session.",
-        retry: () => startSession(quizId, opts),
-        onHostAccess: () => navigate({ to: "/request-hosting" }),
-      });
+      );
+      const { data, error } = await supabase
+        .from("sessions")
+        .insert({
+          quiz_id: quizId,
+          host_id: user.id,
+          code,
+          team_mode: opts.teamMode,
+          league_id: opts.leagueId,
+          branding_profile_id: opts.brandingProfileId,
+          question_order: order,
+          presentation_mode: "flat",
+          section_snapshot: null,
+        })
+        .select("id")
+        .single();
+      setCreatingId(null);
+      if (error || !data) {
+        toastError(error, {
+          context: "start session",
+          fallback: "Could not start the session.",
+          retry: () => startSession(quizId, opts),
+          onHostAccess: () => navigate({ to: "/request-hosting" }),
+        });
+        await refreshHost();
+        return;
+      }
       await refreshHost();
-      return;
+      navigate({ to: "/host/$sessionId", params: { sessionId: data.id } });
     }
-    await refreshHost();
-    navigate({ to: "/host/$sessionId", params: { sessionId: data.id } });
   }
 
   return (

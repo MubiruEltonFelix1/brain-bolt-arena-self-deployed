@@ -804,5 +804,32 @@ export function createMarkers({ q, yes }) {
         "prepare_competition_session_internal sets presentation_mode and section_snapshot (Phase 12 competition RPC snapshot)",
       applied: () => fnBodyLike("prepare_competition_session_internal", "section_snapshot"),
     },
+    {
+      file: "20261010000000_phase_12_atomic_session_creation.sql",
+      marker:
+        "public.create_categorized_session RPC exists (Phase 12 atomic session creation)",
+      applied: () => fnExists("create_categorized_session"),
+    },
+    {
+      // Phase 9B reconciliation. Marker: is_arena column and quizzes_is_arena_idx
+      // are gone, and the public read policy uses the 9B effective formula.
+      file: "20261011000000_phase_9b_arena_is_arena_reconciliation.sql",
+      marker:
+        "quizzes.is_arena and quizzes_is_arena_idx removed; public read policy uses arena_publication_status formula (Phase 9B reconciliation)",
+      applied: () =>
+        !colExists("quizzes", "is_arena") &&
+        yes(
+          `SELECT count(*) = 0 FROM pg_class c
+             JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public'
+              AND c.relname = 'quizzes_is_arena_idx'`,
+        ) &&
+        yes(
+          `SELECT pg_get_expr(polqual, polrelid) NOT LIKE '%is_arena%'
+             FROM pg_policy p
+             JOIN pg_class c ON c.oid = p.polrelid
+            WHERE p.polname = 'Arena quizzes are publicly readable'`,
+        ),
+    },
   ];
 }

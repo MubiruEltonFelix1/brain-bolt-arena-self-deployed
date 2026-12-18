@@ -787,9 +787,7 @@ export type Database = {
           description: string | null;
           difficulty: string | null;
           estimated_duration_minutes: number | null;
-          featured_rank: number | null;
           id: string;
-          is_arena: boolean;
           owner_id: string;
           owner_principal_id: string | null;
           play_count: number;
@@ -803,9 +801,7 @@ export type Database = {
           description?: string | null;
           difficulty?: string | null;
           estimated_duration_minutes?: number | null;
-          featured_rank?: number | null;
           id?: string;
-          is_arena?: boolean;
           owner_id: string;
           owner_principal_id?: string | null;
           play_count?: number;
@@ -819,9 +815,7 @@ export type Database = {
           description?: string | null;
           difficulty?: string | null;
           estimated_duration_minutes?: number | null;
-          featured_rank?: number | null;
           id?: string;
-          is_arena?: boolean;
           owner_id?: string;
           owner_principal_id?: string | null;
           play_count?: number;

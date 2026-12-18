@@ -66,7 +66,8 @@ type TopQuiz = {
   id: string;
   title: string;
   plays: number;
-  is_arena: boolean;
+  arena_publication_status: string;
+  arena_admin_status: string;
   avg_score: number | null;
   avg_accuracy: number | null;
 };
@@ -592,7 +593,7 @@ export function AnalyticsSection() {
                         </p>
                       )}
                     </div>
-                    {q.is_arena && (
+                    {q.arena_publication_status === "published" && q.arena_admin_status === "visible" && (
                       <span className="font-mono text-[9px] uppercase border border-volt/30 text-volt px-1.5 py-0.5">
                         Arena
                       </span>
