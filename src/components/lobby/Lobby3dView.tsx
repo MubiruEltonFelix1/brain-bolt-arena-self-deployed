@@ -6,7 +6,7 @@
 // the existing gameplay screens unchanged.
 
 import { useState, useEffect } from "react";
-import { type LiveStatus } from "@/hooks/use-live-channel";
+import { useLiveChannel, type LiveStatus } from "@/hooks/use-live-channel";
 import { ConnectionBanner } from "@/components/ConnectionState";
 import { ArenaLobby } from "./ArenaLobby";
 import { PlayerCharacter } from "./PlayerCharacter3d";
