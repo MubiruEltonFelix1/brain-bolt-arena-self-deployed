@@ -848,5 +848,16 @@ export function createMarkers({ q, yes }) {
       marker: "send_lobby_reaction() RPC broadcasts lobby:reaction on private session channel",
       applied: () => fnExists("send_lobby_reaction"),
     },
+    {
+      file: "20261012000000_confidence_level_settings.sql",
+      marker:
+        "sessions.game_mode, participants.confidence_streak, answers.confidence_level columns, user_preferences table + submit_answer_confidence RPC (Confidence Level + Settings)",
+      applied: () =>
+        colExists("sessions", "game_mode") &&
+        colExists("participants", "confidence_streak") &&
+        colExists("answers", "confidence_level") &&
+        tableExists("user_preferences") &&
+        fnExists("submit_answer_confidence"),
+    },
   ];
 }
