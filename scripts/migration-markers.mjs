@@ -859,5 +859,14 @@ export function createMarkers({ q, yes }) {
         tableExists("user_preferences") &&
         fnExists("submit_answer_confidence"),
     },
+    {
+      file: "20261220000000_confidence_game_engine.sql",
+      marker:
+        "submit_answer_confidence accepts JSON answer payloads and delegates grading to evaluate_question_answer (Confidence Level game-engine integration)",
+      applied: () =>
+        yes(
+          "SELECT to_regprocedure('public.submit_answer_confidence(uuid,text,uuid,jsonb,text,integer)') IS NOT NULL",
+        ) && fnBodyLike("submit_answer_confidence", "evaluate_question_answer"),
+    },
   ];
 }

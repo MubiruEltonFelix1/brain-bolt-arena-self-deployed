@@ -1507,6 +1507,24 @@ export type Database = {
           new_streak: number;
         }[];
       };
+      submit_answer_confidence: {
+        Args: {
+          p_answer: Json;
+          p_confidence_level: string;
+          p_participant_id: string;
+          p_question_id: string;
+          p_response_ms: number;
+          p_secret_token: string;
+        };
+        Returns: {
+          accepted: boolean;
+          correct_index: number;
+          is_correct: boolean;
+          new_confidence_streak: number;
+          new_score: number;
+          points: number;
+        }[];
+      };
       submit_arena_run: {
         Args: { p_answers: Json; p_quiz_id: string; p_run_id: string };
         Returns: {

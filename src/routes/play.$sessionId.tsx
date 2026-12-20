@@ -93,6 +93,13 @@ type Question = {
 };
 
 
+type ConfidenceAnswer =
+  | { selected_index: number }
+  | { value: number }
+  | { lat: number; lng: number }
+  | { text: string }
+  | { order: number[] };
+
 type Participant = {
   id: string;
   nickname: string;
@@ -216,7 +223,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   // Confidence Level starts on answer selection, then moves to confidence selection.
   // `null` is reserved for the brief locked state while an answer is submitting.
   const [confidenceStage, setConfidenceStage] = useState<"answer" | "confidence" | null>("answer");
-  const [pendingAnswerIndex, setPendingAnswerIndex] = useState<number | null>(null);
+  const [pendingConfidenceAnswer, setPendingConfidenceAnswer] = useState<ConfidenceAnswer | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [soundOn, setSoundOn] = useState(() => !isSoundMuted());
   // Section opener banner. `bannerSection` is the section whose banner is on
@@ -547,7 +554,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     setRoundResult(null);
     answeredQuestionId.current = null;
     setConfidenceStage("answer");
-    setPendingAnswerIndex(null);
+    setPendingConfidenceAnswer(null);
     setProgress({ answered: 0, total: 0 });
   }, [currentQId]);
 
@@ -765,41 +772,60 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     ]);
   }
 
-  /** Confidence Level: submits the selected answer + confidence choice together. */
-  async function submitConfidenceAnswer(selectedIndex: number, confidenceLevel: "safe" | "confident") {
+  /**
+   * Confidence Level uses the same answer payloads as the standard engine,
+   * then applies confidence scoring after the player chooses their risk level.
+   */
+  async function submitConfidenceAnswer(answer: ConfidenceAnswer, confidenceLevel: "safe" | "confident") {
     if (!currentQuestion || !me || !session) return;
     if (answeredQuestionId.current === currentQuestion.id) return;
     if (revealed) return;
+    const isFeedback = currentQuestion.question_type === "feedback";
     answeredQuestionId.current = currentQuestion.id;
-    setPendingAnswerIndex(null);
     setConfidenceStage(null);
 
     const { data, error } = await supabase.rpc("submit_answer_confidence", {
       p_participant_id: identity!.id,
       p_secret_token: identity!.secretToken,
       p_question_id: currentQuestion.id,
-      p_selected_index: selectedIndex,
+      p_answer: answer,
       p_confidence_level: confidenceLevel,
       p_response_ms: Math.round(elapsed),
     });
     const row = Array.isArray(data) ? data[0] : data;
     if (error || !row?.accepted) {
       await handleSubmitFailure(currentQuestion.id, error);
-      // Restore the two-screen flow so the player can retry while time remains.
-      setConfidenceStage("confidence");
-      setPendingAnswerIndex(selectedIndex);
+      if (isFeedback) {
+        setPendingConfidenceAnswer(null);
+        setConfidenceStage("answer");
+      } else {
+        setPendingConfidenceAnswer(answer);
+        setConfidenceStage("confidence");
+      }
       return;
     }
     playSound("lock");
+    setPendingConfidenceAnswer(null);
     setMyAnswers((prev) => [
       ...prev.filter((a) => a.question_id !== currentQuestion.id),
       {
         question_id: currentQuestion.id,
-        selected_index: selectedIndex,
+        selected_index: "selected_index" in answer ? answer.selected_index : -1,
         is_correct: row.is_correct,
         points: row.points,
       },
     ]);
+  }
+
+  function stageConfidenceAnswer(answer: ConfidenceAnswer) {
+    if (!currentQuestion || revealed || myCurrentAnswer) return;
+    if (currentQuestion.question_type === "feedback") {
+      setPendingConfidenceAnswer(answer);
+      void submitConfidenceAnswer(answer, "safe");
+      return;
+    }
+    setPendingConfidenceAnswer(answer);
+    setConfidenceStage("confidence");
   }
 
 
@@ -987,44 +1013,37 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 
 
         {session.status === "active" && currentQuestion && !revealed && !hasAnswered && !inIntro && (
-          gameMode === "confidence_level" ? (
+          gameMode === "confidence_level" &&
+          (confidenceStage === "confidence" || (confidenceStage === null && pendingConfidenceAnswer)) ? (
             <ConfidencePlayer
-              question={currentQuestion}
-              shuffledOptionIdx={shuffledOptionIdx}
+
               remainingSec={remainingSec}
-              remainingMs={remaining}
-              totalMs={timeLimitMs}
-              streak={me?.streak ?? 0}
+
               confidenceStreak={me?.confidence_streak ?? 0}
-              onSelectAnswer={(index: number) => {
-                setPendingAnswerIndex(index);
-                setConfidenceStage("confidence");
-                playSound("select");
-                haptic(15);
-              }}
+              submitting={confidenceStage === null}
               onSubmitConfidence={(confidenceLevel: "safe" | "confident") => {
-                if (pendingAnswerIndex === null) return;
-                void submitConfidenceAnswer(pendingAnswerIndex, confidenceLevel);
+                if (!pendingConfidenceAnswer) return;
+                void submitConfidenceAnswer(pendingConfidenceAnswer, confidenceLevel);
               }}
-              confidenceStage={confidenceStage}
+
               roundNumber={currentIdx + 1}
               totalRounds={orderedQuestionIds.length}
             />
           ) : (
             <QuestionView
-              question={currentQuestion}
-              shuffledOptionIdx={shuffledOptionIdx}
+              key={gameMode === "confidence_level" ? `${currentQuestion.id}-${confidenceStage ?? "submitting"}` : currentQuestion.id}
+
               remainingSec={remainingSec}
               remainingMs={remaining}
               totalMs={timeLimitMs}
-              onAnswer={submitAnswer}
-              onSubmitGeo={submitGeo}
-              onSubmitNumber={submitNumber}
-              onSubmitText={submitText}
-              onSubmitOrdering={submitOrdering}
+              onAnswer={gameMode === "confidence_level" ? (index) => stageConfidenceAnswer({ selected_index: index }) : submitAnswer}
+              onSubmitGeo={gameMode === "confidence_level" ? (lat, lng) => stageConfidenceAnswer({ lat, lng }) : submitGeo}
+              onSubmitNumber={gameMode === "confidence_level" ? (value) => stageConfidenceAnswer({ value }) : submitNumber}
+              onSubmitText={gameMode === "confidence_level" ? (text) => stageConfidenceAnswer({ text }) : submitText}
+              onSubmitOrdering={gameMode === "confidence_level" ? (order) => stageConfidenceAnswer({ order }) : submitOrdering}
               roundNumber={currentIdx + 1}
               totalRounds={orderedQuestionIds.length}
-              streak={me?.streak ?? 0}
+              streak={gameMode === "confidence_level" ? (me?.confidence_streak ?? 0) : (me?.streak ?? 0)}
             />
           )
         )}
