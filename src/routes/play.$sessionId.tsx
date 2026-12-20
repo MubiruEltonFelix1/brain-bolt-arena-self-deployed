@@ -1032,6 +1032,8 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           ) : (
             <QuestionView
               key={gameMode === "confidence_level" ? `${currentQuestion.id}-${confidenceStage ?? "submitting"}` : currentQuestion.id}
+              question={currentQuestion}
+              shuffledOptionIdx={shuffledOptionIdx}
 
               remainingSec={remainingSec}
               remainingMs={remaining}
