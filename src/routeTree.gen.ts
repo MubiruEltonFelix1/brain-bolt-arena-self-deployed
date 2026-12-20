@@ -20,6 +20,7 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LeaguesRouteImport } from './routes/leagues'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RequestHostingRouteImport } from './routes/request-hosting'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TrainingRouteImport } from './routes/training'
 import { Route as ArenaIndexRouteImport } from './routes/arena.index'
@@ -90,6 +91,11 @@ const ProfileRoute = ProfileRouteImport.update({
 const RequestHostingRoute = RequestHostingRouteImport.update({
   id: '/request-hosting',
   path: '/request-hosting',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -185,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/leagues': typeof LeaguesRouteWithChildren
   '/profile': typeof ProfileRoute
   '/request-hosting': typeof RequestHostingRoute
+  '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/training': typeof TrainingRoute
   '/arena/$quizId': typeof ArenaQuizIdRouteWithChildren
@@ -212,6 +219,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/profile': typeof ProfileRoute
   '/request-hosting': typeof RequestHostingRoute
+  '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/training': typeof TrainingRoute
   '/create/$jobId': typeof CreateJobIdRoute
@@ -241,6 +249,7 @@ export interface FileRoutesById {
   '/leagues': typeof LeaguesRouteWithChildren
   '/profile': typeof ProfileRoute
   '/request-hosting': typeof RequestHostingRoute
+  '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/training': typeof TrainingRoute
   '/arena/$quizId': typeof ArenaQuizIdRouteWithChildren
@@ -272,6 +281,7 @@ export interface FileRouteTypes {
     | '/leagues'
     | '/profile'
     | '/request-hosting'
+    | '/settings'
     | '/sitemap.xml'
     | '/training'
     | '/arena/$quizId'
@@ -299,6 +309,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/profile'
     | '/request-hosting'
+    | '/settings'
     | '/sitemap.xml'
     | '/training'
     | '/create/$jobId'
@@ -327,6 +338,7 @@ export interface FileRouteTypes {
     | '/leagues'
     | '/profile'
     | '/request-hosting'
+    | '/settings'
     | '/sitemap.xml'
     | '/training'
     | '/arena/$quizId'
@@ -357,6 +369,7 @@ export interface RootRouteChildren {
   LeaguesRoute: typeof LeaguesRouteWithChildren
   ProfileRoute: typeof ProfileRoute
   RequestHostingRoute: typeof RequestHostingRoute
+  SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TrainingRoute: typeof TrainingRoute
   DebugMapRoute: typeof DebugMapRoute
@@ -445,6 +458,13 @@ declare module '@tanstack/react-router' {
       path: '/request-hosting'
       fullPath: '/request-hosting'
       preLoaderRoute: typeof RequestHostingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -624,6 +644,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaguesRoute: LeaguesRouteWithChildren,
   ProfileRoute: ProfileRoute,
   RequestHostingRoute: RequestHostingRoute,
+  SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TrainingRoute: TrainingRoute,
   DebugMapRoute: DebugMapRoute,

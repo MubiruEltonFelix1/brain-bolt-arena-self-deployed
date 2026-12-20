@@ -15,6 +15,7 @@ import { useAuthState, isAuthResolved } from "@/lib/auth-state";
 import { MapPicker } from "@/components/MapPicker";
 import { NumberGuess } from "@/components/NumberGuess";
 import { OrderingBoard } from "@/components/OrderingBoard";
+import { ConfidencePlayer } from "@/components/confidence/ConfidencePlayer";
 import { formatNumber, getNumberFormat } from "@/lib/number-format";
 import { toast } from "sonner";
 import { toastError } from "@/lib/errors";
@@ -69,6 +70,7 @@ type Session = {
   section_snapshot: SessionSnapshot | null;
   quiz: { time_per_question: number; title: string } | null;
   branding: import("@/lib/branding").BrandingProfile | null;
+  game_mode: string | null;
 };
 
 
@@ -96,6 +98,7 @@ type Participant = {
   nickname: string;
   score: number;
   streak: number;
+  confidence_streak: number;
   team_id: string | null;
   avatar_id: string | null;
   /**
@@ -210,6 +213,9 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const [progress, setProgress] = useState<{ answered: number; total: number }>({ answered: 0, total: 0 });
   const [roundResult, setRoundResult] = useState<{ answered: boolean; selected_index: number | null; is_correct: boolean; points: number; correct_index: number; total_score: number; answer_value?: any; correct_lat?: number | null; correct_lng?: number | null; correct_number?: number | null; correct_text?: string | null; text_submission?: string | null; geo_region?: GeoRegion | null; geo_region_label?: string | null } | null>(null);
   const answeredQuestionId = useRef<string | null>(null);
+  // Confidence Level two-screen state: 'answer' (screen 1) | 'confidence' (screen 2)
+  const [confidenceStage, setConfidenceStage] = useState<"answer" | "confidence" | null>(null);
+  const [pendingAnswerIndex, setPendingAnswerIndex] = useState<number | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [soundOn, setSoundOn] = useState(() => !isSoundMuted());
   // Section opener banner. `bannerSection` is the section whose banner is on
@@ -312,7 +318,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     if (mappedQs.length) setQuestions(mappedQs);
 
     const { data: all } = await supabase
-      .from("participants").select("id,nickname,score,streak,team_id,avatar_id,joined_at")
+      .from("participants").select("id,nickname,score,streak,confidence_streak,team_id,avatar_id,joined_at")
       .eq("session_id", sessionId).order("score", { ascending: false }).order("joined_at", { ascending: true });
     if (all) {
       setParticipants(all as Participant[]);
@@ -393,6 +399,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             nickname?: string;
             score?: number;
             streak?: number;
+            confidence_streak?: number;
             team_id?: string | null;
             avatar_id?: string | null;
             joined_at?: string;
@@ -407,6 +414,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                 nickname: p.nickname ?? "Player",
                 score: p.score ?? 0,
                 streak: p.streak ?? 0,
+                confidence_streak: p.confidence_streak ?? 0,
                 team_id: p.team_id ?? null,
                 avatar_id: p.avatar_id ?? null,
                 joined_at: p.joined_at ?? new Date().toISOString(),
@@ -419,6 +427,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
               nickname: p.nickname ?? "Player",
               score: p.score ?? 0,
               streak: p.streak ?? 0,
+              confidence_streak: p.confidence_streak ?? 0,
               team_id: p.team_id ?? null,
               avatar_id: p.avatar_id ?? null,
               joined_at: p.joined_at ?? new Date().toISOString(),
@@ -455,18 +464,29 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             participant_id?: string;
             score?: number;
             streak?: number;
+            confidence_streak?: number;
           } | null;
           if (!p?.participant_id) return;
           setParticipants((prev) =>
             prev.map((x) =>
               x.id === p.participant_id
-                ? { ...x, score: p.score ?? x.score, streak: p.streak ?? x.streak }
+                ? {
+                    ...x,
+                    score: p.score ?? x.score,
+                    streak: p.streak ?? x.streak,
+                    ...(p.confidence_streak !== undefined ? { confidence_streak: p.confidence_streak } : {}),
+                  }
                 : x
             ),
           );
           setMe((m) =>
             m?.id === p.participant_id
-              ? { ...m, score: p.score ?? m.score, streak: p.streak ?? m.streak }
+              ? {
+                  ...m,
+                  score: p.score ?? m.score,
+                  streak: p.streak ?? m.streak,
+                  ...(p.confidence_streak !== undefined ? { confidence_streak: p.confidence_streak } : m.confidence_streak),
+                }
               : m
           );
         })
@@ -486,6 +506,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const currentQId = currentIdx >= 0 && currentIdx < orderedQuestionIds.length ? orderedQuestionIds[currentIdx] : null;
   const currentQuestion = currentQId ? questions.find((q) => q.id === currentQId) : null;
   const revealed = !!session?.current_question_revealed;
+  const gameMode = session?.game_mode ?? "standard";
 
   // Categorized presentation: the current section is derived exclusively from
   // the immutable session snapshot + question_order, never from live quiz
@@ -524,6 +545,8 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     setSelectedIndex(null);
     setRoundResult(null);
     answeredQuestionId.current = null;
+    setConfidenceStage(null);
+    setPendingAnswerIndex(null);
     setProgress({ answered: 0, total: 0 });
   }, [currentQId]);
 
@@ -741,6 +764,43 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     ]);
   }
 
+  /** Confidence Level: submits the selected answer + confidence choice together. */
+  async function submitConfidenceAnswer(selectedIndex: number, confidenceLevel: "safe" | "confident") {
+    if (!currentQuestion || !me || !session) return;
+    if (answeredQuestionId.current === currentQuestion.id) return;
+    if (revealed) return;
+    answeredQuestionId.current = currentQuestion.id;
+    setPendingAnswerIndex(null);
+    setConfidenceStage(null);
+
+    const { data, error } = await supabase.rpc("submit_answer_confidence", {
+      p_participant_id: identity!.id,
+      p_secret_token: identity!.secretToken,
+      p_question_id: currentQuestion.id,
+      p_selected_index: selectedIndex,
+      p_confidence_level: confidenceLevel,
+      p_response_ms: Math.round(elapsed),
+    });
+    const row = Array.isArray(data) ? data[0] : data;
+    if (error || !row?.accepted) {
+      await handleSubmitFailure(currentQuestion.id, error);
+      // Restore the two-screen flow so the player can retry while time remains.
+      setConfidenceStage("confidence");
+      setPendingAnswerIndex(selectedIndex);
+      return;
+    }
+    playSound("lock");
+    setMyAnswers((prev) => [
+      ...prev.filter((a) => a.question_id !== currentQuestion.id),
+      {
+        question_id: currentQuestion.id,
+        selected_index: selectedIndex,
+        is_correct: row.is_correct,
+        points: row.points,
+      },
+    ]);
+  }
+
 
   async function submitGeo(lat: number, lng: number) {
     if (!currentQuestion || !me || !session || revealed || myCurrentAnswer) return;
@@ -926,21 +986,46 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 
 
         {session.status === "active" && currentQuestion && !revealed && !hasAnswered && !inIntro && (
-          <QuestionView
-            question={currentQuestion}
-            shuffledOptionIdx={shuffledOptionIdx}
-            remainingSec={remainingSec}
-            remainingMs={remaining}
-            totalMs={timeLimitMs}
-            onAnswer={submitAnswer}
-            onSubmitGeo={submitGeo}
-            onSubmitNumber={submitNumber}
-            onSubmitText={submitText}
-            onSubmitOrdering={submitOrdering}
-            roundNumber={currentIdx + 1}
-            totalRounds={orderedQuestionIds.length}
-            streak={me?.streak ?? 0}
-          />
+          gameMode === "confidence_level" ? (
+            <ConfidencePlayer
+              question={currentQuestion}
+              shuffledOptionIdx={shuffledOptionIdx}
+              remainingSec={remainingSec}
+              remainingMs={remaining}
+              totalMs={timeLimitMs}
+              streak={me?.streak ?? 0}
+              confidenceStreak={me?.confidence_streak ?? 0}
+              onSelectAnswer={(index: number) => {
+                setPendingAnswerIndex(index);
+                setConfidenceStage("confidence");
+                playSound("select");
+                haptic(15);
+              }}
+              onSubmitConfidence={(confidenceLevel: "safe" | "confident") => {
+                if (pendingAnswerIndex === null) return;
+                void submitConfidenceAnswer(pendingAnswerIndex, confidenceLevel);
+              }}
+              confidenceStage={confidenceStage}
+              roundNumber={currentIdx + 1}
+              totalRounds={orderedQuestionIds.length}
+            />
+          ) : (
+            <QuestionView
+              question={currentQuestion}
+              shuffledOptionIdx={shuffledOptionIdx}
+              remainingSec={remainingSec}
+              remainingMs={remaining}
+              totalMs={timeLimitMs}
+              onAnswer={submitAnswer}
+              onSubmitGeo={submitGeo}
+              onSubmitNumber={submitNumber}
+              onSubmitText={submitText}
+              onSubmitOrdering={submitOrdering}
+              roundNumber={currentIdx + 1}
+              totalRounds={orderedQuestionIds.length}
+              streak={me?.streak ?? 0}
+            />
+          )
         )}
 
         {session.status === "active" && currentQuestion && !revealed && hasAnswered && !inIntro && (

@@ -34,21 +34,23 @@ type Quiz = {
 };
 type League = { id: string; name: string };
 type BrandingLite = { id: string; organization_name: string };
-type LaunchPrefs = { teamMode: boolean; leagueId: string; brandingId: string };
+type LaunchPrefs = { teamMode: boolean; leagueId: string; brandingId: string; gameMode: string };
 
 function readLaunchPrefs(quizId: string): LaunchPrefs {
-  if (typeof window === "undefined") return { teamMode: false, leagueId: "", brandingId: "" };
+  if (typeof window === "undefined")
+    return { teamMode: false, leagueId: "", brandingId: "", gameMode: "standard" };
   try {
     const raw = window.localStorage.getItem(`brainbolt:launch-prefs:${quizId}`);
-    if (!raw) return { teamMode: false, leagueId: "", brandingId: "" };
+    if (!raw) return { teamMode: false, leagueId: "", brandingId: "", gameMode: "standard" };
     const parsed = JSON.parse(raw) as Partial<LaunchPrefs>;
     return {
       teamMode: parsed.teamMode === true,
       leagueId: typeof parsed.leagueId === "string" ? parsed.leagueId : "",
       brandingId: typeof parsed.brandingId === "string" ? parsed.brandingId : "",
+      gameMode: typeof parsed.gameMode === "string" ? parsed.gameMode : "standard",
     };
   } catch {
-    return { teamMode: false, leagueId: "", brandingId: "" };
+    return { teamMode: false, leagueId: "", brandingId: "", gameMode: "standard" };
   }
 }
 
@@ -147,7 +149,10 @@ function Dashboard() {
     const { quizId, error } = await createQuizFromTemplate(user.id, STARTER_TEMPLATES[0]);
     setSeedingSample(false);
     if (error || !quizId) {
-      toastError(error, { context: "create sample quiz", fallback: "Couldn't create sample quiz." });
+      toastError(error, {
+        context: "create sample quiz",
+        fallback: "Couldn't create sample quiz.",
+      });
       return;
     }
     toast.success("5-question sample quiz created");
@@ -160,7 +165,12 @@ function Dashboard() {
 
   async function startSession(
     quizId: string,
-    opts: { teamMode: boolean; leagueId: string | null; brandingProfileId: string | null },
+    opts: {
+      teamMode: boolean;
+      leagueId: string | null;
+      brandingProfileId: string | null;
+      gameMode: string;
+    },
   ) {
     if (!user) return;
     if (!canHost) {
@@ -250,6 +260,7 @@ function Dashboard() {
         team_mode: opts.teamMode,
         league_id: opts.leagueId,
         branding_profile_id: opts.brandingProfileId,
+        game_mode: opts.gameMode,
         question_order: order,
         presentation_mode: presentationMode,
         section_snapshot: sectionSnapshot as unknown as Json | null,
@@ -276,8 +287,7 @@ function Dashboard() {
     if (!q) return quizzes;
     return quizzes.filter(
       (item) =>
-        item.title.toLowerCase().includes(q) ||
-        (item.description ?? "").toLowerCase().includes(q),
+        item.title.toLowerCase().includes(q) || (item.description ?? "").toLowerCase().includes(q),
     );
   }, [quizzes, search]);
 
@@ -410,6 +420,7 @@ function QuizCard({
     teamMode: boolean;
     leagueId: string | null;
     brandingProfileId: string | null;
+    gameMode: string;
   }) => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -481,6 +492,15 @@ function QuizCard({
             ))}
           </select>
         )}
+        <select
+          value={prefs.gameMode}
+          onChange={(e) => updatePrefs({ gameMode: e.target.value })}
+          title="Game mode"
+          className="bg-background border border-border px-3 py-2 font-mono text-xs uppercase focus:outline-none focus:border-volt"
+        >
+          <option value="standard">Standard</option>
+          <option value="confidence_level">Confidence Level</option>
+        </select>
         <button
           disabled={starting || !canHost}
           title={!canHost ? "Hosting not authorized" : undefined}
@@ -489,6 +509,7 @@ function QuizCard({
               teamMode: prefs.teamMode,
               leagueId: validLeagueId || null,
               brandingProfileId: validBrandingId || null,
+              gameMode: prefs.gameMode,
             })
           }
           className="bg-volt text-background font-display text-base px-5 py-2.5 skew-cta active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"

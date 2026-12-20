@@ -46,13 +46,39 @@ export const Route = createFileRoute("/host/$sessionId")({
       source: "control_room",
       route: window.location.pathname,
     });
+    const [showDetails, setShowDetails] = useState(false);
+    const rawMessage =
+      typeof error === "object" && error !== null && "message" in error
+        ? String((error as { message?: unknown }).message ?? "")
+        : String(error ?? "");
     return (
-      <LiveScreenState
-        spinner={false}
-        title="Control room disconnected"
-        message={safeErrorMessage(error)}
-        action={{ label: "RECONNECT", onClick: () => window.location.reload() }}
-      />
+      <div className="min-h-screen grid place-items-center bg-background px-6">
+        <div className="text-center space-y-4 max-w-sm">
+          <p className="font-display text-2xl italic uppercase">Control room disconnected</p>
+          <p className="font-mono text-xs text-foreground/50 leading-relaxed">
+            {safeErrorMessage(error)}
+          </p>
+          <button
+            onClick={() => setShowDetails((s) => !s)}
+            className="font-mono text-xs uppercase text-foreground/60 hover:text-volt"
+          >
+            {showDetails ? "Hide details" : "Show details"}
+          </button>
+          {showDetails && rawMessage && (
+            <div
+              className="text-left bg-border/10 border border-border p-3 rounded-md font-mono text-[10px] text-foreground/40 break-all max-h-64 overflow-y-auto"
+            >
+              {rawMessage}
+            </div>
+          )}
+          <button
+            onClick={() => window.location.reload()}
+            className="mt-4 bg-volt text-background font-display text-lg px-6 py-3 skew-cta"
+          >
+            RECONNECT
+          </button>
+        </div>
+      </div>
     );
   },
 });
@@ -106,6 +132,8 @@ type Participant = {
   score: number;
   team_id: string | null;
   avatar_id: string | null;
+  streak?: number;
+  confidence_streak?: number;
 };
 type Team = { id: string; name: string; color: string };
 type Answer = { question_id: string; participant_id: string; is_correct: boolean };
@@ -396,6 +424,8 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             participant_id?: string;
             nickname?: string;
             score?: number;
+            streak?: number;
+            confidence_streak?: number;
             team_id?: string | null;
             avatar_id?: string | null;
             joined_at?: string;
@@ -411,6 +441,8 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                 score: p.score ?? 0,
                 team_id: p.team_id ?? null,
                 avatar_id: p.avatar_id ?? null,
+                ...(p.streak !== undefined ? { streak: p.streak } : {}),
+                ...(p.confidence_streak !== undefined ? { confidence_streak: p.confidence_streak } : {}),
               },
             ];
           });
@@ -433,6 +465,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                     ...x,
                     score: p.score ?? x.score,
                     ...(p.streak !== undefined ? { streak: p.streak } : {}),
+                    ...(p.confidence_streak !== undefined ? { confidence_streak: p.confidence_streak } : {}),
                   }
                 : x
             ),
