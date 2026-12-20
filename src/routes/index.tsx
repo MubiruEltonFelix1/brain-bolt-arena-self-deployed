@@ -87,17 +87,17 @@ function Landing() {
           <span className="font-display text-2xl tracking-tight italic">BRAINBOLT</span>
         </Link>
         <div className="flex items-center gap-4">
-          <Link
-            to="/arena"
-            className="font-mono text-xs uppercase text-foreground/60 hover:text-volt hidden sm:inline"
-          >
-            Arena
-          </Link>
           {signedIn ? (
             // A signed-in visitor has no use for "Sign in": /auth would send
             // them straight back here again, which reads as the page reloading
             // and doing nothing. Offer the account surface instead.
             <>
+              <Link
+                to="/settings"
+                className="font-mono text-xs uppercase text-foreground/60 hover:text-volt"
+              >
+                Settings
+              </Link>
               <Link
                 to="/profile"
                 className="font-mono text-xs uppercase text-foreground/60 hover:text-volt"
@@ -169,10 +169,7 @@ function Landing() {
               {submitting ? "Joining game…" : "Join Game"}
             </button>
             {lookup && (
-              <div
-                role="status"
-                className="border border-border bg-card p-4 text-left space-y-1"
-              >
+              <div role="status" className="border border-border bg-card p-4 text-left space-y-1">
                 <p className="font-mono text-[10px] uppercase tracking-widest text-volt">
                   {describeGameCode(lookup).label}
                 </p>
@@ -198,8 +195,7 @@ function Landing() {
               Training <span className="text-cyan-jolt">Arena</span>
             </h2>
             <p className="mt-2 text-foreground/70 text-sm">
-              New to BrainBolt? Try every question type in under 2 minutes — no
-              code, no account.
+              New to BrainBolt? Try every question type in under 2 minutes — no code, no account.
             </p>
             <Link
               to="/training"
@@ -220,8 +216,7 @@ function Landing() {
               Play <span className="text-volt">Arena</span>
             </h2>
             <p className="mt-2 text-foreground/70 text-sm">
-              Play solo at your own pace, chase your personal best, and climb the
-              Arena challenges.
+              Play solo at your own pace, chase your personal best, and climb the Arena challenges.
             </p>
             <Link
               to="/arena"
@@ -247,8 +242,6 @@ function Landing() {
             )}
           </div>
         </section>
-
-
 
         <section className="space-y-6 animate-float [animation-delay:150ms]">
           <div className="flex justify-between items-end border-l-4 border-volt pl-4">
@@ -278,13 +271,20 @@ function Landing() {
             <span className="font-mono text-xs text-pink-shock">3</span>
           </div>
           <div className="grid grid-cols-1 gap-3">
-            <ModePill name="Solo Sprint" desc="Pure speed, every player for themselves" color="volt" />
+            <ModePill
+              name="Solo Sprint"
+              desc="Pure speed, every player for themselves"
+              color="volt"
+            />
             <ModePill name="Team Clash" desc="Squad scores aggregate live" color="cyan-jolt" />
-            <ModePill name="League" desc="Persistent standings across recurring nights" color="pink-shock" />
+            <ModePill
+              name="League"
+              desc="Persistent standings across recurring nights"
+              color="pink-shock"
+            />
           </div>
         </section>
       </main>
-
     </div>
   );
 }
@@ -292,7 +292,9 @@ function Landing() {
 function ModePill({ name, desc, color }: { name: string; desc: string; color: string }) {
   return (
     <div className="bg-card border border-border p-5 flex items-center gap-4">
-      <div className={`size-12 bg-${color}/15 border border-${color}/30 grid place-items-center skew-x-[-12deg]`}>
+      <div
+        className={`size-12 bg-${color}/15 border border-${color}/30 grid place-items-center skew-x-[-12deg]`}
+      >
         <div className={`size-3 bg-${color}`}></div>
       </div>
       <div className="flex-1">

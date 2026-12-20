@@ -15,12 +15,9 @@ import { LiveScreenState } from "@/components/ConnectionState";
  * `primary` destinations stay inline on mobile; everything else collapses into
  * the overflow menu so the bar never wraps or clips below 430px.
  */
-const NAV_ITEMS = [
+export const NAV_ITEMS = [
   { to: "/dashboard", label: "Quizzes", primary: true },
-  { to: "/competitions", label: "Competitions", primary: true },
-  { to: "/leagues", label: "Leagues", primary: false },
-  { to: "/branding", label: "Branding", primary: false },
-  { to: "/arena", label: "Arena", primary: false },
+  { to: "/settings", label: "Settings", primary: false },
   { to: "/profile", label: "Profile", primary: false },
 ] as const;
 
@@ -177,7 +174,7 @@ export function HostShell({
                 className={`${linkClass} inline-flex min-h-11 items-center px-2`}
                 activeProps={{ className: "font-mono text-xs uppercase text-volt inline-flex min-h-11 items-center px-2" }}
               >
-                {item.label === "Competitions" ? "Comps" : item.label}
+                {item.label}
               </Link>
             ))}
             <div className="relative" ref={menuRef}>
