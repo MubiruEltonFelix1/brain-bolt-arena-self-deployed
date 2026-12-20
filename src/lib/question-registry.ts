@@ -15,7 +15,10 @@ import {
   type QuestionPresentation,
 } from "./question-presentation";
 
-export const INTRO_DURATION_MS = 5000;
+// A four-second shared reveal gives the room a clear transition without
+// consuming too much of a live quiz. Both host and players derive their
+// timeline from this server-started window.
+export const INTRO_DURATION_MS = 4000;
 
 export type QuestionTypeId =
   | "mcq"
@@ -157,7 +160,7 @@ function pointInRing(lat: number, lng: number, ring: number[][]): boolean {
   for (let k = 0; k < ring.length; k++) {
     const [lng2, lat2] = ring[k];
     const [jlng, jlat] = ring[j];
-    if ((lng2 > lng) !== (jlng > lng) && lat < ((jlat - lat2) * (lng - lng2)) / (jlng - lng2) + lat2) {
+    if (lng2 > lng !== jlng > lng && lat < ((jlat - lat2) * (lng - lng2)) / (jlng - lng2) + lat2) {
       inside = !inside;
     }
     j = k;
@@ -167,7 +170,10 @@ function pointInRing(lat: number, lng: number, ring: number[][]): boolean {
 
 /** True when the point lies inside the region (exterior ring; holes flip to outside). */
 export function pointInRegion(lat: number, lng: number, region: GeoRegion): boolean {
-  const polys = region.type === "Polygon" ? [region.coordinates as number[][][]] : (region.coordinates as number[][][][]);
+  const polys =
+    region.type === "Polygon"
+      ? [region.coordinates as number[][][]]
+      : (region.coordinates as number[][][][]);
   for (const poly of polys) {
     if (poly.length === 0) continue;
     if (!pointInRing(lat, lng, poly[0])) continue;
@@ -191,7 +197,10 @@ export function pointInRegion(lat: number, lng: number, region: GeoRegion): bool
  * SQL `geo_region_border_km` exactly.
  */
 export function regionBorderKm(lat: number, lng: number, region: GeoRegion): number {
-  const polys = region.type === "Polygon" ? [region.coordinates as number[][][]] : (region.coordinates as number[][][][]);
+  const polys =
+    region.type === "Polygon"
+      ? [region.coordinates as number[][][]]
+      : (region.coordinates as number[][][][]);
   const cosLat = Math.max(Math.cos((lat * Math.PI) / 180), 1e-6);
   const px = lng * cosLat;
   const py = lat;
@@ -232,7 +241,12 @@ export function regionBorderKm(lat: number, lng: number, region: GeoRegion): num
  */
 export function geoCorrectness(
   point: { lat: number; lng: number },
-  spec: { lat: number | null; lng: number | null; maxDistanceKm: number | null; region?: GeoRegion | null },
+  spec: {
+    lat: number | null;
+    lng: number | null;
+    maxDistanceKm: number | null;
+    region?: GeoRegion | null;
+  },
 ): number {
   const tol = Math.max(spec.maxDistanceKm ?? 5000, 1);
   if (spec.region) {

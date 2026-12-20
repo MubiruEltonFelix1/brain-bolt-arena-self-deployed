@@ -23,11 +23,17 @@ export function PlayerWall({
   layout,
   reactions,
   reactionFeed,
+  currentPlayerId,
+  overflowLabel = "more in the leaderboard",
 }: {
   players: readonly LobbyPlayer[];
   layout: LobbyLayout;
   reactions?: Record<string, string>;
   reactionFeed?: readonly LobbyReactionEvent[];
+  /** Highlights the player viewing a player-side lobby. */
+  currentPlayerId?: string;
+  /** Context-appropriate copy for seats omitted from a bounded wall. */
+  overflowLabel?: string;
 }) {
   const { visible, hiddenCount } = playerWallSlice(players, layout.playerCapacity);
 
@@ -51,10 +57,7 @@ export function PlayerWall({
           {players.length === 0 ? "No players yet" : playerCountLabel(players.length)}
         </h2>
         {reactionFeed && reactionFeed.length > 0 && (
-          <div
-            aria-live="off"
-            className="flex items-center gap-1.5 flex-wrap justify-end"
-          >
+          <div aria-live="off" className="flex items-center gap-1.5 flex-wrap justify-end">
             {reactionFeed.slice(-6).map((r) => (
               <span
                 key={r.key}
@@ -80,11 +83,16 @@ export function PlayerWall({
           <ul className={`grid ${columnClass} gap-2`}>
             {visible.map((p) => {
               const activeEmoji = reactions?.[p.id];
+              const isCurrentPlayer = p.id === currentPlayerId;
               return (
                 <li
                   key={p.id}
                   className={`flex min-w-0 items-center gap-2 border bg-background/60 px-2.5 py-2 motion-safe:animate-join transition-colors ${
-                    activeEmoji ? "border-volt/50" : "border-border"
+                    isCurrentPlayer
+                      ? "border-volt bg-volt/10"
+                      : activeEmoji
+                        ? "border-volt/50"
+                        : "border-border"
                   }`}
                 >
                   {p.teamColor && (
@@ -96,6 +104,11 @@ export function PlayerWall({
                   )}
                   <PlayerAvatar avatarId={p.avatarId ?? null} seed={p.id} size={24} />
                   <span className="truncate text-sm font-medium flex-1">{p.nickname}</span>
+                  {isCurrentPlayer && (
+                    <span className="font-mono text-[8px] uppercase tracking-widest text-volt">
+                      You
+                    </span>
+                  )}
                   {activeEmoji && (
                     <span aria-hidden="true" className="text-base leading-none shrink-0">
                       {activeEmoji}
@@ -107,7 +120,7 @@ export function PlayerWall({
           </ul>
           {hiddenCount > 0 && (
             <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
-              + {hiddenCount.toLocaleString()} more in the leaderboard
+              + {hiddenCount.toLocaleString()} {overflowLabel}
             </p>
           )}
         </>

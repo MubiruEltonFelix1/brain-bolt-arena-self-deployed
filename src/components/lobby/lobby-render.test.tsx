@@ -15,6 +15,7 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { JoinPanel } from "@/components/lobby/JoinPanel";
 import { PlayerWall, type LobbyPlayer } from "@/components/lobby/PlayerWall";
+import { PlayerLobby } from "@/components/lobby/PlayerLobby";
 import { GameStatusBadge } from "@/components/GameStatusBadge";
 import { useViewportWidth } from "@/hooks/use-viewport-width";
 import { lobbyLayout } from "@/lib/lobby-layout";
@@ -307,5 +308,49 @@ describe("lobby has no internal identifiers on screen", () => {
     // Only the public six-digit PIN is exposed.
     expect(html).toContain(CODE);
     expect(html).not.toMatch(/session/i);
+  });
+});
+
+describe("PlayerLobby — player-side lobby", () => {
+  function renderPlayerLobby() {
+    return renderToStaticMarkup(
+      <PlayerLobby
+        code={CODE}
+        quizTitle="Space Sprint"
+        roundCount={12}
+        secondsPerRound={20}
+        teamMode={false}
+        players={players(10)}
+        currentPlayerId={players(10)[6].id}
+        reactions={[]}
+        reactionBusy={false}
+        onReact={() => {}}
+      />,
+    );
+  }
+
+  test("makes the game context and host-start state explicit", () => {
+    const html = renderPlayerLobby();
+    expect(html).toContain("Space Sprint");
+    expect(html).toContain(">12<");
+    expect(html).toContain(">rounds<");
+    expect(html).toContain(">20s<");
+    expect(html).toContain(">each round<");
+    expect(html).toContain("The host starts the first round when everyone is ready.");
+    expect(html).toContain("Game PIN 351208");
+  });
+
+  test("pins the current player into the bounded player wall", () => {
+    const html = renderPlayerLobby();
+    expect(html).toContain("Player 7");
+    expect(html).toContain(">You<");
+    expect(html).toContain("2 more players joined");
+  });
+
+  test("keeps labelled, keyboard-reachable lobby reactions", () => {
+    const html = renderPlayerLobby();
+    expect(html).toContain('aria-labelledby="lobby-reactions-heading"');
+    expect(html).toContain('aria-label="React Hype"');
+    expect(html).toContain('aria-label="React Ready"');
   });
 });

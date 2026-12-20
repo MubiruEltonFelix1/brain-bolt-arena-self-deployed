@@ -54,7 +54,7 @@ One host. Many players. Zero installs.
 - Optional auto-advance based on timer or "everyone answered"
 - Live participant presence (joined / answered / idle)
 - Short join codes and shareable `/join/<code>` links
-- 5-second **Question Reveal** intro screen before every question
+- 4-second **Question Reveal** intro screen before every question
 
 ### 🏆 Player Experience
 - Mobile-first, tap-to-answer UI
@@ -147,7 +147,7 @@ Landing Page
      ↓
 Avatar Selection
      ↓
-Question Reveal  (≈5s intro)
+Question Reveal  (≈4s intro)
      ↓
    Gameplay
      ↓

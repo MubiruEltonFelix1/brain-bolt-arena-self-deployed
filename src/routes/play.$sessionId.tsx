@@ -29,9 +29,9 @@ import { liveRevealBlur, type GeoRegion } from "@/lib/question-registry";
 import { playSound, haptic, isSoundMuted, toggleSoundMuted, unlockAudio } from "@/lib/sound";
 import { Confetti } from "@/components/Confetti";
 import { SectionHeader } from "@/components/SectionHeader";
+import { PlayerLobby } from "@/components/lobby/PlayerLobby";
 import type { SessionSnapshot } from "@/lib/quiz/sections";
 import {
-  LOBBY_REACTIONS,
   getLobbyReaction,
   type LobbyReactionEvent,
   type LobbyReactionId,
@@ -131,7 +131,28 @@ type MyAnswer = {
   response_ms?: number;
 };
 
-const COLORS = ["pink-shock", "cyan-jolt", "volt", "amber-spark"];
+const ANSWER_TILES = [
+  {
+    symbol: "▲",
+    button: "border-pink-shock/50 bg-pink-shock/10 hover:border-pink-shock hover:bg-pink-shock/20",
+    marker: "bg-pink-shock text-background",
+  },
+  {
+    symbol: "◆",
+    button: "border-cyan-jolt/50 bg-cyan-jolt/10 hover:border-cyan-jolt hover:bg-cyan-jolt/20",
+    marker: "bg-cyan-jolt text-background",
+  },
+  {
+    symbol: "●",
+    button: "border-volt/50 bg-volt/10 hover:border-volt hover:bg-volt/20",
+    marker: "bg-volt text-background",
+  },
+  {
+    symbol: "■",
+    button: "border-amber-spark/50 bg-amber-spark/10 hover:border-amber-spark hover:bg-amber-spark/20",
+    marker: "bg-amber-spark text-background",
+  },
+] as const;
 
 function ordinal(n: number) {
   const s = ["th", "st", "nd", "rd"];
@@ -219,6 +240,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const [myAnswers, setMyAnswers] = useState<MyAnswer[]>([]);
   const [progress, setProgress] = useState<{ answered: number; total: number }>({ answered: 0, total: 0 });
   const [roundResult, setRoundResult] = useState<{ answered: boolean; selected_index: number | null; is_correct: boolean; points: number; correct_index: number; total_score: number; answer_value?: any; correct_lat?: number | null; correct_lng?: number | null; correct_number?: number | null; correct_text?: string | null; text_submission?: string | null; geo_region?: GeoRegion | null; geo_region_label?: string | null } | null>(null);
+  const [roundStats, setRoundStats] = useState<Array<{ selected_index: number; vote_count: number }>>([]);
   const answeredQuestionId = useRef<string | null>(null);
   // Confidence Level starts on answer selection, then moves to confidence selection.
   // `null` is reserved for the brief locked state while an answer is submitting.
@@ -552,6 +574,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   useEffect(() => {
     setSelectedIndex(null);
     setRoundResult(null);
+    setRoundStats([]);
     answeredQuestionId.current = null;
     setConfidenceStage("answer");
     setPendingConfidenceAnswer(null);
@@ -620,6 +643,22 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     })();
   }, [revealed, currentQId, identity, session]);
 
+  // Aggregate choice counts are available only after the host reveals the
+  // round. They are keyed to the original option index, never a player’s
+  // locally shuffled display order.
+  useEffect(() => {
+    if (!revealed || !currentQId || !session?.id) return;
+    let cancelled = false;
+    void supabase
+      .rpc("get_round_stats", { p_session_id: sessionId, p_question_id: currentQId })
+      .then(({ data, error }) => {
+        if (cancelled || error) return;
+        setRoundStats(data ?? []);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [revealed, currentQId, session?.id, sessionId]);
   // Fetch final answer key when session ends
   useEffect(() => {
     if (session?.status !== "ended") return;
@@ -986,10 +1025,18 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 
       <div className="flex-1 px-6 py-8 max-w-md w-full mx-auto">
         {session.status === "lobby" && (
-          <LobbyView
-            count={participants.length}
-            quizTitle={session.quiz?.title ?? "Your game"}
+          <PlayerLobby
             code={session.code}
+            quizTitle={session.quiz?.title ?? "Your game"}
+            roundCount={orderedQuestionIds.length || questions.length}
+            secondsPerRound={session.quiz?.time_per_question}
+            teamMode={session.team_mode}
+            players={participants.map((player) => ({
+              id: player.id,
+              nickname: player.nickname,
+              avatarId: player.avatar_id,
+            }))}
+            currentPlayerId={me?.id ?? identity.id}
             reactions={lobbyReactions}
             reactionBusy={reactionBusy}
             onReact={sendLobbyReaction}
@@ -1068,6 +1115,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             totalRounds={orderedQuestionIds.length}
             participants={participants}
             prevRanks={prevRanks}
+            roundStats={roundStats}
             myId={me?.id ?? ""}
           />
         )}
@@ -1100,87 +1148,6 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           />
         )}
 
-      </div>
-    </div>
-  );
-}
-
-function LobbyView({
-  count,
-  quizTitle,
-  code,
-  reactions,
-  reactionBusy,
-  onReact,
-}: {
-  count: number;
-  quizTitle: string;
-  code: string;
-  reactions: LobbyReactionEvent[];
-  reactionBusy: boolean;
-  onReact: (id: LobbyReactionId) => void;
-}) {
-  return (
-    <div className="text-center space-y-8 animate-float">
-      <div className="inline-flex items-center gap-2 px-3 py-1 border border-volt/30 bg-volt/10">
-        <span aria-hidden="true" className="size-2 bg-volt rounded-full animate-pulse" />
-        <span className="font-mono text-[10px] uppercase tracking-widest text-volt">
-          You're in
-        </span>
-      </div>
-
-      {/* Which game am I in? Always answered, never implied. */}
-      <div className="space-y-2">
-        <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
-          Game Pin {code}
-        </p>
-        <h2 className="font-display text-3xl sm:text-4xl italic uppercase leading-none">
-          {quizTitle}
-        </h2>
-      </div>
-
-      <p className="font-display text-4xl italic uppercase leading-none text-volt">
-        Stand by
-      </p>
-      <p className="font-mono text-sm text-foreground/60 uppercase tracking-widest">
-        {count} {count === 1 ? "player" : "players"} joined
-      </p>
-      <p className="text-foreground/50 text-sm max-w-xs mx-auto">
-        Waiting for the host to start. The first question appears here automatically.
-      </p>
-
-      <div className="border border-border bg-card p-4 space-y-3">
-        <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
-          Send a reaction to the lobby
-        </p>
-        <div className="grid grid-cols-6 gap-2">
-          {LOBBY_REACTIONS.map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              disabled={reactionBusy}
-              onClick={() => onReact(r.id)}
-              title={r.label}
-              aria-label={`React ${r.label}`}
-              className="min-h-11 grid place-items-center border border-border bg-background/60 text-xl hover:border-volt active:scale-90 transition-all disabled:opacity-60"
-            >
-              {r.emoji}
-            </button>
-          ))}
-        </div>
-        {reactions.length > 0 && (
-          <div className="flex items-center justify-center gap-1.5 flex-wrap pt-1">
-            {reactions.slice(-6).map((r) => (
-              <span
-                key={r.key}
-                className="inline-flex items-center gap-1 px-2 py-0.5 border border-volt/30 bg-volt/10 font-mono text-[10px] text-foreground animate-join"
-              >
-                <span aria-hidden="true">{r.emoji}</span>
-                <span className="truncate max-w-[6rem]">{r.nickname}</span>
-              </span>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );
@@ -1296,8 +1263,6 @@ function QuestionView({
           <span className="font-mono text-xs uppercase text-amber-spark">🔥 STREAK x{streak}</span>
         )}
       </div>
-
-      {question.double_points && <DoublePointsBadge />}
 
       {question.double_points && <DoublePointsBadge />}
 
@@ -1422,25 +1387,45 @@ function QuestionView({
         </div>
       ) : isTrueFalse ? (
         <div className="grid grid-cols-2 gap-3">
-          <button onClick={() => { tapFeedback(); onAnswer(0); }}
-            className="p-6 border-2 border-volt/40 bg-volt/5 hover:bg-volt/15 active:scale-[0.98] transition-all">
-            <p className="font-display text-3xl italic text-volt">TRUE</p>
+          <button
+            type="button"
+            disabled={timedOut}
+            onClick={() => { tapFeedback(); onAnswer(0); }}
+            className="flex min-h-32 flex-col items-center justify-center gap-2 border-2 border-volt/50 bg-volt/10 p-5 text-center transition-all hover:border-volt hover:bg-volt/20 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <span aria-hidden="true" className="font-display text-4xl text-volt">▲</span>
+            <span className="font-display text-3xl italic text-volt">TRUE</span>
           </button>
-          <button onClick={() => { tapFeedback(); onAnswer(1); }}
-            className="p-6 border-2 border-pink-shock/40 bg-pink-shock/5 hover:bg-pink-shock/15 active:scale-[0.98] transition-all">
-            <p className="font-display text-3xl italic text-pink-shock">FALSE</p>
+          <button
+            type="button"
+            disabled={timedOut}
+            onClick={() => { tapFeedback(); onAnswer(1); }}
+            className="flex min-h-32 flex-col items-center justify-center gap-2 border-2 border-pink-shock/50 bg-pink-shock/10 p-5 text-center transition-all hover:border-pink-shock hover:bg-pink-shock/20 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <span aria-hidden="true" className="font-display text-4xl text-pink-shock">◆</span>
+            <span className="font-display text-3xl italic text-pink-shock">FALSE</span>
           </button>
         </div>
       ) : (
-        <div className="grid gap-3">
+        <div className="grid grid-cols-2 gap-3">
           {shuffledOptionIdx.map((originalIdx, displayIdx) => {
-            const color = COLORS[displayIdx % COLORS.length];
+            const tile = ANSWER_TILES[displayIdx % ANSWER_TILES.length];
             const letter = ["A", "B", "C", "D", "E", "F"][displayIdx];
             return (
-              <button key={originalIdx} onClick={() => { tapFeedback(); onAnswer(originalIdx); }}
-                className="w-full p-4 border border-border bg-card text-left flex items-center gap-4 transition-all hover:border-volt active:scale-[0.98]">
-                <div className={`size-8 grid place-items-center text-xs font-bold shrink-0 bg-${color}/20 text-${color}`}>{letter}</div>
-                <span className="font-medium">{question.options[originalIdx]}</span>
+              <button
+                key={originalIdx}
+                type="button"
+                disabled={timedOut}
+                onClick={() => { tapFeedback(); onAnswer(originalIdx); }}
+                className={`flex min-h-28 flex-col items-start justify-between gap-3 border-2 p-4 text-left transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-32 sm:p-5 ${tile.button}`}
+              >
+                <span className={`grid size-9 place-items-center font-display text-lg ${tile.marker}`}>
+                  <span aria-hidden="true">{tile.symbol}</span>
+                  <span className="sr-only">Option {letter}</span>
+                </span>
+                <span className="line-clamp-3 text-base font-semibold leading-snug sm:text-lg">
+                  {question.options[originalIdx]}
+                </span>
               </button>
             );
           })}
@@ -1454,35 +1439,48 @@ function QuestionView({
 function WaitingView({ answered, total, remainingSec, roundNumber, totalRounds }: {
   answered: number; total: number; remainingSec: number; roundNumber: number; totalRounds: number;
 }) {
-  const pct = total > 0 ? Math.round((answered / total) * 100) : 0;
+  const safeTotal = Math.max(0, total, answered);
+  const safeAnswered = Math.min(Math.max(0, answered), safeTotal);
+  const pct = safeTotal > 0 ? Math.round((safeAnswered / safeTotal) * 100) : 0;
+  const visibleDots = Math.min(Math.max(safeTotal, 1), 12);
+  const filledDots = safeTotal > 0 ? Math.round((safeAnswered / safeTotal) * visibleDots) : 0;
+  const everyoneAnswered = safeTotal > 0 && safeAnswered >= safeTotal;
   return (
-    <div className="text-center space-y-6 animate-float py-6">
+    <div className="space-y-6 py-6 text-center motion-safe:animate-float">
       <div className="flex items-center justify-between">
         <span className="font-mono text-xs uppercase text-foreground/60">ROUND {roundNumber}/{totalRounds}</span>
         <span className="font-mono text-xs uppercase text-foreground/40">{remainingSec}s left</span>
       </div>
-      <div className="inline-flex items-center gap-2 px-3 py-1 border border-volt/40 bg-volt/10">
-        <span className="size-2 bg-volt rounded-full animate-pulse" />
-        <span className="font-mono text-[10px] uppercase tracking-widest text-volt">Answer submitted</span>
+      <div className="inline-flex items-center gap-2 border border-volt/40 bg-volt/10 px-3 py-1">
+        <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-volt" />
+        <span className="font-mono text-[10px] uppercase tracking-widest text-volt">Answer locked</span>
       </div>
-      <h2 className="font-display text-4xl italic uppercase leading-none">
-        Locked in.<br /><span className="text-volt">Waiting…</span>
-      </h2>
+      <div className="border border-volt/30 bg-volt/5 p-6">
+        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-foreground/60">The room is locking in</p>
+        <h2 className="mt-2 font-display text-4xl italic uppercase leading-none">
+          {everyoneAnswered ? "Everyone's ready" : "Hold your nerve"}
+        </h2>
+        <div aria-hidden="true" className="mt-5 flex flex-wrap justify-center gap-2">
+          {Array.from({ length: visibleDots }, (_, index) => (
+            <span
+              key={index}
+              className={`size-3 rounded-full transition-colors duration-500 ${index < filledDots ? "bg-volt shadow-[0_0_12px_var(--volt)]" : "bg-border"}`}
+            />
+          ))}
+        </div>
+      </div>
       <div className="space-y-2">
-        <div className="h-2 bg-border relative overflow-hidden">
+        <div className="relative h-2 overflow-hidden bg-border">
           <div className="absolute inset-y-0 left-0 bg-volt transition-all duration-500" style={{ width: `${pct}%` }} />
         </div>
-        <p className="font-mono text-sm uppercase tracking-widest text-foreground/80">
-          {answered} / {total} answered
-        </p>
+        <p className="font-mono text-sm uppercase tracking-widest text-foreground/80">{safeAnswered} / {safeTotal} answered</p>
       </div>
-      <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/40">
-        Results reveal when everyone's in — or time runs out
+      <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/45">
+        {everyoneAnswered ? "Waiting for the reveal" : "Results reveal when everyone is in or time runs out"}
       </p>
     </div>
   );
 }
-
 function RevealLoadingView({ roundNumber, totalRounds, label = "Revealing answer" }: {
   roundNumber: number;
   totalRounds: number;
@@ -1505,13 +1503,14 @@ function RevealLoadingView({ roundNumber, totalRounds, label = "Revealing answer
   );
 }
 
-function RoundRevealView({ question, result, roundNumber, totalRounds, participants, prevRanks, myId }: {
+function RoundRevealView({ question, result, roundNumber, totalRounds, participants, prevRanks, roundStats, myId }: {
   question: Question;
   result: { answered: boolean; selected_index: number | null; is_correct: boolean; points: number; correct_index: number; total_score: number; answer_value?: any; correct_lat?: number | null; correct_lng?: number | null; correct_number?: number | null; correct_text?: string | null; text_submission?: string | null; geo_region?: GeoRegion | null; geo_region_label?: string | null };
   roundNumber: number;
   totalRounds: number;
   participants: Participant[];
   prevRanks: Map<string, number>;
+  roundStats: Array<{ selected_index: number; vote_count: number }>;
   myId: string;
 }) {
   const correct = result.answered && result.is_correct;
@@ -1530,6 +1529,16 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
   const myIndex = live.ranked.findIndex((p) => p.id === myId);
   const aheadOfMe = myIndex > 0 ? live.ranked[myIndex - 1] : null;
   const gapToAhead = aheadOfMe && me ? aheadOfMe.score - me.score : 0;
+  // Keep lower-ranked players focused on attainable nearby movement instead
+  // of a fixed top-of-table slice. Podium players already see their context
+  // above, so their nearby ladder is intentionally omitted below.
+  const ladderSize = 5;
+  const ladderStart = Math.min(
+    Math.max(0, myIndex - Math.floor(ladderSize / 2)),
+    Math.max(0, live.ranked.length - ladderSize),
+  );
+  const personalLadder =
+    myIndex >= 0 ? live.ranked.slice(ladderStart, ladderStart + ladderSize) : [];
 
   // One-shot payoff feedback per round (this view remounts each round).
   const playedRoundRef = useRef<string | null>(null);
@@ -1550,6 +1559,7 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
   }, [question.id, correct, result.answered, question.question_type]);
 
   const isMap = question.question_type === "map_pin";
+  const isTrueFalse = question.question_type === "true_false";
   const isNum = question.question_type === "number";
   const isType = question.question_type === "type";
   const isFeedback = question.question_type === "feedback";
@@ -1601,6 +1611,10 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
   } else {
     correctAnswerLabel = question.options[result.correct_index] ?? "—";
   }
+
+  const isChoiceQuestion = !isMap && !isNum && !isType && !isFeedback && !isOrdering;
+  const choiceLabels = isTrueFalse ? ["TRUE", "FALSE"] : question.options;
+  const totalVotes = roundStats.reduce((total, stat) => total + stat.vote_count, 0);
 
   return (
     <div className="space-y-6 animate-float">
@@ -1696,8 +1710,18 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
 
         <div className="grid grid-cols-2 gap-3 pt-2">
           <div className="border border-border p-3">
-            <p className="font-mono text-[10px] uppercase text-foreground/40">Points earned</p>
-            <p className={`font-display text-2xl italic ${result.points > 0 ? "text-volt" : "text-foreground/60"}`}>+{result.points}</p>
+            <p className="font-mono text-[10px] uppercase text-foreground/40">Round points</p>
+            <p
+              className={`font-display text-2xl italic ${
+                result.points > 0
+                  ? "text-volt"
+                  : result.points < 0
+                    ? "text-pink-shock"
+                    : "text-foreground/60"
+              }`}
+            >
+              {result.points > 0 ? `+${result.points}` : result.points}
+            </p>
           </div>
           <div className="border border-border p-3">
             <p className="font-mono text-[10px] uppercase text-foreground/40">Total score</p>
@@ -1713,6 +1737,41 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
       </div>
 
 
+      {isChoiceQuestion && (
+        <section aria-labelledby="answer-distribution-heading" className="border border-border bg-card p-4 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h3 id="answer-distribution-heading" className="font-mono text-[10px] uppercase tracking-widest text-foreground/60">
+              How the room answered
+            </h3>
+            <span className="font-mono text-[10px] uppercase text-foreground/45">
+              {totalVotes} {totalVotes === 1 ? "vote" : "votes"}
+            </span>
+          </div>
+          <div className="space-y-2">
+            {choiceLabels.map((label, index) => {
+              const votes = roundStats.find((stat) => stat.selected_index === index)?.vote_count ?? 0;
+              const percentage = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
+              const isCorrect = index === result.correct_index;
+              const wasMyAnswer = index === result.selected_index;
+              return (
+                <div key={index} className={`border p-2.5 ${isCorrect ? "border-volt bg-volt/5" : "border-border bg-background/40"}`}>
+                  <div className="mb-1.5 flex items-center justify-between gap-3">
+                    <span className={`min-w-0 truncate text-sm font-medium ${isCorrect ? "text-volt" : ""}`}>
+                      {isCorrect && <span aria-hidden="true">✓ </span>}
+                      {label}
+                      {wasMyAnswer && <span className="ml-2 font-mono text-[9px] uppercase tracking-widest text-foreground/50">Your pick</span>}
+                    </span>
+                    <span className="shrink-0 font-mono text-xs text-foreground/70">{votes} ({percentage}%)</span>
+                  </div>
+                  <div className="h-2 overflow-hidden bg-border">
+                    <div className={isCorrect ? "h-full bg-volt" : "h-full bg-cyan-jolt/70"} style={{ width: `${percentage}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
       {/* Leaderboard reveal */}
       <div className="border border-border bg-card p-4 space-y-3">
         <p className="font-mono text-[10px] uppercase text-foreground/60">Leaderboard</p>
@@ -1736,23 +1795,21 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
             );
           })}
         </div>
-        <div className="space-y-1">
-          {/* From `ranked`, not the raw array, so the number shown here is the
-              same number the podium above uses. Slicing the unsorted list and
-              counting up would print a position the server never recorded. */}
-          {live.ranked.slice(3, 8).map((p) => (
-              <div key={p.id} className={`flex items-center gap-2 py-1.5 px-2 ${p.id === myId ? "bg-volt/10 border border-volt/40" : "bg-background/40"}`}>
-                <span className="font-mono text-xs text-foreground/40 w-6">{String(p.rank).padStart(2, "0")}</span>
-                <PlayerAvatar avatarId={p.avatar_id} seed={p.id} size={20} />
-                <span className="font-medium text-sm grow truncate">{p.nickname}</span>
-                {p.id === myId && (
-                  <span className="font-mono text-[8px] uppercase tracking-widest text-volt shrink-0">you</span>
-                )}
-                <RankDelta nowRank={p.rank} prevRank={prevRanks.get(p.id)} inline />
-                <span className="font-display text-sm italic">{p.score.toLocaleString()}</span>
+        {!onPodium && personalLadder.length > 0 && (
+          <div className="space-y-1">
+            <p className="font-mono text-[10px] uppercase text-foreground/50">Your ladder</p>
+            {personalLadder.map((player) => (
+              <div key={player.id} className={`flex items-center gap-2 border px-2 py-1.5 ${player.id === myId ? "border-volt/40 bg-volt/10" : "border-border bg-background/40"}`}>
+                <span className="w-6 font-mono text-xs text-foreground/40">{String(player.rank).padStart(2, "0")}</span>
+                <PlayerAvatar avatarId={player.avatar_id} seed={player.id} size={20} />
+                <span className="grow truncate text-sm font-medium">{player.nickname}</span>
+                {player.id === myId && <span className="shrink-0 font-mono text-[8px] uppercase tracking-widest text-volt">You</span>}
+                <RankDelta nowRank={player.rank} prevRank={prevRanks.get(player.id)} inline />
+                <span className="font-display text-sm italic">{player.score.toLocaleString()}</span>
               </div>
             ))}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Personal ranking feedback */}
@@ -2160,7 +2217,7 @@ function FinalView({
                       </span>
                     ) : (
                       <span className={`font-mono text-[10px] uppercase ${got ? "text-volt" : "text-pink-shock"}`}>
-                        {a ? (got ? `+${a.points}` : "MISS") : "SKIPPED"}
+                        {a ? `${a.points > 0 ? "+" : ""}${a.points}` : "SKIPPED"}
                       </span>
                     )}
                   </div>
