@@ -52,6 +52,13 @@ export function ConfidencePlayer({
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // A fast host transition can update this component in place. Clear its local
+  // selection and lock so the next question always starts interactive.
+  useEffect(() => {
+    setSelectedIndex(null);
+    setSubmitting(false);
+  }, [question.id]);
+
   // Pre-compute the points for each confidence level at the current streak,
   // so the player sees the exact consequence before submitting.
   const safeResult = computeConfidenceScore({

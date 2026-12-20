@@ -213,8 +213,9 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const [progress, setProgress] = useState<{ answered: number; total: number }>({ answered: 0, total: 0 });
   const [roundResult, setRoundResult] = useState<{ answered: boolean; selected_index: number | null; is_correct: boolean; points: number; correct_index: number; total_score: number; answer_value?: any; correct_lat?: number | null; correct_lng?: number | null; correct_number?: number | null; correct_text?: string | null; text_submission?: string | null; geo_region?: GeoRegion | null; geo_region_label?: string | null } | null>(null);
   const answeredQuestionId = useRef<string | null>(null);
-  // Confidence Level two-screen state: 'answer' (screen 1) | 'confidence' (screen 2)
-  const [confidenceStage, setConfidenceStage] = useState<"answer" | "confidence" | null>(null);
+  // Confidence Level starts on answer selection, then moves to confidence selection.
+  // `null` is reserved for the brief locked state while an answer is submitting.
+  const [confidenceStage, setConfidenceStage] = useState<"answer" | "confidence" | null>("answer");
   const [pendingAnswerIndex, setPendingAnswerIndex] = useState<number | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [soundOn, setSoundOn] = useState(() => !isSoundMuted());
@@ -545,7 +546,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     setSelectedIndex(null);
     setRoundResult(null);
     answeredQuestionId.current = null;
-    setConfidenceStage(null);
+    setConfidenceStage("answer");
     setPendingAnswerIndex(null);
     setProgress({ answered: 0, total: 0 });
   }, [currentQId]);
