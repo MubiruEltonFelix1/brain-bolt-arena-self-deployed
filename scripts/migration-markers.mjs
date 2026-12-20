@@ -868,5 +868,13 @@ export function createMarkers({ q, yes }) {
           "SELECT to_regprocedure('public.submit_answer_confidence(uuid,text,uuid,jsonb,text,integer)') IS NOT NULL",
         ) && fnBodyLike("submit_answer_confidence", "evaluate_question_answer"),
     },
+    {
+      file: "20261220010000_confidence_additive_scoring.sql",
+      marker:
+        "submit_answer_confidence preserves standard engine points and applies a fixed +40/-40 Confident adjustment",
+      applied: () =>
+        fnExists("submit_answer_confidence_replacement_v1") &&
+        fnBodyLike("submit_answer_confidence", "v_base_points + v_adjustment"),
+    },
   ];
 }

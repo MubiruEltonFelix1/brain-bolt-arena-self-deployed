@@ -32,11 +32,6 @@ export function ConfidencePlayer({
     if (!submitting) setIsSubmitting(false);
   }, [submitting]);
 
-  const safeResult = computeConfidenceScore({
-    streak: confidenceStreak,
-    isCorrect: true,
-    confidenceLevel: "safe",
-  });
   const confidentResult = computeConfidenceScore({
     streak: confidenceStreak,
     isCorrect: true,
@@ -96,9 +91,9 @@ export function ConfidencePlayer({
           <div className="size-10 bg-volt/20 text-volt grid place-items-center rounded-lg shrink-0">
             <span className="text-[10px] uppercase font-bold tracking-widest">PLAY SAFE</span>
           </div>
-          <p className="font-display text-xl italic text-volt">+{safeResult.points}</p>
+          <p className="font-display text-xl italic text-volt">BASE SCORE</p>
           <p className="font-mono text-[10px] uppercase text-foreground/50 leading-relaxed text-center">
-            Correct: +{safeResult.points} pts · Wrong: 0 pts · Streak resets
+            Keep your normal question points · No bonus or penalty
           </p>
         </button>
 
@@ -115,8 +110,8 @@ export function ConfidencePlayer({
           </div>
           <p className="font-display text-xl italic text-pink-shock">+{confidentResult.points}</p>
           <p className="font-mono text-[10px] uppercase text-foreground/50 leading-relaxed text-center">
-            Correct: +{confidentResult.points} pts · Wrong: −{Math.abs(confidentPenalty.points)} pts
-            · Streak resets
+            Correct: normal score +{confidentResult.points} · Wrong: normal score −
+            {Math.abs(confidentPenalty.points)}
           </p>
         </button>
       </div>
@@ -126,7 +121,7 @@ export function ConfidencePlayer({
           Your confidence streak: {confidenceStreak}
         </p>
         <p className="font-mono text-xs text-foreground/60 mt-1">
-          A correct answer moves you up a band. A wrong answer resets your confidence streak.
+          Correct answers grow the streak. A wrong answer resets it to zero.
         </p>
       </div>
 
