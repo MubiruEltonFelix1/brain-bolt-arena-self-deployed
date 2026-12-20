@@ -33,7 +33,6 @@ type Quiz = {
   question_count?: number;
 };
 type League = { id: string; name: string };
-type BrandingLite = { id: string; organization_name: string };
 type LaunchPrefs = { teamMode: boolean; leagueId: string; brandingId: string; gameMode: string };
 
 function readLaunchPrefs(quizId: string): LaunchPrefs {
@@ -76,7 +75,6 @@ function Dashboard() {
   const navigate = useNavigate();
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [leagues, setLeagues] = useState<League[]>([]);
-  const [brandingProfiles, setBrandingProfiles] = useState<BrandingLite[]>([]);
   const [creatingId, setCreatingId] = useState<string | null>(null);
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [seedingSample, setSeedingSample] = useState(false);
@@ -103,12 +101,6 @@ function Dashboard() {
       .select("id,name")
       .eq("owner_principal_id", user.id);
     setLeagues((l as League[] | null) ?? []);
-    const { data: b } = await supabase
-      .from("branding_profiles")
-      .select("id,organization_name")
-      .eq("owner_principal_id", user.id)
-      .order("created_at", { ascending: false });
-    setBrandingProfiles((b as BrandingLite[] | null) ?? []);
   }
 
   async function archiveQuiz(quizId: string, title: string) {
@@ -371,7 +363,6 @@ function Dashboard() {
                     key={q.id}
                     quiz={q}
                     leagues={leagues}
-                    brandingProfiles={brandingProfiles}
                     canHost={canHost}
                     onStart={(opts) => startSession(q.id, opts)}
                     onDuplicate={() => duplicateQuiz(q.id)}
@@ -404,7 +395,6 @@ function Dashboard() {
 function QuizCard({
   quiz,
   leagues,
-  brandingProfiles,
   canHost,
   onStart,
   onDuplicate,
@@ -414,12 +404,10 @@ function QuizCard({
 }: {
   quiz: Quiz;
   leagues: League[];
-  brandingProfiles: BrandingLite[];
   canHost: boolean;
   onStart: (opts: {
     teamMode: boolean;
     leagueId: string | null;
-    brandingProfileId: string | null;
     gameMode: string;
   }) => void;
   onDuplicate: () => void;
@@ -429,9 +417,6 @@ function QuizCard({
 }) {
   const [prefs, setPrefs] = useState<LaunchPrefs>(() => readLaunchPrefs(quiz.id));
   const validLeagueId = leagues.some((l) => l.id === prefs.leagueId) ? prefs.leagueId : "";
-  const validBrandingId = brandingProfiles.some((b) => b.id === prefs.brandingId)
-    ? prefs.brandingId
-    : "";
 
   function updatePrefs(patch: Partial<LaunchPrefs>) {
     const next = { ...prefs, ...patch };
@@ -477,21 +462,6 @@ function QuizCard({
             ))}
           </select>
         )}
-        {brandingProfiles.length > 0 && (
-          <select
-            value={validBrandingId}
-            onChange={(e) => updatePrefs({ brandingId: e.target.value })}
-            title="Branding profile"
-            className="bg-background border border-border px-3 py-2 font-mono text-xs uppercase focus:outline-none focus:border-volt"
-          >
-            <option value="">BrainBolt branding</option>
-            {brandingProfiles.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.organization_name}
-              </option>
-            ))}
-          </select>
-        )}
         <select
           value={prefs.gameMode}
           onChange={(e) => updatePrefs({ gameMode: e.target.value })}
@@ -508,7 +478,6 @@ function QuizCard({
             onStart({
               teamMode: prefs.teamMode,
               leagueId: validLeagueId || null,
-              brandingProfileId: validBrandingId || null,
               gameMode: prefs.gameMode,
             })
           }
