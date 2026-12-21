@@ -16,6 +16,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { JoinPanel } from "@/components/lobby/JoinPanel";
 import { PlayerWall, type LobbyPlayer } from "@/components/lobby/PlayerWall";
 import { PlayerLobby } from "@/components/lobby/PlayerLobby";
+import { LeagueGameBanner } from "@/components/league/league-game-banner";
 import { GameStatusBadge } from "@/components/GameStatusBadge";
 import { useViewportWidth } from "@/hooks/use-viewport-width";
 import { lobbyLayout } from "@/lib/lobby-layout";
@@ -352,5 +353,49 @@ describe("PlayerLobby — player-side lobby", () => {
     expect(html).toContain('aria-labelledby="lobby-reactions-heading"');
     expect(html).toContain('aria-label="React Hype"');
     expect(html).toContain('aria-label="React Ready"');
+  });
+
+  test("ordinary games show no league banner", () => {
+    expect(renderPlayerLobby()).not.toContain('aria-label="League game"');
+  });
+
+  function renderLeagueLobby(prompt: Parameters<typeof LeagueGameBanner>[0]["prompt"]) {
+    return renderToStaticMarkup(
+      <PlayerLobby
+        leagueBanner={<LeagueGameBanner leagueName="Friday League" prompt={prompt} onRegister={() => {}} />}
+        code={CODE}
+        quizTitle="Space Sprint"
+        roundCount={12}
+        secondsPerRound={20}
+        teamMode={false}
+        players={players(3)}
+        currentPlayerId={players(3)[0].id}
+        reactions={[]}
+        reactionBusy={false}
+        onReact={() => {}}
+      />,
+    );
+  }
+
+  test("a registered player is told the game counts", () => {
+    const html = renderLeagueLobby("counts");
+    expect(html).toContain("Friday League");
+    expect(html).toContain("Counts for your league");
+    expect(html).not.toContain(">Register<");
+  });
+
+  test("a signed-in unregistered player gets one Register button", () => {
+    const html = renderLeagueLobby("register");
+    expect(html.match(/>Register</g)?.length).toBe(1);
+  });
+
+  test("a guest is told how to make the result count", () => {
+    expect(renderLeagueLobby("save-after-game")).toContain("Save your result after the game");
+  });
+
+  test("the banner sits between the hero and the game details", () => {
+    const html = renderLeagueLobby("counts");
+    expect(html.indexOf("player-lobby-heading")).toBeLessThan(html.indexOf("Friday League"));
+    expect(html.indexOf("Friday League")).toBeLessThan(html.indexOf("About this game"));
   });
 });

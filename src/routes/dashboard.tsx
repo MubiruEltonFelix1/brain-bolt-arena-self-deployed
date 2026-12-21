@@ -32,24 +32,23 @@ type Quiz = {
   created_at: string;
   question_count?: number;
 };
-type League = { id: string; name: string };
-type LaunchPrefs = { teamMode: boolean; leagueId: string; brandingId: string; gameMode: string };
+// League games are started as matchdays from the league page, so quick games
+// no longer carry a league. An old stored `leagueId` preference is ignored.
+type LaunchPrefs = { teamMode: boolean; brandingId: string; gameMode: string };
 
 function readLaunchPrefs(quizId: string): LaunchPrefs {
-  if (typeof window === "undefined")
-    return { teamMode: false, leagueId: "", brandingId: "", gameMode: "standard" };
+  if (typeof window === "undefined") return { teamMode: false, brandingId: "", gameMode: "standard" };
   try {
     const raw = window.localStorage.getItem(`brainbolt:launch-prefs:${quizId}`);
-    if (!raw) return { teamMode: false, leagueId: "", brandingId: "", gameMode: "standard" };
+    if (!raw) return { teamMode: false, brandingId: "", gameMode: "standard" };
     const parsed = JSON.parse(raw) as Partial<LaunchPrefs>;
     return {
       teamMode: parsed.teamMode === true,
-      leagueId: typeof parsed.leagueId === "string" ? parsed.leagueId : "",
       brandingId: typeof parsed.brandingId === "string" ? parsed.brandingId : "",
       gameMode: typeof parsed.gameMode === "string" ? parsed.gameMode : "standard",
     };
   } catch {
-    return { teamMode: false, leagueId: "", brandingId: "", gameMode: "standard" };
+    return { teamMode: false, brandingId: "", gameMode: "standard" };
   }
 }
 
@@ -74,7 +73,6 @@ function Dashboard() {
   } = useHostStatus();
   const navigate = useNavigate();
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
-  const [leagues, setLeagues] = useState<League[]>([]);
   const [creatingId, setCreatingId] = useState<string | null>(null);
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [seedingSample, setSeedingSample] = useState(false);
@@ -96,11 +94,6 @@ function Dashboard() {
         question_count: q.questions?.[0]?.count ?? 0,
       })),
     );
-    const { data: l } = await supabase
-      .from("leagues")
-      .select("id,name")
-      .eq("owner_principal_id", user.id);
-    setLeagues((l as League[] | null) ?? []);
   }
 
   async function archiveQuiz(quizId: string, title: string) {
@@ -159,7 +152,6 @@ function Dashboard() {
     quizId: string,
     opts: {
       teamMode: boolean;
-      leagueId: string | null;
       brandingProfileId: string | null;
       gameMode: string;
     },
@@ -250,7 +242,6 @@ function Dashboard() {
         host_id: user.id,
         code,
         team_mode: opts.teamMode,
-        league_id: opts.leagueId,
         branding_profile_id: opts.brandingProfileId,
         game_mode: opts.gameMode,
         question_order: order,
@@ -362,7 +353,6 @@ function Dashboard() {
                   <QuizCard
                     key={q.id}
                     quiz={q}
-                    leagues={leagues}
                     canHost={canHost}
                     onStart={(opts) => startSession(q.id, opts)}
                     onDuplicate={() => duplicateQuiz(q.id)}
@@ -384,7 +374,8 @@ function Dashboard() {
             </Link>
           </div>
           <p className="text-foreground/60 text-sm mt-2">
-            Group recurring games into seasons. Player nicknames carry across every game night.
+            Run a season: players register, you start matchdays from the league page, and the table
+            updates after every game.
           </p>
         </div>
       </div>
@@ -394,7 +385,6 @@ function Dashboard() {
 
 function QuizCard({
   quiz,
-  leagues,
   canHost,
   onStart,
   onDuplicate,
@@ -403,11 +393,9 @@ function QuizCard({
   duplicating,
 }: {
   quiz: Quiz;
-  leagues: League[];
   canHost: boolean;
   onStart: (opts: {
     teamMode: boolean;
-    leagueId: string | null;
     gameMode: string;
   }) => void;
   onDuplicate: () => void;
@@ -416,7 +404,6 @@ function QuizCard({
   duplicating: boolean;
 }) {
   const [prefs, setPrefs] = useState<LaunchPrefs>(() => readLaunchPrefs(quiz.id));
-  const validLeagueId = leagues.some((l) => l.id === prefs.leagueId) ? prefs.leagueId : "";
 
   function updatePrefs(patch: Partial<LaunchPrefs>) {
     const next = { ...prefs, ...patch };
@@ -448,20 +435,6 @@ function QuizCard({
           />
           Teams
         </label>
-        {leagues.length > 0 && (
-          <select
-            value={validLeagueId}
-            onChange={(e) => updatePrefs({ leagueId: e.target.value })}
-            className="bg-background border border-border px-3 py-2 font-mono text-xs uppercase focus:outline-none focus:border-volt"
-          >
-            <option value="">No league</option>
-            {leagues.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-        )}
         <select
           value={prefs.gameMode}
           onChange={(e) => updatePrefs({ gameMode: e.target.value })}
@@ -477,7 +450,6 @@ function QuizCard({
           onClick={() =>
             onStart({
               teamMode: prefs.teamMode,
-              leagueId: validLeagueId || null,
               gameMode: prefs.gameMode,
             })
           }

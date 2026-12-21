@@ -30,6 +30,9 @@ import { playSound, haptic, isSoundMuted, toggleSoundMuted, unlockAudio } from "
 import { Confetti } from "@/components/Confetti";
 import { SectionHeader } from "@/components/SectionHeader";
 import { PlayerLobby } from "@/components/lobby/PlayerLobby";
+import { LeagueGameBanner } from "@/components/league/league-game-banner";
+import { useSessionLeague } from "@/hooks/use-session-league";
+import { leagueJoinPrompt } from "@/lib/leagues/join-prompt";
 import type { SessionSnapshot } from "@/lib/quiz/sections";
 import {
   getLobbyReaction,
@@ -256,6 +259,20 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const [bannerSection, setBannerSection] = useState<{ id: string; title: string } | null>(null);
   const announcedSectionId = useRef<string | null>(null);
   const [lobbyReactions, setLobbyReactions] = useState<LobbyReactionEvent[]>([]);
+
+  // League games: which league this counts for, and whether this seat is tied
+  // to an account (a guest seat only counts after the result is saved).
+  // Reuses the seat ownership check above; until it completes, assume the
+  // seat matches the current sign-in state.
+  const league = useSessionLeague(session?.league_id ? sessionId : null);
+  const leagueSeat: "guest" | "linked" = seatChecked
+    ? seatProfileId != null
+      ? "linked"
+      : "guest"
+    : league.signedIn
+      ? "linked"
+      : "guest";
+  const leaguePrompt = leagueJoinPrompt(league.context, { signedIn: league.signedIn, seat: leagueSeat });
   const lastLocalReactionRef = useRef<{ reactionId: string; at: number } | null>(null);
   const [reactionBusy, setReactionBusy] = useState(false);
 
@@ -1026,6 +1043,16 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       <div className="flex-1 px-6 py-8 max-w-md w-full mx-auto">
         {session.status === "lobby" && (
           <PlayerLobby
+            leagueBanner={
+              league.context ? (
+                <LeagueGameBanner
+                  leagueName={league.context.league_name}
+                  prompt={leaguePrompt}
+                  busy={league.busy}
+                  onRegister={() => void league.register()}
+                />
+              ) : null
+            }
             code={session.code}
             quizTitle={session.quiz?.title ?? "Your game"}
             roundCount={orderedQuestionIds.length || questions.length}
@@ -1144,6 +1171,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             seatLinked={seatProfileId != null}
             seatChecked={seatChecked}
             identity={identity}
+            league={league.context ? { id: league.context.league_id, name: league.context.league_name } : null}
             onLeave={() => { clearParticipant(sessionId); window.location.href = "/"; }}
           />
         )}
@@ -1856,8 +1884,10 @@ function RankDelta({ nowRank, prevRank, inline }: { nowRank: number; prevRank?: 
 
 function FinalView({
   standings, participants, myId, myRank, questions, orderedIds, myAnswers, quizTitle,
-  authResolved, authFailed, isAuthenticated, seatLinked, seatChecked, identity, onLeave,
+  authResolved, authFailed, isAuthenticated, seatLinked, seatChecked, identity, onLeave, league = null,
 }: {
+  /** Set for league matchdays: links the player to the season table. */
+  league?: { id: string; name: string } | null;
   /** Server-equivalent standing. Drives rank, the podium and placement. */
   standings: Standing<Participant>;
   participants: Participant[];
@@ -2136,6 +2166,20 @@ function FinalView({
         seatChecked={seatChecked}
         returnPath={`/play/${identity.sessionId}`}
       />
+
+      {league && (
+        <Link
+          to="/leagues/$id"
+          params={{ id: league.id }}
+          className="flex min-h-12 items-center justify-between gap-3 border border-volt/40 bg-card px-4 py-3 hover:border-volt"
+        >
+          <span className="min-w-0">
+            <span className="block font-mono text-[10px] uppercase tracking-widest text-volt">League standings</span>
+            <span className="block font-bold truncate">{league.name}</span>
+          </span>
+          <span aria-hidden="true" className="font-mono text-xs text-volt">→</span>
+        </Link>
+      )}
 
       {/* Share card — inline, mobile-first, ~92vw */}
       <div className="flex justify-center">

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { describeGameCode, lookupGameCode, type GameCodeLookup } from "@/lib/game-code";
 import { authSearch, rememberReturnIntent } from "@/lib/return-intent";
 import { useAuthState } from "@/lib/auth-state";
+import { leagueCodePath } from "@/lib/leagues/code";
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -87,6 +88,9 @@ function Landing() {
           <span className="font-display text-2xl tracking-tight italic">BRAINBOLT</span>
         </Link>
         <div className="flex items-center gap-4">
+          <Link to="/leagues" className="font-mono text-xs uppercase text-foreground/60 hover:text-volt">
+            Leagues
+          </Link>
           {signedIn ? (
             // A signed-in visitor has no use for "Sign in": /auth would send
             // them straight back here again, which reads as the page reloading
@@ -144,6 +148,7 @@ function Landing() {
             </p>
           </div>
 
+          <div className="space-y-4">
           <form onSubmit={handleJoin} className="space-y-4">
             <label htmlFor="game-pin" className="block">
               <span className="font-mono text-[10px] uppercase tracking-widest text-foreground/60">
@@ -176,13 +181,15 @@ function Landing() {
                 <p className="text-sm text-foreground/75">{describeGameCode(lookup).detail}</p>
               </div>
             )}
-            <Link
-              to="/request-hosting"
-              className="block w-full text-center border border-border py-4 font-mono text-xs uppercase tracking-widest text-foreground/60 hover:text-volt hover:border-volt transition-colors"
-            >
-              Request hosting access
-            </Link>
           </form>
+          <LeagueCodeEntry />
+          <Link
+            to="/request-hosting"
+            className="block w-full text-center border border-border py-4 font-mono text-xs uppercase tracking-widest text-foreground/60 hover:text-volt hover:border-volt transition-colors"
+          >
+            Request hosting access
+          </Link>
+          </div>
         </section>
 
         <section className="animate-float [animation-delay:60ms]">
@@ -286,6 +293,74 @@ function Landing() {
         </section>
       </main>
     </div>
+  );
+}
+
+/**
+ * A league code is letters, a Game PIN is digits. Keeping them in separate
+ * fields means the PIN field stays a fast numeric keypad on phones.
+ */
+function LeagueCodeEntry() {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="block w-full min-h-11 text-center font-mono text-xs uppercase tracking-widest text-foreground/60 hover:text-volt"
+      >
+        Have a league code? →
+      </button>
+    );
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const path = leagueCodePath(value);
+    if (!path) {
+      setError("League codes look like LG-7KQ2-XMP4.");
+      return;
+    }
+    void navigate({ to: path as never });
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="border border-border bg-card p-4 space-y-2">
+      <label htmlFor="landing-league-code" className="block font-mono text-[10px] uppercase tracking-widest text-foreground/60">
+        League code
+      </label>
+      <div className="flex gap-2">
+        <input
+          id="landing-league-code"
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value.toUpperCase());
+            if (error) setError(null);
+          }}
+          placeholder="LG-XXXX-XXXX"
+          autoFocus
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          maxLength={16}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "landing-league-code-error" : undefined}
+          className="flex-1 min-w-0 min-h-12 bg-background border-2 border-border px-3 font-display text-xl tracking-[0.1em] uppercase focus:outline-none focus:border-volt"
+        />
+        <button type="submit" className="min-h-12 bg-volt text-background font-display text-lg uppercase italic px-5 skew-cta">
+          Go
+        </button>
+      </div>
+      {error && (
+        <p id="landing-league-code-error" role="alert" className="text-xs text-pink-shock">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }
 

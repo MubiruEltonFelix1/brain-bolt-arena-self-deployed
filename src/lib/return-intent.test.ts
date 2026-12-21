@@ -58,6 +58,8 @@ describe("sanitizeReturnPath", () => {
       "/competitions",
       "/leagues",
       `/leagues/${UUID}`,
+      `/leagues/${UUID}/manage`,
+      "/leagues/join/7KQ2XMP4",
       `/quizzes/${UUID}`,
       "/request-hosting",
       "/training",
@@ -101,6 +103,12 @@ describe("sanitizeReturnPath", () => {
     expect(sanitizeReturnPath("/play/not-a-uuid")).toBeNull();
     expect(sanitizeReturnPath("/join/12345")).toBeNull();
     expect(sanitizeReturnPath("/join/abcdef")).toBeNull();
+    // League codes are normalized before they enter a path: upper case, no
+    // dashes, no ambiguous characters, exactly eight long.
+    expect(sanitizeReturnPath("/leagues/join/7kq2xmp4")).toBeNull();
+    expect(sanitizeReturnPath("/leagues/join/LG-7KQ2-XMP4")).toBeNull();
+    expect(sanitizeReturnPath("/leagues/join/7KQ2XMP0")).toBeNull();
+    expect(sanitizeReturnPath(`/leagues/${UUID}/edit`)).toBeNull();
     // Only `quizzes.$id` exists; there is no /quizzes index to return to.
     expect(sanitizeReturnPath("/quizzes")).toBeNull();
     expect(sanitizeReturnPath("/")).toBe("/");

@@ -17,6 +17,8 @@ import {
 } from "@/lib/player-stats";
 import { toast } from "sonner";
 import { toastError } from "@/lib/errors";
+import { MyLeagueRow } from "@/components/league/my-league-row";
+import { getMyLeagues, type MyLeague } from "@/lib/leagues/api";
 
 /** Field-level validation copy that must surface verbatim (not masked by the generic layer). */
 function validationError(message: string): Error {
@@ -38,17 +40,6 @@ export const Route = createFileRoute("/profile")({
     ],
   }),
 });
-
-type MyLeague = {
-  league_id: string;
-  name: string;
-  status: string;
-  archived_at: string | null;
-  standing_position: number;
-  league_points: number;
-  competitions_played: number;
-  last_played_at: string | null;
-};
 
 type Profile = {
   id: string;
@@ -84,8 +75,8 @@ function ProfilePage() {
     if (!user) return;
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.rpc("get_my_leagues");
-      if (!cancelled) setMyLeagues((data as MyLeague[] | null) ?? []);
+      const data = await getMyLeagues().catch(() => [] as MyLeague[]);
+      if (!cancelled) setMyLeagues(data);
     })();
     return () => { cancelled = true; };
   }, [user?.id]);
@@ -394,32 +385,28 @@ function ProfilePage() {
           </section>
         )}
 
-        {/* Leagues */}
-        {myLeagues.length > 0 && (
-          <section className="space-y-3">
+        {/* Leagues: the ones this player is registered in, with official positions. */}
+        <section className="space-y-3">
+          <div className="flex items-end justify-between gap-3">
             <h2 className="font-mono text-[10px] uppercase tracking-widest text-foreground/60">Leagues</h2>
+            <Link to="/leagues" className="font-mono text-[10px] uppercase tracking-widest text-volt hover:underline">
+              {myLeagues.length > 0 ? "All leagues →" : "Find a league →"}
+            </Link>
+          </div>
+          {myLeagues.length > 0 ? (
             <ul className="divide-y divide-border border border-border bg-card">
               {myLeagues.map((l) => (
-                <li key={l.league_id} className="flex items-center gap-3 px-5 py-4">
-                  <span className={"font-display text-2xl italic w-10 " + (l.standing_position <= 3 ? "text-volt" : "text-foreground/60")}>
-                    {ordinal(l.standing_position)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <Link to="/leagues/$id" params={{ id: l.league_id }} className="font-bold truncate hover:text-volt">
-                      {l.name}
-                    </Link>
-                    <p className="font-mono text-[10px] uppercase text-foreground/40">
-                      {l.competitions_played} competition{l.competitions_played === 1 ? "" : "s"}
-                      {l.archived_at ? " · archived season" : ""}
-                      {l.last_played_at ? ` · last ${fmtDate(l.last_played_at)}` : ""}
-                    </p>
-                  </div>
-                  <span className="font-display text-xl italic">{l.league_points}</span>
+                <li key={l.league_id}>
+                  <MyLeagueRow league={l} />
                 </li>
               ))}
             </ul>
-          </section>
-        )}
+          ) : (
+            <p className="border border-dashed border-border p-5 text-sm text-foreground/50">
+              Register for a league to play a season and climb its table.
+            </p>
+          )}
+        </section>
 
         {/* Recent competitions */}
         <section className="space-y-3">

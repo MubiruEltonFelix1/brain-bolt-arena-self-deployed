@@ -70,12 +70,17 @@ function CompetitionsPage() {
     if (!user) return;
     const [{ data: qs }, { data: cs }, { data: ls }] = await Promise.all([
       supabase.from("quizzes").select("id,title").eq("owner_principal_id", user.id).is("archived_at", null).order("created_at", { ascending: false }),
-      supabase.from("competitions").select("id,title,status,mode,visibility,scheduled_start_at,lobby_duration_seconds,quiz_id,session_id,league_id,quizzes(title),leagues(name),sessions(code,status)").eq("owner_principal_id", user.id).order("scheduled_start_at", { ascending: true, nullsFirst: false }),
+      supabase.from("competitions").select("id,title,status,mode,visibility,scheduled_start_at,lobby_duration_seconds,quiz_id,session_id,league_id,metadata,quizzes(title),leagues(name),sessions(code,status)").eq("owner_principal_id", user.id).order("scheduled_start_at", { ascending: true, nullsFirst: false }),
       supabase.from("leagues").select("id,name").eq("owner_principal_id", user.id).is("archived_at", null).order("created_at", { ascending: false }),
     ]);
     setLeagues((ls as LeagueOption[] | null) ?? []);
     setQuizzes((qs as Quiz[] | null) ?? []);
-    setComps((cs as unknown as Competition[] | null) ?? []);
+    // League matchdays are run from their league page, not scheduled here.
+    setComps(
+      ((cs as unknown as Array<Competition & { metadata?: { source?: unknown } | null }> | null) ?? []).filter(
+        (c) => c.metadata?.source !== "matchday",
+      ),
+    );
     setLoading(false);
   }
 

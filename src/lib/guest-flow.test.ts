@@ -24,10 +24,23 @@ describe("guest join page is auth-free", () => {
   test("the join page never gates, redirects to sign-in, or signs out", () => {
     expect(JOIN).not.toContain("useAuthGate");
     expect(JOIN).not.toContain("useAuthUser");
-    expect(JOIN).not.toContain('"/auth"');
     expect(JOIN).not.toContain("signOut");
     expect(JOIN).not.toContain("onAuthStateChange");
     expect(JOIN).not.toContain("auth.getUser");
+  });
+
+  test("the only way to sign-in from the join page is a button the guest can ignore", () => {
+    // League games offer "Sign in" so the result counts. It must stay a
+    // voluntary click handler: never an effect, never a redirect.
+    const authRefs = JOIN.split('"/auth"').length - 1;
+    expect(authRefs).toBeLessThanOrEqual(1);
+    if (authRefs === 1) {
+      const start = JOIN.indexOf("function signInFirst");
+      expect(start).toBeGreaterThan(-1);
+      expect(JOIN.slice(start, start + 400)).toContain('"/auth"');
+      expect(JOIN).toContain("onSignIn={signInFirst}");
+      expect(JOIN.split("signInFirst").length - 1).toBe(2);
+    }
   });
 
   test("the join page still accepts a Game PIN and mints a guest seat", () => {

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveChannel, type LiveStatus } from "@/hooks/use-live-channel";
 import { ConnectionBanner, LiveScreenState } from "@/components/ConnectionState";
@@ -687,14 +687,12 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       snapshotRanks();
       setAnswersForRound([]);
       setRoundStats([]);
-      const { data, error } = await supabase.rpc("advance_question", { p_session_id: sessionId });
+      // League results need no client step: ending the session records the
+      // permanent results and completes the league matchday server-side.
+      const { error } = await supabase.rpc("advance_question", { p_session_id: sessionId });
       if (error) {
         toastError(error, { context: "nextRound (advance_question)" });
         return;
-      }
-      const row = Array.isArray(data) ? data[0] : data;
-      if (row?.ended) {
-        await finalizeLeague();
       }
     });
   }
@@ -734,16 +732,14 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       snapshotRanks();
       setAnswersForRound([]);
       setRoundStats([]);
-      const { data, error } = await supabase.rpc("skip_current_question", {
+      const { error } = await supabase.rpc("skip_current_question", {
         p_session_id: sessionId,
       });
       if (error) {
         toastError(error, { context: "doSkipQuestion (skip_current_question)" });
         return;
       }
-      const row = Array.isArray(data) ? data[0] : data;
       toast.success("Question skipped — no points awarded to anyone");
-      if (row?.ended) await finalizeLeague();
     });
   }
 
@@ -779,24 +775,6 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         setRoundStats((data as Array<{ selected_index: number; vote_count: number }> | null) ?? []);
       }
     });
-  }
-
-  // Phase 9D.2 P0-D: one transactional RPC replaces the per-participant
-  // SELECT+UPDATE loop (2xN sequential round trips at game end). The RPC also
-  // claims the session exactly once, so a double-tap or retry cannot
-  // double-add points to the league standings.
-  async function finalizeLeague() {
-    if (!session?.league_id) return;
-    // Untyped-call precedent (see play.$sessionId.tsx): generated DB types are
-    // refreshed by the platform; the RPC itself is verified server-side.
-    const { data, error } = await (supabase.rpc as any)("finalize_league", { p_session_id: sessionId });
-    if (error) {
-      toastError(error, { context: "finalizeLeague (finalize_league)" });
-      return;
-    }
-    const row = Array.isArray(data) ? data[0] : data;
-    if (row && row.finalized === false) return; // already finalized — idempotent no-op
-    toast.success("League standings updated");
   }
 
   // Auto-reveal: when timer hits zero OR everyone answered (never while paused/intro)
@@ -1310,6 +1288,15 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                 <div className="text-center space-y-2">
                   <p className="font-mono text-xs uppercase text-volt">Game complete</p>
                   <h2 className="font-display text-5xl italic uppercase">GG WP</h2>
+                  {session.league_id && (
+                    <Link
+                      to="/leagues/$id"
+                      params={{ id: session.league_id }}
+                      className="inline-flex min-h-11 items-center font-mono text-xs uppercase text-volt hover:underline"
+                    >
+                      View league standings →
+                    </Link>
+                  )}
                 </div>
                 <Podium participants={participants} />
                 <FinalReview questions={questions} orderedIds={orderedIds} />

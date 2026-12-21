@@ -16,9 +16,14 @@ describe("navigation visibility", () => {
     expect(destinations).not.toContain("/branding");
   });
 
-  test("Leagues is hidden from navigation", () => {
-    expect(labels).not.toContain("Leagues");
-    expect(destinations).not.toContain("/leagues");
+  // Leagues were hidden while the feature was an unfinished MVP. With
+  // registration, matchdays and the public league hub in place they are a
+  // first-class destination again; they sit in the overflow on mobile so the
+  // bar never wraps.
+  test("Leagues is visible in navigation, in the mobile overflow", () => {
+    const leagues = NAV_ITEMS.find((i) => i.to === "/leagues");
+    expect(leagues?.label).toBe("Leagues");
+    expect(leagues?.primary).toBe(false);
   });
 
   test("Competitions is hidden from navigation", () => {

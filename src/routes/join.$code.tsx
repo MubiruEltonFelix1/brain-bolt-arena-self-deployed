@@ -11,6 +11,10 @@ import { toast } from "sonner";
 import { toastError, logActionError } from "@/lib/errors";
 import { LiveScreenState } from "@/components/ConnectionState";
 import { describeGameCode, lookupGameCode, type GameCodeLookup } from "@/lib/game-code";
+import { LeagueGameBanner } from "@/components/league/league-game-banner";
+import { useSessionLeague } from "@/hooks/use-session-league";
+import { leagueJoinPrompt } from "@/lib/leagues/join-prompt";
+import { authSearch, rememberReturnIntent } from "@/lib/return-intent";
 
 
 export const Route = createFileRoute("/join/$code")({
@@ -49,6 +53,15 @@ function JoinPage() {
   const [loadError, setLoadError] = useState<"network" | "missing" | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [codeInfo, setCodeInfo] = useState<GameCodeLookup | null>(null);
+  const league = useSessionLeague(session?.id);
+
+  // Sign in, then come straight back to this PIN. The seat is only created
+  // after sign-in, so the result is saved to the account.
+  function signInFirst() {
+    const path = `/join/${code}`;
+    rememberReturnIntent({ path, reason: "sign-in" });
+    void navigate({ to: "/auth", search: authSearch(path, "sign-in") });
+  }
 
   // Explain what this code is (live lobby vs scheduled competition) so the
   // player never has to reason about the underlying lifecycle.
@@ -178,6 +191,16 @@ function JoinPage() {
             {session.quiz?.title ?? "Quiz Match"}
           </h1>
         </div>
+
+        {league.context && (
+          <LeagueGameBanner
+            leagueName={league.context.league_name}
+            prompt={leagueJoinPrompt(league.context, { signedIn: league.signedIn, seat: "none" })}
+            busy={league.busy}
+            onRegister={() => void league.register()}
+            onSignIn={signInFirst}
+          />
+        )}
 
 
         <form onSubmit={handleJoin} className="space-y-4">

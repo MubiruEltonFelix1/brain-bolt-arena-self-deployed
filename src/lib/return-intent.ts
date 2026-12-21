@@ -37,6 +37,8 @@ export type ReturnIntent = {
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const PIN = "\\d{6}";
+/** A normalized league code (see src/lib/leagues/code.ts). */
+const LEAGUE_CODE = "[2-9A-HJ-NP-Z]{8}";
 
 /**
  * C0 controls plus DEL. Built from a string rather than a literal so the
@@ -63,6 +65,8 @@ const ALLOWED_DESTINATIONS: readonly RegExp[] = [
   new RegExp(`^/host/${UUID}$`),
   new RegExp(`^/join/${PIN}$`),
   new RegExp(`^/leagues/${UUID}$`),
+  new RegExp(`^/leagues/${UUID}/manage$`),
+  new RegExp(`^/leagues/join/${LEAGUE_CODE}$`),
   /^\/leagues$/,
   new RegExp(`^/play/${UUID}$`),
   /^\/profile$/,

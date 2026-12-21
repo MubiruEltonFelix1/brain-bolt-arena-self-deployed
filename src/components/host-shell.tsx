@@ -17,6 +17,7 @@ import { LiveScreenState } from "@/components/ConnectionState";
  */
 export const NAV_ITEMS = [
   { to: "/dashboard", label: "Quizzes", primary: true },
+  { to: "/leagues", label: "Leagues", primary: false },
   { to: "/settings", label: "Settings", primary: false },
   { to: "/profile", label: "Profile", primary: false },
 ] as const;

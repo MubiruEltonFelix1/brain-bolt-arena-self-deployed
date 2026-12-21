@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { GameStatusBadge } from "@/components/GameStatusBadge";
 import { PlayerWall, type LobbyPlayer } from "@/components/lobby/PlayerWall";
 import { lobbyLayout } from "@/lib/lobby-layout";
@@ -8,6 +9,8 @@ import {
 } from "@/lib/lobby-reactions";
 
 type PlayerLobbyProps = {
+  /** Shown under the hero for league games (see LeagueGameBanner). */
+  leagueBanner?: ReactNode;
   code: string;
   quizTitle: string;
   roundCount: number;
@@ -27,6 +30,7 @@ type PlayerLobbyProps = {
  * made-up countdown.
  */
 export function PlayerLobby({
+  leagueBanner,
   code,
   quizTitle,
   roundCount,
@@ -82,6 +86,8 @@ export function PlayerLobby({
           </p>
         </div>
       </section>
+
+      {leagueBanner}
 
       <section
         aria-labelledby="player-lobby-details-heading"
