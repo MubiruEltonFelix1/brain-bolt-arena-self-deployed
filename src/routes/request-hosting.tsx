@@ -5,6 +5,7 @@ import { useAuthGate } from "@/hooks/use-auth-gate";
 import { useHostStatus } from "@/hooks/use-host-status";
 import { toast } from "sonner";
 import { toastError } from "@/lib/errors";
+import { PageLoader } from "@/components/BoltLoader";
 
 type Purpose = "university" | "company" | "association" | "community" | "other";
 type Size = "1-25" | "26-50" | "51-100";
@@ -136,7 +137,7 @@ function RequestHosting() {
   }
 
   if (gate.pending || hostLoading || loadingReq) {
-    return <div className="min-h-screen grid place-items-center font-mono text-foreground/40 text-sm">LOADING...</div>;
+    return <PageLoader />;
   }
   // The gate redirects on this branch; rendering null avoids flashing the form
   // for a user who is genuinely on their way to the sign-in page.

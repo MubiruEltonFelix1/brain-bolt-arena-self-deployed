@@ -11,6 +11,7 @@ import {
 import { toastError } from "@/lib/errors";
 import { trackResultEvent } from "@/lib/result-analytics";
 import { toast } from "sonner";
+import { BoltLoader } from "@/components/BoltLoader";
 
 const REASONS = ["host", "save-result", "sign-in"] as const;
 
@@ -195,10 +196,11 @@ function AuthPage() {
     return (
       <AuthFrame title={copy.title} blurb={copy.blurb}>
         <div
-          className="py-8 text-center font-mono text-xs uppercase tracking-widest text-foreground/40"
+          className="py-8 flex flex-col items-center gap-4 font-mono text-xs uppercase tracking-widest text-foreground/40"
           role="status"
           aria-busy="true"
         >
+          <BoltLoader decorative size={48} />
           Checking your session…
         </div>
       </AuthFrame>

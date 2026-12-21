@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthState } from "@/lib/auth-state";
 import { HostShell } from "@/components/host-shell";
+import { PageLoader } from "@/components/BoltLoader";
 import {
   getUserPreferences,
   setUserPreference,
@@ -184,13 +185,7 @@ function SettingsPage() {
   if (status === "loading" || prefsLoading || profileLoading) {
     return (
       <HostShell title="Settings">
-        <div
-          className="min-h-[60vh] grid place-items-center font-mono text-foreground/40 text-sm uppercase tracking-widest"
-          role="status"
-          aria-busy="true"
-        >
-          Loading…
-        </div>
+        <PageLoader fill="section" label="Loading settings" />
       </HostShell>
     );
   }

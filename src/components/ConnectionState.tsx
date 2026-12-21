@@ -1,4 +1,5 @@
 import type { LiveStatus } from "@/hooks/use-live-channel";
+import { BoltLoader } from "@/components/BoltLoader";
 
 const LABEL: Record<LiveStatus, string> = {
   connecting: "CONNECTING",
@@ -67,11 +68,13 @@ export function LiveScreenState({
   spinner?: boolean;
 }) {
   return (
-    <div className="min-h-screen grid place-items-center bg-background px-6">
+    <div
+      className="min-h-screen grid place-items-center bg-background px-6"
+      role={spinner ? "status" : undefined}
+      aria-busy={spinner || undefined}
+    >
       <div className="text-center space-y-4 max-w-sm">
-        {spinner && (
-          <div className="mx-auto size-8 border-2 border-border border-t-volt rounded-full animate-spin" />
-        )}
+        {spinner && <BoltLoader decorative className="mx-auto" />}
         <p className="font-display text-2xl italic uppercase">{title}</p>
         {message && <p className="font-mono text-xs text-foreground/50 leading-relaxed">{message}</p>}
         {action && (

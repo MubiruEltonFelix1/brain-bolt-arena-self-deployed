@@ -117,6 +117,49 @@
   transform: skewX(-4deg);
 }
 
+/* BoltLoader ("Strike"): a lightning bolt draws itself, lights up, throws
+   sparks, then retracts. One 1.4s loop; every part shares the timeline. The
+   stroke uses pathLength="1", so dash values are fractions of the outline. */
+@keyframes bolt-draw {
+  0%   { stroke-dashoffset: 1;  fill-opacity: 0; }
+  45%  { stroke-dashoffset: 0;  fill-opacity: 0; }
+  55%  { stroke-dashoffset: 0;  fill-opacity: 1; }
+  80%  { stroke-dashoffset: 0;  fill-opacity: 1; }
+  100% { stroke-dashoffset: -1; fill-opacity: 0; }
+}
+@keyframes bolt-spark {
+  0%, 45% { opacity: 0; transform: scale(0.4); }
+  55%     { opacity: 1; transform: scale(1); }
+  75%     { opacity: 0; transform: scale(1.35); }
+  100%    { opacity: 0; transform: scale(1.35); }
+}
+/* No filter/glow on purpose: animating drop-shadow is costly on low-end
+   phones, and fading from transparent black reads as a dark halo. */
+.bolt-loader { overflow: visible; }
+.bolt-loader__track { fill: none; stroke: color-mix(in oklab, var(--foreground) 10%, transparent); }
+.bolt-loader__stroke {
+  fill: var(--volt);
+  stroke: var(--volt);
+  stroke-dasharray: 1;
+  animation: bolt-draw 1.4s cubic-bezier(0.32, 0.72, 0, 1) infinite;
+}
+.bolt-loader__spark {
+  stroke: var(--cyan-jolt);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bolt-spark 1.4s ease-out infinite;
+}
+.bolt-loader__spark:nth-of-type(2) { stroke: var(--volt); animation-delay: 40ms; }
+.bolt-loader__spark:nth-of-type(3) { stroke: var(--pink-shock); animation-delay: 80ms; }
+
+/* Reduced motion: a still, lit bolt. Still clearly "loading" via the caption. */
+@media (prefers-reduced-motion: reduce) {
+  .bolt-loader__stroke,
+  .bolt-loader__spark { animation: none; }
+  .bolt-loader__stroke { stroke-dashoffset: 0; fill-opacity: 1; }
+  .bolt-loader__spark { opacity: 0; }
+}
+
 @layer base {
   * { border-color: var(--color-border); }
   html, body { background-color: var(--background); color: var(--foreground); }

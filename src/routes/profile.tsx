@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { toastError } from "@/lib/errors";
 import { MyLeagueRow } from "@/components/league/my-league-row";
+import { PageLoader } from "@/components/BoltLoader";
 import { getMyLeagues, type MyLeague } from "@/lib/leagues/api";
 
 /** Field-level validation copy that must surface verbatim (not masked by the generic layer). */
@@ -245,13 +246,7 @@ function ProfilePage() {
   if (gate.pending || loading || !profile) {
     return (
       <HostShell title="Profile">
-        <div
-          className="min-h-[60vh] grid place-items-center font-mono text-foreground/40 text-sm uppercase tracking-widest"
-          role="status"
-          aria-busy="true"
-        >
-          Loading…
-        </div>
+        <PageLoader fill="section" label="Loading your profile" />
       </HostShell>
     );
   }

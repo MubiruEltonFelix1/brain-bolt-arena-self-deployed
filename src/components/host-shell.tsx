@@ -6,6 +6,7 @@ import { useAuthGate } from "@/hooks/use-auth-gate";
 import { signOutUser } from "@/lib/auth-state";
 import { buildAuthHref, currentInternalPath } from "@/lib/return-intent";
 import { LiveScreenState } from "@/components/ConnectionState";
+import { PageLoader } from "@/components/BoltLoader";
 
 // Authorization is evaluated exclusively through `useHostStatus`, which reads
 // the central role table. No email or client-side constant grants access.
@@ -98,15 +99,7 @@ export function HostShell({
   }
 
   if (gate.pending) {
-    return (
-      <div
-        className="min-h-screen grid place-items-center font-mono text-foreground/50 text-sm uppercase tracking-widest"
-        aria-busy="true"
-        role="status"
-      >
-        Loading…
-      </div>
-    );
+    return <PageLoader />;
   }
 
   // In-game with a dead session: stay put, say so, and let the game finish.

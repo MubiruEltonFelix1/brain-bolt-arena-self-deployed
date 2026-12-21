@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { HostShell } from "@/components/host-shell";
 import { EmptyState } from "@/components/EmptyState";
+import { PageLoader } from "@/components/BoltLoader";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { MapPicker } from "@/components/MapPicker";
 import { AiQuestionBuilderPanel } from "@/components/quiz/AiQuestionBuilderPanel";
@@ -347,7 +348,7 @@ function QuizEditor() {
   if (!quiz)
     return (
       <HostShell>
-        <div className="p-12 font-mono text-sm text-foreground/40">LOADING...</div>
+        <PageLoader fill="section" label="Loading quiz" />
       </HostShell>
     );
   if (user && quiz.owner_principal_id !== user.id) {
