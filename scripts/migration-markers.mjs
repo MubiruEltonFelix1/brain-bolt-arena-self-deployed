@@ -876,5 +876,55 @@ export function createMarkers({ q, yes }) {
         fnExists("submit_answer_confidence_replacement_v1") &&
         fnBodyLike("submit_answer_confidence", "v_base_points + v_adjustment"),
     },
+    {
+      // The read-policy fix is part of the marker: the world-readable
+      // "leagues read all" policy must be gone, not only the new tables present.
+      file: "20261221090000_league_foundation.sql",
+      marker:
+        "league_registrations + league_codes tables, league_effective_status(), and \"leagues read all\" replaced by role-scoped read policies",
+      applied: () =>
+        tableExists("league_registrations") &&
+        tableExists("league_codes") &&
+        fnExists("league_effective_status") &&
+        yes(
+          `SELECT NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'leagues' AND policyname = 'leagues read all') AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'leagues' AND policyname = 'leagues read public anon')`,
+        ),
+    },
+    {
+      file: "20261221090100_league_registration_rpcs.sql",
+      marker:
+        "league page, registration, registrant, league-code and public-listing RPCs exist (get_league_public, register_for_league, resolve_league_code, list_public_leagues)",
+      applied: () =>
+        fnExists("get_league_public") &&
+        fnExists("get_league_matchdays") &&
+        fnExists("register_for_league") &&
+        fnExists("set_league_registrant_status") &&
+        fnExists("rotate_league_code") &&
+        fnExists("resolve_league_code") &&
+        fnExists("list_public_leagues"),
+    },
+    {
+      // get_league_standings keeps its signature (the 8D marker probes the
+      // MCP wrapper by signature), so the body is the marker.
+      file: "20261221090200_league_official_standings.sql",
+      marker:
+        "get_league_table exists and get_league_standings + get_my_leagues delegate to it (official = registered only)",
+      applied: () =>
+        fnExists("get_league_table") &&
+        fnBodyLike("get_league_standings", "get_league_table") &&
+        fnBodyLike("get_my_leagues", "get_league_table"),
+    },
+    {
+      file: "20261221090300_league_matchday.sql",
+      marker:
+        "start_league_matchday + get_session_league_context exist and authenticated can no longer EXECUTE prepare_competition_session_internal",
+      applied: () =>
+        fnExists("start_league_matchday") &&
+        fnExists("cancel_league_matchday") &&
+        fnExists("get_session_league_context") &&
+        yes(
+          `SELECT NOT has_function_privilege('authenticated', 'public.prepare_competition_session_internal(uuid,boolean)', 'EXECUTE')`,
+        ),
+    },
   ];
 }
