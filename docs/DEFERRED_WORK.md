@@ -18,7 +18,27 @@ Recorded at MVP freeze. None of these are launch blockers; none are implemented 
 
 ## Platform
 - Organizations and team accounts.
-- Advanced Leagues: registration, rosters, divisions, fixtures.
+- Advanced Leagues: team leagues and rosters, divisions, fixtures/brackets, playoffs, awards.
+  Individual leagues (registration, league codes, matchdays, official standings, season end)
+  shipped in migrations `20261221090000`–`20261221090300`.
+
+## Leagues (follow-ups to the individual-league release)
+- Drop the legacy `league_standings` table and `finalize_league` RPC. Nothing reads or calls
+  them any more (the host screen stopped calling `finalize_league`); snapshot the table first.
+- Cancelled matchdays leave their lobby session in place (players in that lobby stay stuck until
+  they leave). Close or delete the lobby session when a matchday is cancelled.
+- A game that finishes after the host ends the season still counts, because standings read every
+  completed league competition. Decide whether to freeze standings at the end time.
+- Regenerate `src/integrations/supabase/types.ts`; league RPCs are called through the typed seam
+  in `src/lib/leagues/api.ts` until then.
+- MCP `LEAGUE_VISIBILITIES` (`mcp/src/league.ts`) includes `unlisted`, which the
+  `league_visibility` enum does not have.
+- One profile can take several seats in a session under different nicknames, so it can collect
+  several results for one game. Pre-existing; matters more now that results earn league points.
+- Matchdays reuse `prepare_competition_session_internal`, which plays flat quizzes in position
+  order instead of the dashboard's seeded shuffle.
+- No local database or pgTAP: SQL behaviour is verified by `scripts/league-rehearsal.sql`
+  (rollback-only, against the live project) and the MCP fake.
 - Marketplace, sponsorships, creator monetization.
 - Public APIs and webhooks.
 - AI integration (question generation, adaptive difficulty).

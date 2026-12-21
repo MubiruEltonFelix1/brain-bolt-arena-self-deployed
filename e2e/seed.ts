@@ -274,3 +274,138 @@ export async function seedFinishedGame(): Promise<Seed> {
 export function adminClient(): SupabaseClient {
   return admin();
 }
+
+/* ------------------------------------------------------------------ */
+/* League season fixture                                               */
+/* ------------------------------------------------------------------ */
+
+export type SeasonUser = { id: string; email: string; password: string; name: string };
+
+export type LeagueSeed = {
+  owner: SeasonUser;
+  /** Registers for the public league through the UI. */
+  alice: SeasonUser;
+  /** Plays in the public league but never registers there. Joins the private league by code. */
+  bob: SeasonUser;
+  quizId: string;
+  publicLeagueId: string;
+  privateLeagueId: string;
+  privateCode: string;
+  cleanup: () => Promise<void>;
+};
+
+/**
+ * Two leagues owned by a host: a public one taking registrations and a
+ * private, live one with a code. Games are added later with
+ * `seedFinishedLeagueGame` so each test controls the standings it checks.
+ */
+export async function seedLeagueSeason(): Promise<LeagueSeed> {
+  const db = admin();
+  const tag = `${SEED_TAG} ${uniq()}`;
+  const quizId = crypto.randomUUID();
+  const publicLeagueId = crypto.randomUUID();
+  const privateLeagueId = crypto.randomUUID();
+  const users: SeasonUser[] = [];
+
+  const cleanup = async () => {
+    const leagues = [publicLeagueId, privateLeagueId];
+    const { data: comps } = await db.from("competitions").select("session_id").in("league_id", leagues);
+    const sessionIds = ((comps as { session_id: string | null }[] | null) ?? [])
+      .map((c) => c.session_id)
+      .filter((s): s is string => !!s);
+    await db.from("competitions").delete().in("league_id", leagues);
+    if (sessionIds.length) {
+      await db.from("competition_results").delete().in("session_id", sessionIds);
+      await db.from("answers").delete().in("session_id", sessionIds);
+      await db.from("participants").delete().in("session_id", sessionIds);
+      await db.from("sessions").delete().in("id", sessionIds);
+    }
+    await db.from("leagues").delete().in("id", leagues);
+    await db.from("questions").delete().eq("quiz_id", quizId);
+    await db.from("quizzes").delete().eq("id", quizId);
+    for (const u of users) {
+      await db.from("user_roles").delete().eq("user_id", u.id);
+      await db.auth.admin.deleteUser(u.id);
+    }
+  };
+
+  try {
+    for (const name of ["E2E Host", "E2E Alice", "E2E Bob"]) {
+      const u = await createTestUser(db);
+      users.push({ ...u, name });
+      // Profiles are created by the signup trigger; give each a distinct name.
+      await db.from("profiles").update({ display_name: name }).eq("id", u.id);
+    }
+    const [owner, alice, bob] = users;
+
+    const { error: roleErr } = await db.from("user_roles").insert({ user_id: owner.id, role: "host", granted_by: owner.id });
+    if (roleErr) throw new Error(`host role grant failed: ${roleErr.message}`);
+
+    const { error: quizErr } = await db.from("quizzes").insert({
+      id: quizId,
+      owner_principal_id: owner.id,
+      title: `${tag} league quiz`,
+      description: "End-to-end fixture. Safe to delete.",
+      time_per_question: 20,
+    });
+    if (quizErr) throw new Error(`quiz insert failed: ${quizErr.message}`);
+    const { error: qErr } = await db.from("questions").insert({
+      quiz_id: quizId, text: "E2E league question", options: ["A", "B"], correct_index: 0,
+      position: 0, question_type: "mcq", is_playable: true, time_limit_sec: 20, point_value: 1000,
+    });
+    if (qErr) throw new Error(`question insert failed: ${qErr.message}`);
+
+    const { error: lErr } = await db.from("leagues").insert([
+      { id: publicLeagueId, owner_principal_id: owner.id, name: `${tag} Public League`, visibility: "public", status: "registration_open" },
+      { id: privateLeagueId, owner_principal_id: owner.id, name: `${tag} Private League`, visibility: "private", status: "draft" },
+    ]);
+    if (lErr) throw new Error(`league insert failed: ${lErr.message}`);
+    // draft -> registration_open -> active, through the transition trigger.
+    for (const status of ["registration_open", "active"]) {
+      const { error } = await db.from("leagues").update({ status }).eq("id", privateLeagueId);
+      if (error) throw new Error(`private league ${status} failed: ${error.message}`);
+    }
+    await db.from("league_quizzes").insert({ league_id: privateLeagueId, quiz_id: quizId, position: 0 });
+
+    const { data: code, error: codeErr } = await db.rpc("ensure_league_code", { p_league_id: privateLeagueId });
+    if (codeErr || typeof code !== "string") throw new Error(`league code failed: ${codeErr?.message}`);
+
+    return { owner, alice, bob, quizId, publicLeagueId, privateLeagueId, privateCode: code, cleanup };
+  } catch (err) {
+    await cleanup();
+    throw err;
+  }
+}
+
+/**
+ * A finished league game, written the way the engine leaves it: an ended
+ * session, a completed competition pointing at it, and permanent results.
+ * `ranks` lists finishers in session order; `null` is a guest who has no
+ * result row but still took a place.
+ */
+export async function seedFinishedLeagueGame(
+  seed: LeagueSeed,
+  leagueId: string,
+  ranks: Array<{ user: SeasonUser; score: number } | null>,
+): Promise<void> {
+  const db = admin();
+  const sessionId = crypto.randomUUID();
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const { error: sErr } = await db.from("sessions").insert({
+    id: sessionId, quiz_id: seed.quizId, host_id: seed.owner.id, code,
+    status: "ended", question_order: [], team_mode: false,
+  });
+  if (sErr) throw new Error(`league session insert failed: ${sErr.message}`);
+  const { error: cErr } = await db.from("competitions").insert({
+    owner_principal_id: seed.owner.id, quiz_id: seed.quizId, title: "E2E league game",
+    mode: "hosted", status: "completed", visibility: "private", session_id: sessionId,
+    league_id: leagueId, metadata: { source: "matchday" },
+  });
+  if (cErr) throw new Error(`league competition insert failed: ${cErr.message}`);
+  const rows = ranks
+    .map((r, i) => (r ? { profile_id: r.user.id, final_score: r.score, final_rank: i + 1 } : null))
+    .filter((r): r is { profile_id: string; final_score: number; final_rank: number } => r !== null)
+    .map((r) => ({ ...r, session_id: sessionId, quiz_id: seed.quizId, total_participants: ranks.length, accuracy_percentage: 80 }));
+  const { error: rErr } = await db.from("competition_results").insert(rows);
+  if (rErr) throw new Error(`league results insert failed: ${rErr.message}`);
+}

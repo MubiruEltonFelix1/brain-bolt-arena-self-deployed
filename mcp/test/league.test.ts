@@ -24,6 +24,7 @@ import {
   createFakeDb,
   FakeSupabase,
   seedProfile,
+  seedRegistration,
   seedUser,
   type FakeDb,
 } from "./fake-supabase";
@@ -311,7 +312,12 @@ describe("get_league", () => {
 /* get_league_standings                                                 */
 /* ------------------------------------------------------------------ */
 
-async function seedStandingsFixture(client: ReturnType<typeof asClient>) {
+/** Official standings count only actively registered players. */
+function registerAll(db: FakeDb, leagueId: string, ...profileIds: string[]) {
+  for (const id of profileIds) seedRegistration(db, leagueId, id);
+}
+
+async function seedStandingsFixture(client: ReturnType<typeof asClient>, db: FakeDb) {
   const quizId = (await saveOwnedQuiz(client)).quizId;
   const leagueId = await seedLeague(client, {
     ownerId: OWNER,
@@ -328,13 +334,14 @@ async function seedStandingsFixture(client: ReturnType<typeof asClient>) {
   // C2: B rank1 (1200, 85%) · A rank2 (900, 75%)
   await seedResult(client, { profileId: PLAYER_B, sessionId: s2, quizId, finalRank: 1, finalScore: 1200, accuracy: 85 });
   await seedResult(client, { profileId: PLAYER_A, sessionId: s2, quizId, finalRank: 2, finalScore: 900, accuracy: 75 });
+  registerAll(db, leagueId, PLAYER_A, PLAYER_B, PLAYER_C);
   return { leagueId };
 }
 
 describe("get_league_standings", () => {
   test("returns the exact app computation: points, counts and tie-break order", async () => {
-    const { client } = makeEnv();
-    const { leagueId } = await seedStandingsFixture(client);
+    const { client, db } = makeEnv();
+    const { leagueId } = await seedStandingsFixture(client, db);
 
     const { standings, count } = await getLeagueStandings(client, { actorId: OWNER, leagueId });
     expect(count).toBe(3);
@@ -381,7 +388,7 @@ describe("get_league_standings", () => {
   });
 
   test("average accuracy breaks ties after total_score", async () => {
-    const { client } = makeEnv();
+    const { client, db } = makeEnv();
     const quizId = (await saveOwnedQuiz(client)).quizId;
     const leagueId = await seedLeague(client, { ownerId: OWNER });
     const s1 = "11111111-0000-0000-0000-000000000011";
@@ -394,13 +401,14 @@ describe("get_league_standings", () => {
     await seedResult(client, { profileId: PLAYER_A, sessionId: s2, quizId, finalRank: 2, finalScore: 800, accuracy: 75 });
     await seedResult(client, { profileId: PLAYER_B, sessionId: s2, quizId, finalRank: 1, finalScore: 1000, accuracy: 80 });
     // A avg 82.5 > B avg 80 → A first.
+    registerAll(db, leagueId, PLAYER_A, PLAYER_B);
 
     const { standings } = await getLeagueStandings(client, { actorId: OWNER, leagueId });
     expect(standings.map((s) => s.profileId)).toEqual([PLAYER_A, PLAYER_B]);
   });
 
   test("display_name is the final tie-break", async () => {
-    const { client } = makeEnv();
+    const { client, db } = makeEnv();
     const quizId = (await saveOwnedQuiz(client)).quizId;
     const leagueId = await seedLeague(client, { ownerId: OWNER });
     const s1 = "11111111-0000-0000-0000-000000000021";
@@ -412,6 +420,7 @@ describe("get_league_standings", () => {
     await seedResult(client, { profileId: PLAYER_A, sessionId: s2, quizId, finalRank: 2, finalScore: 800, accuracy: 85 });
     await seedResult(client, { profileId: PLAYER_B, sessionId: s2, quizId, finalRank: 1, finalScore: 1000, accuracy: 85 });
     // Everything equal → COALESCE(display_name,'') ASC → "Alice" < "Bob".
+    registerAll(db, leagueId, PLAYER_A, PLAYER_B);
 
     const { standings } = await getLeagueStandings(client, { actorId: OWNER, leagueId });
     expect(standings.map((s) => s.profileId)).toEqual([PLAYER_A, PLAYER_B]);
@@ -441,8 +450,8 @@ describe("get_league_standings", () => {
   });
 
   test("rpc output has the authoritative column shape", async () => {
-    const { client } = makeEnv();
-    const { leagueId } = await seedStandingsFixture(client);
+    const { client, db } = makeEnv();
+    const { leagueId } = await seedStandingsFixture(client, db);
     const { data } = await client.rpc("mcp_league_standings", {
       p_principal: OWNER,
       p_league_id: leagueId,
@@ -464,8 +473,8 @@ describe("get_league_standings", () => {
   });
 
   test("private-league standings are gated per principal", async () => {
-    const { client } = makeEnv();
-    const { leagueId } = await seedStandingsFixture(client);
+    const { client, db } = makeEnv();
+    const { leagueId } = await seedStandingsFixture(client, db);
     await expect(getLeagueStandings(client, { actorId: OTHER_HOST, leagueId })).rejects.toMatchObject({
       code: "unauthorized",
     });
@@ -475,8 +484,69 @@ describe("get_league_standings", () => {
     const ps = "11111111-0000-0000-0000-000000000041";
     await seedCompetition(client, { ownerId: OWNER, quizId, leagueId: pubLeague, status: "completed", sessionId: ps });
     await seedResult(client, { profileId: PLAYER_A, sessionId: ps, quizId, finalRank: 1, finalScore: 500, accuracy: 80 });
+    registerAll(db, pubLeague, PLAYER_A);
     const { standings } = await getLeagueStandings(client, { actorId: OTHER_HOST, leagueId: pubLeague });
     expect(standings).toHaveLength(1);
+  });
+
+  // Official table (20261221090200): registered players only, each game
+  // re-ranked among them. Session ranks still include everyone who played.
+  test("unregistered players are left out and registered players are re-ranked per game", async () => {
+    const { client, db } = makeEnv();
+    const quizId = (await saveOwnedQuiz(client)).quizId;
+    const leagueId = await seedLeague(client, { ownerId: OWNER });
+    const s1 = "11111111-0000-0000-0000-000000000051";
+    await seedCompetition(client, { ownerId: OWNER, quizId, leagueId, status: "completed", sessionId: s1 });
+    // Session order: C (unregistered) 1st, a guest 2nd (no result row), A 3rd, B 4th.
+    await seedResult(client, { profileId: PLAYER_C, sessionId: s1, quizId, finalRank: 1, finalScore: 1500, accuracy: 95 });
+    await seedResult(client, { profileId: PLAYER_A, sessionId: s1, quizId, finalRank: 3, finalScore: 900, accuracy: 80 });
+    await seedResult(client, { profileId: PLAYER_B, sessionId: s1, quizId, finalRank: 4, finalScore: 600, accuracy: 60 });
+    registerAll(db, leagueId, PLAYER_A, PLAYER_B);
+
+    const { standings } = await getLeagueStandings(client, { actorId: OWNER, leagueId });
+    expect(standings.map((s) => [s.profileId, s.standingPosition, s.leaguePoints, s.wins])).toEqual([
+      [PLAYER_A, 1, 10, 1], // best-placed registered player earns first-place points
+      [PLAYER_B, 2, 7, 0],
+    ]);
+  });
+
+  test("tied session ranks stay tied after re-ranking", async () => {
+    const { client, db } = makeEnv();
+    const quizId = (await saveOwnedQuiz(client)).quizId;
+    const leagueId = await seedLeague(client, { ownerId: OWNER });
+    const s1 = "11111111-0000-0000-0000-000000000052";
+    await seedCompetition(client, { ownerId: OWNER, quizId, leagueId, status: "completed", sessionId: s1 });
+    await seedResult(client, { profileId: PLAYER_A, sessionId: s1, quizId, finalRank: 2, finalScore: 800, accuracy: 80 });
+    await seedResult(client, { profileId: PLAYER_B, sessionId: s1, quizId, finalRank: 2, finalScore: 800, accuracy: 80 });
+    await seedResult(client, { profileId: PLAYER_C, sessionId: s1, quizId, finalRank: 4, finalScore: 300, accuracy: 50 });
+    registerAll(db, leagueId, PLAYER_A, PLAYER_B, PLAYER_C);
+
+    const { standings } = await getLeagueStandings(client, { actorId: OWNER, leagueId });
+    const points = Object.fromEntries(standings.map((s) => [s.profileId, s.leaguePoints]));
+    // rank(): A and B share 1st, C is 3rd.
+    expect(points).toEqual({ [PLAYER_A]: 10, [PLAYER_B]: 10, [PLAYER_C]: 5 });
+  });
+
+  test("withdrawn and removed players drop out of the official table", async () => {
+    const { client, db } = makeEnv();
+    const { leagueId } = await seedStandingsFixture(client, db);
+    db.league_registrations.find((r) => r.profile_id === PLAYER_B)!.status = "withdrawn";
+    db.league_registrations.find((r) => r.profile_id === PLAYER_C)!.status = "removed";
+
+    const { standings } = await getLeagueStandings(client, { actorId: OWNER, leagueId });
+    // Alice now wins both games among registered players: 10 + 10.
+    expect(standings.map((s) => [s.profileId, s.leaguePoints])).toEqual([[PLAYER_A, 20]]);
+  });
+
+  test("registration in another league does not count", async () => {
+    const { client, db } = makeEnv();
+    const { leagueId } = await seedStandingsFixture(client, db);
+    db.league_registrations.length = 0;
+    const other = await seedLeague(client, { ownerId: OWNER, name: "Other" });
+    registerAll(db, other, PLAYER_A, PLAYER_B, PLAYER_C);
+
+    const { count } = await getLeagueStandings(client, { actorId: OWNER, leagueId });
+    expect(count).toBe(0);
   });
 });
 
@@ -609,7 +679,7 @@ describe("get_competition_results", () => {
 /* ------------------------------------------------------------------ */
 
 describe("get_player_league_history", () => {
-  async function seedHistoryFixture(client: ReturnType<typeof asClient>) {
+  async function seedHistoryFixture(client: ReturnType<typeof asClient>, db?: FakeDb) {
     const quizId = (await saveOwnedQuiz(client)).quizId;
     const leagueId = await seedLeague(client, { ownerId: OWNER });
     const s1 = "11111111-0000-0000-0000-000000000071";
@@ -621,17 +691,20 @@ describe("get_player_league_history", () => {
     await seedResult(client, { profileId: PLAYER_A, sessionId: s2, quizId, finalRank: 2, finalScore: 800, accuracy: 80 });
     // A solo-arena result (null session) must never leak into league history.
     await seedResult(client, { profileId: PLAYER_A, sessionId: "00000000-0000-0000-0000-0000000000aa", quizId, finalRank: 1, finalScore: 9999, accuracy: 99 });
+    if (db) registerAll(db, leagueId, PLAYER_A, PLAYER_B);
     return { leagueId, c1, c2 };
   }
 
   test("league owner queries a player's history with cumulative points from standings", async () => {
-    const { client } = makeEnv();
-    const { leagueId } = await seedHistoryFixture(client);
+    const { client, db } = makeEnv();
+    const { leagueId } = await seedHistoryFixture(client, db);
     const r = await getPlayerLeagueHistory(client, { actorId: OWNER, leagueId, profileId: PLAYER_A });
     expect(r.competitionsEntered).toBe(2);
     expect(r.displayName).toBe("Alice");
-    // Cumulative from the authoritative standings: 10 + 7 = 17 points, rank 1.
-    expect(r.leaguePoints).toBe(17);
+    // Cumulative from the official standings. Game 1: 1st (10). Game 2: 2nd in
+    // the session behind a player with no result row, but the only registered
+    // finisher, so re-ranked 1st (10). 20 points, rank 1.
+    expect(r.leaguePoints).toBe(20);
     expect(r.overallRank).toBe(1);
     expect(r.items).toHaveLength(2);
     for (const item of r.items) {

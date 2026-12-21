@@ -323,8 +323,15 @@ Accepted deviations, intentionally left in place because the MVP is frozen:
 - Sessions may exist without a Competition (ad-hoc hosted games); Arena solo runs write results with no competition row.
 - ✅ RESOLVED (7F-7L): ownership on the four business tables now flows through `principals` (`owner_principal_id`); legacy `owner_id` columns retired. Remaining `auth.users.id` references are runtime/attribution/identity, not ownership: `sessions.host_id`, `participants.profile_id`, `competition_results.profile_id`, `host_authorizations.profile_id`, `user_roles.user_id`.
 - `profile_id` naming on `competition_results` and `host_authorizations` leaks Profile into ownership-adjacent positions (naming only — values are user ids).
-- Blanket `true` SELECT policies on `sessions`, `participants`, `answers`, `quizzes`, `leagues`, `league_standings`, `branding_profiles` — required by anonymous live play.
+- Blanket `true` SELECT policies on `sessions`, `participants`, `answers`, `quizzes`, `league_standings`, `branding_profiles` — required by anonymous live play. (`leagues` lost its blanket policy in `20261221090000`.)
 - `league_standings` is a manually written aggregate rivalling live `get_league_standings`.
+  Since 2026-12-21 nothing writes or reads it (the dashboard no longer tags quick games with a
+  league and the host screen no longer calls `finalize_league`); dropping it is deferred.
+- League matchdays are hidden `competitions` rows (`mode = 'hosted'`, `metadata.source =
+  'matchday'`) opened through `prepare_competition_session_internal`, so every league game has a
+  Competition before its Session.
+- `leagues` reads are role-scoped (public / owner / admin / active registrant) since
+  `20261221090000`; the blanket `USING (true)` policy is gone.
 - Autonomy is a boolean flag rather than a Competition mode.
 - Quiz edits mutate the historical content of completed competitions (no content versioning).
 - Training runs entirely client-side with no Competition or result rows.
@@ -334,7 +341,10 @@ Accepted deviations, intentionally left in place because the MVP is frozen:
 - Timing engine: `src/lib/question-intro-timing.ts`, `src/lib/server-clock.ts`
 - Autonomous engine: `run_autonomous_tick`, `run_autonomous_scheduler`, `advance_question_internal`, `prepare_competition_session*` (ownership-resolution carve-out only: Phase 7K/7L changed the owner read from `owner_id` to `owner_principal_id` — decision-equivalent for user principals), pg_cron jobs
 - Arena scoring: `submit_arena_run`, `score_arena_run`
-- League standings: `get_league_standings`
+- League standings: `get_league_standings` (signature and columns). Its body was changed once,
+  with product-owner approval (2026-12-21, `20261221090200_league_official_standings.sql`): it now
+  returns the official registered-only table from `get_league_table`, which is the single place
+  league points are computed.
 - Shared question engine: `src/lib/question-registry.ts`, `src/components/question/QuestionRenderer.tsx`
 - Answer submission RPCs: `submit_answer`, `submit_text_answer`, `submit_number_answer`, `submit_geo_answer`, `submit_ordering_answer`, `evaluate_question_answer`, `score_answer`
 - Live realtime layer: `src/hooks/use-live-channel.ts`

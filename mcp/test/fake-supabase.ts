@@ -35,6 +35,8 @@ export type FakeDb = {
   branding_profiles: Row[];
   profiles: Row[];
   competition_results: Row[];
+  /** league_id, profile_id, status ('active' | 'withdrawn' | 'removed'). */
+  league_registrations: Row[];
 };
 
 export function createFakeDb(): FakeDb {
@@ -50,7 +52,18 @@ export function createFakeDb(): FakeDb {
     branding_profiles: [],
     profiles: [],
     competition_results: [],
+    league_registrations: [],
   };
+}
+
+/** A league registration (the official table counts only `active` ones). */
+export function seedRegistration(
+  db: FakeDb,
+  leagueId: string,
+  profileId: string,
+  status: "active" | "withdrawn" | "removed" = "active",
+): void {
+  db.league_registrations.push({ league_id: leagueId, profile_id: profileId, status });
 }
 
 /** A user with a principal and (optionally) host/admin roles — the Phase 7 model. */
@@ -97,6 +110,7 @@ const PK_COLUMNS: Record<string, string> = {
   branding_profiles: "id",
   profiles: "id",
   competition_results: "id",
+  league_registrations: "id",
 };
 
 type Filter =
@@ -603,9 +617,12 @@ export class FakeSupabase {
     });
   }
 
-  /** Faithful port of public.get_league_standings (20260806054006:21-74):
-   * completed league competitions' permanent results aggregated with the
-   * league's scoring config and the app's exact tie-break order. */
+  /** Faithful port of public.get_league_standings, which since
+   * 20261221090200 returns get_league_table(league, registered_only => true):
+   * completed league competitions' permanent results for ACTIVELY REGISTERED
+   * players only, each game re-ranked among them with rank() over the session
+   * final_rank, then aggregated with the league's scoring config and the
+   * app's exact tie-break order. */
   private leagueStandings(principal: string, leagueId: string): Row[] {
     const league = this.db.leagues.find((l) => l.id === leagueId);
     if (!league || !this.leagueVisible(principal, leagueId)) {
@@ -616,7 +633,29 @@ export class FakeSupabase {
     const p3 = Number(league.points_third ?? 5);
     const pp = Number(league.points_participation ?? 1);
 
+    const registered = new Set(
+      (this.db.league_registrations as Row[])
+        .filter((r) => r.league_id === leagueId && r.status === "active")
+        .map((r) => r.profile_id as string),
+    );
     const competitions = this.db.competitions as Row[];
+    const eligible = (this.db.competition_results as Row[]).filter((cr) => {
+      const sessionId = cr.session_id as string | null;
+      if (sessionId == null || !registered.has(cr.profile_id as string)) return false;
+      const comp = competitions.find((c) => c.session_id === sessionId);
+      return !!comp && comp.league_id === leagueId && comp.status === "completed";
+    });
+    // rank() OVER (PARTITION BY session_id ORDER BY final_rank): ties share a
+    // rank and the next rank skips.
+    const leagueRank = new Map<Row, number>();
+    for (const cr of eligible) {
+      const own = Number(cr.final_rank);
+      const better = eligible.filter(
+        (o) => o.session_id === cr.session_id && Number(o.final_rank) < own,
+      ).length;
+      leagueRank.set(cr, better + 1);
+    }
+
     const byPid = new Map<
       string,
       {
@@ -628,12 +667,8 @@ export class FakeSupabase {
         accs: number[];
       }
     >();
-    for (const cr of this.db.competition_results as Row[]) {
-      const sessionId = cr.session_id as string | null;
-      if (sessionId == null) continue;
-      const comp = competitions.find((c) => c.session_id === sessionId);
-      if (!comp || comp.league_id !== leagueId || comp.status !== "completed") continue;
-      const rnk = Number(cr.final_rank);
+    for (const cr of eligible) {
+      const rnk = leagueRank.get(cr)!;
       const acc = cr.accuracy_percentage == null ? null : Number(cr.accuracy_percentage);
       let agg = byPid.get(cr.profile_id as string);
       if (!agg) {

@@ -1182,10 +1182,13 @@ export function registerTools(server: McpServer, config: AppConfig): void {
     {
       title: "Get league standings",
       description:
-        "Returns the league's standings exactly as the app computes them: the database function " +
+        "Returns the league's OFFICIAL standings exactly as the app computes them: the database function " +
         "get_league_standings(league_id) is the source of truth (via the service-role wrapper) — rank, player, " +
         "league points, competitions played, wins, podiums, cumulative score and average accuracy, in the app's " +
-        "tie-break order. Standings exist for completed league competitions; an empty list means none yet. " +
+        "tie-break order. Only players actively registered in the league are included, and each game is " +
+        "re-ranked among them (the best-placed registered player in a game earns first-place points). " +
+        "Registration is retroactive: a registered player's earlier league results count too. " +
+        "Standings exist for completed league competitions; an empty list means none yet. " +
         "Access: the acting principal must own the league (host capability) or the league must be public.",
       inputSchema: {
         actorId: ACTOR_ID,
