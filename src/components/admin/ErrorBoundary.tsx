@@ -1,52 +1,53 @@
-import { ComponentProps, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Component, type ErrorInfo, type ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
 
-type ErrorBoundaryState = { hasError: boolean; error: Error | null };
+type Props = {
+  children: ReactNode;
+  /** Changing this value clears a caught error (e.g. the active section key). */
+  resetKey?: unknown;
+};
 
-export function ErrorBoundary({
-  children,
-  fallback,
-}: {
-  children: React.ReactNode;
-  fallback?: (props: { error: Error; reset: () => void }) => React.ReactNode;
-}) {
-  const [state, setState] = useState<ErrorBoundaryState>({
-    hasError: false,
-    error: null,
-  });
+type State = { error: Error | null };
 
-  if (state.hasError) {
-    const DefaultFallback = ({ error, reset }: { error: Error; reset: () => void }) => (
-      <div className="flex flex-col items-center justify-center min-h-[400px] text-center px-6">
-        <div className="inline-flex h-16 w-16 items-center justify-center rounded-md border border-border bg-background/50 mb-4">
-          <span className="size-8 text-pink-shock">⚠</span>
-        </div>
-        <h2 className="font-display text-2xl italic uppercase mb-2">Something went wrong</h2>
-        <p className="text-foreground/60 text-sm mb-4 max-w-md">
-          {error.message || "An unexpected error occurred."}
-        </p>
-        <Button onClick={reset} className="bg-volt text-background font-display text-base px-5 py-3 skew-cta">
-          Try again
-        </Button>
-      </div>
-    );
+/**
+ * Catches render errors inside one Mission Control section so a broken panel
+ * never takes down the whole admin page. React only supports error boundaries
+ * as class components; the previous function-component version caught nothing.
+ */
+export class ErrorBoundary extends Component<Props, State> {
+  state: State = { error: null };
 
-    const Fallback = fallback ?? DefaultFallback;
-    return <Fallback error={state.error!} reset={() => setState({ hasError: false, error: null })} />;
+  static getDerivedStateFromError(error: Error): State {
+    return { error };
   }
 
-  return children;
-}
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("[brainbolt:error] admin section crashed", error, info.componentStack);
+  }
 
-export function withErrorBoundary<P extends object>(
-  Component: React.ComponentType<P>,
-  fallback?: (props: { error: Error; reset: () => void }) => React.ReactNode,
-) {
-  return function ErrorBoundaryComponent(props: P) {
+  componentDidUpdate(prev: Props) {
+    if (this.state.error && prev.resetKey !== this.props.resetKey) {
+      this.setState({ error: null });
+    }
+  }
+
+  render() {
+    const { error } = this.state;
+    if (!error) return this.props.children;
     return (
-      <ErrorBoundary fallback={fallback}>
-        <Component {...props} />
-      </ErrorBoundary>
+      <div className="flex min-h-[320px] flex-col items-center justify-center border border-border bg-card px-6 py-10 text-center">
+        <AlertTriangle className="mb-4 size-8 text-pink-shock" />
+        <h2 className="mb-2 font-display text-2xl italic uppercase">This section crashed</h2>
+        <p className="mb-5 max-w-md text-sm text-foreground/60">
+          {error.message || "An unexpected error occurred."} Other sections still work.
+        </p>
+        <button
+          onClick={() => this.setState({ error: null })}
+          className="bg-volt px-5 py-2.5 font-display text-base uppercase italic text-background skew-cta"
+        >
+          Try again
+        </button>
+      </div>
     );
-  } as React.ComponentType<P>;
+  }
 }
