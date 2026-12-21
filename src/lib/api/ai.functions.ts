@@ -186,71 +186,261 @@ async function requireAdmin(context: AdminContext): Promise<boolean> {
   return allowed === true;
 }
 
+/**
+ * Kill switch toggles are stored as audit rows in ai_usage_log with this
+ * capability; `estimated_cost_usd = 1` encodes "on" (read by
+ * BrainBoltAiService.isKillSwitchEnabled). They are not AI usage, so every
+ * usage statistic below excludes them — otherwise each "on" toggle would add
+ * $1 to reported spend.
+ */
+const KILL_SWITCH_CAPABILITY = "ai.kill_switch_toggled";
+
+/** PostgREST returns at most 1000 rows per request; page through the log. */
+const USAGE_PAGE_SIZE = 1000;
+const USAGE_MAX_PAGES = 50;
+/** The daily chart never spans more than this many days. */
+const DAILY_MAX_DAYS = 90;
+
+type UsageRow = {
+  capability: string;
+  success: boolean;
+  estimated_cost_usd: number | string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  latency_ms: number | null;
+  error_kind: string | null;
+  model: string;
+  created_at: string;
+  principal_id: string;
+};
+
+/** ai_usage_log is missing from the generated Supabase types; one untyped escape hatch. */
+function usageLog(client: import("@supabase/supabase-js").SupabaseClient) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return client.from("ai_usage_log" as never) as any;
+}
+
+async function fetchUsageRows(
+  supabaseAdmin: import("@supabase/supabase-js").SupabaseClient,
+  sinceIso: string | null,
+): Promise<{ rows: UsageRow[]; truncated: boolean; error: unknown }> {
+  const rows: UsageRow[] = [];
+  for (let page = 0; page < USAGE_MAX_PAGES; page++) {
+    const from = page * USAGE_PAGE_SIZE;
+    let query = usageLog(supabaseAdmin)
+      .select(
+        "capability, success, estimated_cost_usd, input_tokens, output_tokens, latency_ms, error_kind, model, created_at, principal_id",
+      )
+      .neq("capability", KILL_SWITCH_CAPABILITY)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, from + USAGE_PAGE_SIZE - 1);
+    if (sinceIso) query = query.gte("created_at", sinceIso);
+    const { data, error } = await query;
+    if (error) return { rows, truncated: false, error };
+    const batch = (data ?? []) as UsageRow[];
+    rows.push(...batch);
+    if (batch.length < USAGE_PAGE_SIZE) return { rows, truncated: false, error: null };
+  }
+  return { rows, truncated: true, error: null };
+}
+
+async function displayNamesFor(
+  supabaseAdmin: import("@supabase/supabase-js").SupabaseClient,
+  userIds: string[],
+): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  const ids = Array.from(new Set(userIds.filter(Boolean)));
+  if (ids.length === 0) return names;
+  const { data, error } = await supabaseAdmin
+    .from("profiles")
+    .select("id, display_name")
+    .in("id", ids);
+  if (error) {
+    console.error("[admin/ai] profile lookup failed", error);
+    return names;
+  }
+  for (const p of (data ?? []) as Array<{ id: string; display_name: string | null }>) {
+    if (p.display_name) names.set(p.id, p.display_name);
+  }
+  return names;
+}
+
+function utcDay(iso: string): string {
+  return new Date(iso).toISOString().slice(0, 10);
+}
+
 export const adminAiStats = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator(
+    z.object({
+      /** Look-back window in days; null means all time. */
+      days: z.number().int().min(1).max(365).nullable().default(30),
+    }),
+  )
+  .handler(async ({ data, context }) => {
     const ctx = context as AdminContext;
     if (!(await requireAdmin(ctx))) {
       return { error: "not_authorized" as const, stats: null };
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: rows, error } = await (supabaseAdmin.from("ai_usage_log" as never) as any)
-      .select(
-        "capability, success, estimated_cost_usd, input_tokens, output_tokens, latency_ms, error_kind, model",
-      );
+    const now = Date.now();
+    const sinceIso =
+      data.days != null ? new Date(now - data.days * 86_400_000).toISOString() : null;
+    const { rows: logs, truncated, error } = await fetchUsageRows(supabaseAdmin, sinceIso);
 
     if (error) {
       console.error("[admin/ai/stats] failed", error);
       return { error: "unknown" as const, stats: null };
     }
 
-    const logs = (rows ?? []) as Array<{
-      capability: string;
-      success: boolean;
-      estimated_cost_usd: number;
-      input_tokens: number;
-      output_tokens: number;
-      latency_ms: number;
-      error_kind: string | null;
-      model: string;
-    }>;
-
+    const cost = (r: UsageRow) => Number(r.estimated_cost_usd || 0);
     const totalCalls = logs.length;
     const successCalls = logs.filter((r) => r.success).length;
-    const failedCalls = totalCalls - successCalls;
-    const totalCostUsd = logs.reduce((a, r) => a + Number(r.estimated_cost_usd || 0), 0);
-    const totalInputTokens = logs.reduce((a, r) => a + r.input_tokens, 0);
-    const totalOutputTokens = logs.reduce((a, r) => a + r.output_tokens, 0);
-    const avgLatencyMs =
-      totalCalls > 0 ? logs.reduce((a, r) => a + r.latency_ms, 0) / totalCalls : null;
+    const timed = logs.filter((r) => (r.latency_ms ?? 0) > 0);
 
-    const byModel: Record<string, { calls: number; cost: number }> = {};
+    type CapAgg = {
+      capability: string;
+      calls: number;
+      success: number;
+      failed: number;
+      costUsd: number;
+      inputTokens: number;
+      outputTokens: number;
+      latencySum: number;
+      latencyCount: number;
+    };
+    const caps = new Map<string, CapAgg>();
+    const models = new Map<
+      string,
+      {
+        model: string;
+        calls: number;
+        success: number;
+        costUsd: number;
+        inputTokens: number;
+        outputTokens: number;
+      }
+    >();
+    const errors = new Map<string, number>();
+    const users = new Map<
+      string,
+      { principalId: string; calls: number; failed: number; costUsd: number }
+    >();
+
     for (const r of logs) {
-      if (!byModel[r.model]) byModel[r.model] = { calls: 0, cost: 0 };
-      byModel[r.model].calls += 1;
-      byModel[r.model].cost += Number(r.estimated_cost_usd || 0);
+      const c = caps.get(r.capability) ?? {
+        capability: r.capability,
+        calls: 0,
+        success: 0,
+        failed: 0,
+        costUsd: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        latencySum: 0,
+        latencyCount: 0,
+      };
+      c.calls += 1;
+      if (r.success) c.success += 1;
+      else c.failed += 1;
+      c.costUsd += cost(r);
+      c.inputTokens += r.input_tokens ?? 0;
+      c.outputTokens += r.output_tokens ?? 0;
+      if ((r.latency_ms ?? 0) > 0) {
+        c.latencySum += r.latency_ms ?? 0;
+        c.latencyCount += 1;
+      }
+      caps.set(r.capability, c);
+
+      const m = models.get(r.model) ?? {
+        model: r.model,
+        calls: 0,
+        success: 0,
+        costUsd: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+      };
+      m.calls += 1;
+      if (r.success) m.success += 1;
+      m.costUsd += cost(r);
+      m.inputTokens += r.input_tokens ?? 0;
+      m.outputTokens += r.output_tokens ?? 0;
+      models.set(r.model, m);
+
+      if (!r.success) {
+        const kind = r.error_kind ?? "unknown";
+        errors.set(kind, (errors.get(kind) ?? 0) + 1);
+      }
+
+      const u = users.get(r.principal_id) ?? {
+        principalId: r.principal_id,
+        calls: 0,
+        failed: 0,
+        costUsd: 0,
+      };
+      u.calls += 1;
+      if (!r.success) u.failed += 1;
+      u.costUsd += cost(r);
+      users.set(r.principal_id, u);
     }
 
-    const byCapability: Record<string, { calls: number; success: number }> = {};
-    for (const r of logs) {
-      if (!byCapability[r.capability]) byCapability[r.capability] = { calls: 0, success: 0 };
-      byCapability[r.capability].calls += 1;
-      if (r.success) byCapability[r.capability].success += 1;
+    // Contiguous daily buckets (UTC) so the chart has no gaps.
+    const dailyDays = Math.min(data.days ?? DAILY_MAX_DAYS, DAILY_MAX_DAYS);
+    const daily = new Map<
+      string,
+      { day: string; calls: number; success: number; failed: number; costUsd: number }
+    >();
+    for (let i = dailyDays - 1; i >= 0; i--) {
+      const day = new Date(now - i * 86_400_000).toISOString().slice(0, 10);
+      daily.set(day, { day, calls: 0, success: 0, failed: 0, costUsd: 0 });
     }
+    for (const r of logs) {
+      const bucket = daily.get(utcDay(r.created_at));
+      if (!bucket) continue;
+      bucket.calls += 1;
+      if (r.success) bucket.success += 1;
+      else bucket.failed += 1;
+      bucket.costUsd += cost(r);
+    }
+
+    // Principal ids equal auth user ids for user principals.
+    const topUsersRaw = Array.from(users.values())
+      .sort((a, b) => b.calls - a.calls || b.costUsd - a.costUsd)
+      .slice(0, 10);
+    const names = await displayNamesFor(
+      supabaseAdmin,
+      topUsersRaw.map((u) => u.principalId),
+    );
 
     return {
       error: null,
       stats: {
+        days: data.days,
+        truncated,
         totalCalls,
         successCalls,
-        failedCalls,
-        totalCostUsd,
-        totalInputTokens,
-        totalOutputTokens,
-        avgLatencyMs,
-        byModel,
-        byCapability,
+        failedCalls: totalCalls - successCalls,
+        totalCostUsd: logs.reduce((a, r) => a + cost(r), 0),
+        totalInputTokens: logs.reduce((a, r) => a + (r.input_tokens ?? 0), 0),
+        totalOutputTokens: logs.reduce((a, r) => a + (r.output_tokens ?? 0), 0),
+        avgLatencyMs:
+          timed.length > 0
+            ? timed.reduce((a, r) => a + (r.latency_ms ?? 0), 0) / timed.length
+            : null,
+        byCapability: Array.from(caps.values())
+          .sort((a, b) => b.calls - a.calls)
+          .map(({ latencySum, latencyCount, ...rest }) => ({
+            ...rest,
+            avgLatencyMs: latencyCount > 0 ? latencySum / latencyCount : null,
+          })),
+        byModel: Array.from(models.values()).sort((a, b) => b.calls - a.calls),
+        byErrorKind: Array.from(errors.entries())
+          .map(([errorKind, count]) => ({ errorKind, count }))
+          .sort((a, b) => b.count - a.count),
+        daily: Array.from(daily.values()),
+        dailyDays,
+        topUsers: topUsersRaw.map((u) => ({ ...u, displayName: names.get(u.principalId) ?? null })),
       },
     };
   });
@@ -260,6 +450,7 @@ export const adminAiUsageLog = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       limit: z.number().int().min(1).max(100).default(50),
+      status: z.enum(["all", "failed"]).default("all"),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -269,31 +460,93 @@ export const adminAiUsageLog = createServerFn({ method: "POST" })
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: rows, error } = await (supabaseAdmin.from("ai_usage_log" as never) as any)
+    let query = usageLog(supabaseAdmin)
       .select(
-        "id, principal_id, capability, model, success, estimated_cost_usd, error_kind, created_at, principals(user_id)",
+        "id, principal_id, capability, model, success, estimated_cost_usd, error_kind, latency_ms, input_tokens, output_tokens, created_at, principals(user_id)",
       )
       .order("created_at", { ascending: false })
       .limit(data.limit);
+    if (data.status === "failed") query = query.eq("success", false);
+    const { data: rows, error } = await query;
 
     if (error) {
       console.error("[admin/ai/usage-log] failed", error);
       return { error: "unknown" as const, rows: null };
     }
 
+    type LogRow = {
+      id: string;
+      principal_id: string;
+      capability: string;
+      model: string;
+      success: boolean;
+      estimated_cost_usd: number;
+      error_kind: string | null;
+      latency_ms: number | null;
+      input_tokens: number | null;
+      output_tokens: number | null;
+      created_at: string;
+      principals: { user_id: string | null } | null;
+    };
+    const list = (rows ?? []) as LogRow[];
+    const names = await displayNamesFor(
+      supabaseAdmin,
+      list.map((r) => r.principals?.user_id ?? r.principal_id),
+    );
+
     return {
       error: null,
-      rows: (rows ?? []) as Array<{
-        id: string;
-        principal_id: string;
-        capability: string;
-        model: string;
-        success: boolean;
-        estimated_cost_usd: number;
-        error_kind: string | null;
-        created_at: string;
-        principals: { user_id: string | null } | null;
-      }>,
+      rows: list.map((r) => {
+        const userId = r.principals?.user_id ?? r.principal_id;
+        const isKillSwitch = r.capability === KILL_SWITCH_CAPABILITY;
+        return {
+          ...r,
+          user_id: userId,
+          display_name: names.get(userId) ?? null,
+          kind: isKillSwitch ? ("kill_switch" as const) : ("usage" as const),
+          // Kill switch rows encode state in the cost column; never show it as spend.
+          estimated_cost_usd: isKillSwitch ? 0 : Number(r.estimated_cost_usd || 0),
+          kill_switch_enabled: isKillSwitch ? Number(r.estimated_cost_usd) === 1 : null,
+        };
+      }),
+    };
+  });
+
+/** Current kill switch state, reconstructed from the latest toggle row. */
+export const adminAiKillSwitchState = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const ctx = context as AdminContext;
+    if (!(await requireAdmin(ctx))) {
+      return { error: "not_authorized" as const, state: null };
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: row, error } = await usageLog(supabaseAdmin)
+      .select("estimated_cost_usd, created_at, principal_id")
+      .eq("capability", KILL_SWITCH_CAPABILITY)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      console.error("[admin/ai/kill-switch-state] failed", error);
+      return { error: "unknown" as const, state: null };
+    }
+
+    const latest = row as {
+      estimated_cost_usd: number;
+      created_at: string;
+      principal_id: string;
+    } | null;
+    const names = latest ? await displayNamesFor(supabaseAdmin, [latest.principal_id]) : new Map();
+    return {
+      error: null,
+      state: {
+        enabled: Number(latest?.estimated_cost_usd) === 1,
+        changedAt: latest?.created_at ?? null,
+        changedBy: latest ? (names.get(latest.principal_id) ?? null) : null,
+      },
     };
   });
 
@@ -313,9 +566,9 @@ export const adminAiKillSwitch = createServerFn({ method: "POST" })
 
     // Record the toggle intent as an audit row in ai_usage_log so the latest
     // state can be reconstructed by reading back through the log.
-    const { error } = await (supabaseAdmin.from("ai_usage_log" as never) as any).insert({
+    const { error } = await usageLog(supabaseAdmin).insert({
       principal_id: ctx.userId,
-      capability: "ai.kill_switch_toggled",
+      capability: KILL_SWITCH_CAPABILITY,
       model: "kill_switch",
       prompt_version: "kill_switch_v1",
       input_tokens: 0,
@@ -328,7 +581,7 @@ export const adminAiKillSwitch = createServerFn({ method: "POST" })
 
     if (error) {
       console.error("[admin/ai/kill-switch] failed", error);
-      return { error: null, enabled: null };
+      return { error: "unknown" as const, enabled: null };
     }
 
     return { error: null, enabled: data.enabled };
