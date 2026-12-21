@@ -72,6 +72,7 @@ export function CampaignListSection({
 }) {
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -92,6 +93,9 @@ export function CampaignListSection({
   }, [load]);
 
   const handleCreate = async () => {
+    // Guard against double clicks creating two drafts.
+    if (creating) return;
+    setCreating(true);
     const result = await emailCreateCampaign({
       data: {
         name: "New Campaign",
@@ -101,7 +105,7 @@ export function CampaignListSection({
         contentText: "Draft message",
         audienceSegment: "all_subscribers",
       },
-    });
+    }).finally(() => setCreating(false));
     if (!result.ok) {
       toastError(
         result.error === "unauthorized"
@@ -116,7 +120,7 @@ export function CampaignListSection({
   if (loading) {
     return (
       <div className="space-y-6">
-        <PageHeader onCreate={handleCreate} />
+        <PageHeader onCreate={handleCreate} creating={creating} />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-80" />
@@ -129,7 +133,7 @@ export function CampaignListSection({
   if (error) {
     return (
       <div className="space-y-6">
-        <PageHeader onCreate={handleCreate} />
+        <PageHeader onCreate={handleCreate} creating={creating} />
         <div className="border border-border bg-card p-6 text-center">
           <AlertCircle className="mx-auto h-10 w-10 text-pink-shock mb-3" />
           <h3 className="font-display text-xl italic uppercase mb-2">Unable to load campaigns</h3>
@@ -144,7 +148,7 @@ export function CampaignListSection({
 
   return (
     <div className="space-y-6">
-      <PageHeader onCreate={handleCreate} />
+      <PageHeader onCreate={handleCreate} creating={creating} />
 
       {campaigns.length === 0 ? (
         <EmptyState onCreate={handleCreate} />
@@ -155,20 +159,20 @@ export function CampaignListSection({
   );
 }
 
-function PageHeader({ onCreate }: { onCreate: () => void }) {
+function PageHeader({ onCreate, creating }: { onCreate: () => void; creating?: boolean }) {
+  // The shell already shows the section title; this row only holds the action.
   return (
     <div className="flex items-center justify-between gap-3 flex-wrap">
-      <div>
-        <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
-          Email & Communications
-        </p>
-        <h2 className="font-display text-3xl italic uppercase">Campaigns</h2>
-      </div>
+      <p className="font-mono text-[10px] uppercase text-foreground/45">
+        Only users who opted in to announcements receive campaigns
+      </p>
       <Button
         onClick={onCreate}
-        className="bg-volt text-background font-display text-base px-5 py-3 skew-cta flex items-center gap-2"
+        disabled={creating}
+        className="bg-volt text-background font-display text-base px-5 py-3 skew-cta flex items-center gap-2 disabled:opacity-50"
       >
-        <Plus className="size-4" /> Create campaign
+        {creating ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+        Create campaign
       </Button>
     </div>
   );

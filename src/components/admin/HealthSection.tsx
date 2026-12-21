@@ -1,6 +1,6 @@
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { logActionError } from "@/lib/errors";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   adminHealthOverview,
   adminHealthStuckLobby,
@@ -8,6 +8,35 @@ import {
   adminHealthSlowQuestions,
   adminHealthAnswerGaps,
 } from "@/lib/api/ai.functions";
+import {
+  formatDateTime,
+  formatDuration,
+  formatMs,
+  formatNumber,
+  formatPercent,
+  plural,
+} from "./format";
+import {
+  DataTable,
+  EmptyState,
+  ErrorBanner,
+  Panel,
+  Pill,
+  RefreshButton,
+  StatCard,
+  TableSkeleton,
+  Toolbar,
+  type Accent,
+} from "./ui";
+
+/** Detection thresholds sent to the health RPCs (shown in the UI). */
+const THRESHOLDS = {
+  stuckLobbyMinutes: 15,
+  frozenMinutes: 10,
+  slowMs: 60_000,
+  gapSeconds: 300,
+  lookbackDays: 7,
+} as const;
 
 type HealthOverview = {
   totalSessions7d: number;
@@ -66,461 +95,334 @@ export function HealthSection() {
   const [slowQuestions, setSlowQuestions] = useState<SlowQuestionRow[]>([]);
   const [answerGaps, setAnswerGaps] = useState<AnswerGapRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      const [
-        overviewResult,
-        stuckResult,
-        frozenResult,
-        slowResult,
-        gapResult,
-      ] = await Promise.all([
+      const [overviewRes, stuckRes, frozenRes, slowRes, gapRes] = await Promise.all([
         adminHealthOverview({}),
-        adminHealthStuckLobby({ data: { minutesStuck: 15 } }),
-        adminHealthFrozenActive({ data: { minutesStuck: 10 } }),
-        adminHealthSlowQuestions({ data: { days: 7, msThreshold: 60000 } }),
-        adminHealthAnswerGaps({ data: { days: 7, gapSeconds: 300 } }),
-      ]) as [
-        Awaited<ReturnType<typeof adminHealthOverview>>,
-        Awaited<ReturnType<typeof adminHealthStuckLobby>>,
-        Awaited<ReturnType<typeof adminHealthFrozenActive>>,
-        Awaited<ReturnType<typeof adminHealthSlowQuestions>>,
-        Awaited<ReturnType<typeof adminHealthAnswerGaps>>,
-      ];
+        adminHealthStuckLobby({ data: { minutesStuck: THRESHOLDS.stuckLobbyMinutes } }),
+        adminHealthFrozenActive({ data: { minutesStuck: THRESHOLDS.frozenMinutes } }),
+        adminHealthSlowQuestions({
+          data: { days: THRESHOLDS.lookbackDays, msThreshold: THRESHOLDS.slowMs },
+        }),
+        adminHealthAnswerGaps({
+          data: { days: THRESHOLDS.lookbackDays, gapSeconds: THRESHOLDS.gapSeconds },
+        }),
+      ]);
 
-      if (overviewResult.error) {
-        logActionError(overviewResult.error, "admin_health_overview");
-        setError("Failed to load health overview. Try again.");
-      } else if (overviewResult.overview) {
-        setOverview(overviewResult.overview);
-      }
+      const failed: string[] = [];
+      if (overviewRes.error) failed.push("overview");
+      else if (overviewRes.overview) setOverview(overviewRes.overview);
+      if (stuckRes.error) failed.push("stuck lobbies");
+      else setStuckLobby((stuckRes.rows ?? []) as StuckLobbyRow[]);
+      if (frozenRes.error) failed.push("frozen games");
+      else setFrozenActive((frozenRes.rows ?? []) as FrozenActiveRow[]);
+      if (slowRes.error) failed.push("slow questions");
+      else setSlowQuestions((slowRes.rows ?? []) as SlowQuestionRow[]);
+      if (gapRes.error) failed.push("answer gaps");
+      else setAnswerGaps((gapRes.rows ?? []) as AnswerGapRow[]);
 
-      if (stuckResult.error) {
-        logActionError(stuckResult.error, "admin_health_stuck_lobby");
-      } else if (stuckResult.rows) {
-        setStuckLobby(stuckResult.rows as StuckLobbyRow[]);
+      if (failed.length) {
+        logActionError(failed, "admin health partial failure");
+        setError(`Could not load: ${failed.join(", ")}.`);
       }
-
-      if (frozenResult.error) {
-        logActionError(frozenResult.error, "admin_health_frozen_active");
-      } else if (frozenResult.rows) {
-        setFrozenActive(frozenResult.rows as FrozenActiveRow[]);
-      }
-
-      if (slowResult.error) {
-        logActionError(slowResult.error, "admin_health_slow_questions");
-      } else if (slowResult.rows) {
-        setSlowQuestions(slowResult.rows as SlowQuestionRow[]);
-      }
-
-      if (gapResult.error) {
-        logActionError(gapResult.error, "admin_health_answer_gaps");
-      } else if (gapResult.rows) {
-        setAnswerGaps(gapResult.rows as AnswerGapRow[]);
-      }
+      setUpdatedAt(Date.now());
     } catch (err) {
       logActionError(err, "admin_health_load");
-      setError("Failed to load health diagnostics. Try again.");
-    } finally {
-      setLoading(false);
+      setError("Health diagnostics failed to load.");
     }
   }, []);
 
   useEffect(() => {
-    load();
+    void load().finally(() => setLoading(false));
   }, [load]);
 
-  const handleRefresh = async () => {
-    setError(null);
+  const refresh = async () => {
+    setRefreshing(true);
     await load();
+    setRefreshing(false);
   };
 
-  const statusColor = (value: number, thresholds: { ok: number; warn: number }) => {
-    if (value <= thresholds.ok) return "text-volt";
-    if (value <= thresholds.warn) return "text-amber-spark";
-    return "text-pink-shock";
-  };
+  const issueCount =
+    stuckLobby.length + frozenActive.length + slowQuestions.length + answerGaps.length;
+  const urgent = stuckLobby.length + frozenActive.length;
+
+  const completionAccent: Accent =
+    overview?.completionRate7d == null
+      ? "muted"
+      : overview.completionRate7d >= 90
+        ? "volt"
+        : overview.completionRate7d >= 70
+          ? "amber-spark"
+          : "pink-shock";
+  const responseAccent: Accent =
+    overview?.avgResponseMs7d == null
+      ? "muted"
+      : overview.avgResponseMs7d <= 5000
+        ? "volt"
+        : overview.avgResponseMs7d <= 15000
+          ? "amber-spark"
+          : "pink-shock";
 
   return (
     <div className="space-y-6">
-      {error && (
-        <div className="border border-pink-shock/50 bg-pink-shock/10 p-4 font-mono text-xs uppercase text-pink-shock">
-          {error}
-          <button
-            onClick={handleRefresh}
-            className="ml-3 underline underline-offset-4 hover:text-volt"
-          >
-            Try again
-          </button>
+      <Toolbar>
+        <p className="font-mono text-[10px] uppercase text-foreground/45">
+          Derived from live tables · past {THRESHOLDS.lookbackDays} days
+        </p>
+        <RefreshButton onClick={() => void refresh()} busy={refreshing} updatedAt={updatedAt} />
+      </Toolbar>
+
+      {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
+
+      {!loading && (
+        <div
+          className={
+            urgent > 0
+              ? "flex items-center gap-3 border border-pink-shock/40 bg-pink-shock/10 px-4 py-3"
+              : issueCount > 0
+                ? "flex items-center gap-3 border border-amber-spark/40 bg-amber-spark/10 px-4 py-3"
+                : "flex items-center gap-3 border border-volt/30 bg-volt/5 px-4 py-3"
+          }
+        >
+          {issueCount > 0 ? (
+            <AlertTriangle
+              className={urgent > 0 ? "size-4 text-pink-shock" : "size-4 text-amber-spark"}
+            />
+          ) : (
+            <CheckCircle2 className="size-4 text-volt" />
+          )}
+          <p className="font-mono text-xs uppercase text-foreground/80">
+            {issueCount === 0
+              ? "All checks passing"
+              : urgent > 0
+                ? `${plural(urgent, "live game")} need attention now`
+                : `${plural(issueCount, "issue")} found in recent games`}
+          </p>
         </div>
       )}
 
-      {/* Health header + refresh */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
-            System health
-          </p>
-          <h2 className="font-display text-3xl italic uppercase">Diagnostics</h2>
-        </div>
-        <button
-          onClick={handleRefresh}
-          disabled={loading}
-          className="text-foreground/40 hover:text-volt disabled:opacity-50 transition-colors font-mono text-xs uppercase"
-        >
-          {loading ? "Loading…" : "Refresh"}
-        </button>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard
+          label={`Games · ${THRESHOLDS.lookbackDays}d`}
+          value={formatNumber(overview?.totalSessions7d)}
+          loading={loading}
+        />
+        <StatCard
+          label="Completion rate"
+          value={formatPercent(overview?.completionRate7d, 1)}
+          hint="target 90%+"
+          accent={completionAccent}
+          loading={loading}
+        />
+        <StatCard
+          label="Avg answer time"
+          value={formatMs(overview?.avgResponseMs7d)}
+          hint="target under 5s"
+          accent={responseAccent}
+          loading={loading}
+        />
+        <StatCard
+          label="Slow-question games"
+          value={formatNumber(overview?.slowQuestionSessions)}
+          hint={`answers over ${THRESHOLDS.slowMs / 1000}s`}
+          accent={(overview?.slowQuestionSessions ?? 0) > 0 ? "amber-spark" : "volt"}
+          loading={loading}
+        />
       </div>
 
-      {/* Overview stat cards */}
-      {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <StatCard key={i} loading label="—" value="—" accent="volt" />
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <StatCard
-            label="Sessions (last 7d)"
-            value={overview?.totalSessions7d ?? "—"}
-            accent="volt"
-            loading={false}
-          />
-          <StatCard
-            label="Completion rate"
-            value={
-              overview?.completionRate7d != null
-                ? `${overview.completionRate7d}%`
-                : "—"
-            }
-            accent={
-              overview?.completionRate7d == null
-                ? "volt"
-                : overview.completionRate7d >= 90
-                  ? "volt"
-                  : overview.completionRate7d >= 70
-                    ? "amber-spark"
-                    : "pink-shock"
-            }
-            loading={false}
-          />
-          <StatCard
-            label="Avg response time"
-            value={
-              overview?.avgResponseMs7d != null
-                ? `${overview.avgResponseMs7d.toFixed(0)}ms`
-                : "—"
-            }
-            accent={
-              overview?.avgResponseMs7d == null
-                ? "volt"
-                : overview.avgResponseMs7d <= 5000
-                  ? "volt"
-                  : overview.avgResponseMs7d <= 15000
-                    ? "amber-spark"
-                    : "pink-shock"
-            }
-            loading={false}
-          />
-        </div>
-      )}
-
-      {/* Critical issues strip */}
-      {overview && !loading && (
-        <div className="border border-border bg-card p-4 space-y-3">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
-              Critical issues
-            </p>
-            <h3 className="font-display text-lg italic uppercase mt-1">Attention needed</h3>
-          </div>
-          <div className="mt-3 space-y-2">
-            {overview.stuckLobbySessions > 0 ? (
-              <IssueRow
-                label="Sessions stuck in lobby"
-                count={overview.stuckLobbySessions}
-                accent="amber-spark"
-                detail={`${overview.stuckLobbySessions} session(s) with players waiting &gt;15 min`}
-              />
-            ) : (
-              <IssueRow label="Sessions stuck in lobby" count={0} accent="volt" detail="None" />
-            )}
-            {overview.frozenActiveSessions > 0 ? (
-              <IssueRow
-                label="Active sessions frozen on a question"
-                count={overview.frozenActiveSessions}
-                accent="pink-shock"
-                detail={`${overview.frozenActiveSessions} session(s) stuck &gt;10 min on one question`}
-              />
-            ) : (
-              <IssueRow
-                label="Active sessions frozen on a question"
-                count={0}
-                accent="volt"
-                detail="None"
-              />
-            )}
-            {overview.slowQuestionSessions > 0 ? (
-              <IssueRow
-                label="Sessions with slow/frozen questions"
-                count={overview.slowQuestionSessions}
-                accent="amber-spark"
-                detail={`${overview.slowQuestionSessions} session(s) with &gt;60s answer times`}
-              />
-            ) : (
-              <IssueRow
-                label="Sessions with slow/frozen questions"
-                count={0}
-                accent="volt"
-                detail="None"
-              />
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Stuck lobby sessions */}
-      <SectionCard title="Stuck in lobby" subtitle="Players waiting, host never started">
-        {loading ? (
-          <div className="p-8"><Skeleton className="h-32 w-full" /></div>
-        ) : stuckLobby.length === 0 ? (
-          <EmptyStateMessage message="No sessions stuck in lobby." />
-        ) : (
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30">Code</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30">Quiz</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30 text-right">Players</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30 text-right">Stuck (min)</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30">Started</th>
+      <IssuePanel
+        title="Stuck in lobby"
+        description={`Players waiting more than ${THRESHOLDS.stuckLobbyMinutes} minutes; the host never started.`}
+        count={stuckLobby.length}
+        severity="pink-shock"
+        loading={loading}
+        empty="No games stuck in the lobby."
+      >
+        <DataTable>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Quiz</th>
+              <th className="text-right">Players</th>
+              <th className="text-right">Waiting</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            {stuckLobby.map((r) => (
+              <tr key={r.session_id}>
+                <td className="text-volt">{r.code}</td>
+                <td className="max-w-[280px] truncate font-sans text-sm">{r.quiz_title}</td>
+                <td className="text-right tabular-nums">{formatNumber(r.participant_count)}</td>
+                <td className="text-right tabular-nums text-pink-shock">{r.minutes_stuck} min</td>
+                <td className="whitespace-nowrap text-foreground/60">
+                  {formatDateTime(r.created_at)}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {stuckLobby.map((r) => (
-                <tr key={r.session_id} className="border-b border-border/50 last:border-b-0">
-                  <td className="px-4 py-3 font-mono text-xs text-volt">{r.code}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-foreground/70 truncate max-w-xs">{r.quiz_title}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-foreground text-right">{r.participant_count}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-amber-spark text-right">{r.minutes_stuck}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-foreground/60">
-                    {new Date(r.created_at).toLocaleString()}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </SectionCard>
+            ))}
+          </tbody>
+        </DataTable>
+      </IssuePanel>
 
-      {/* Frozen active sessions */}
-      <SectionCard title="Frozen active sessions" subtitle="Stuck on one question for &gt;10 min">
-        {loading ? (
-          <div className="p-8"><Skeleton className="h-32 w-full" /></div>
-        ) : frozenActive.length === 0 ? (
-          <EmptyStateMessage message="No active sessions are frozen." />
-        ) : (
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30">Code</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30">Quiz</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30">Q index</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30 text-right">On Q (min)</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30 text-right">Players</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30">Started</th>
+      <IssuePanel
+        title="Frozen on a question"
+        description={`Active games that have not moved off one question for over ${THRESHOLDS.frozenMinutes} minutes.`}
+        count={frozenActive.length}
+        severity="pink-shock"
+        loading={loading}
+        empty="No active games are frozen."
+      >
+        <DataTable>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Quiz</th>
+              <th className="text-right">Question</th>
+              <th className="text-right">On it for</th>
+              <th className="text-right">Players</th>
+              <th>Question started</th>
+            </tr>
+          </thead>
+          <tbody>
+            {frozenActive.map((r) => (
+              <tr key={r.session_id}>
+                <td className="text-pink-shock">{r.code}</td>
+                <td className="max-w-[280px] truncate font-sans text-sm">{r.quiz_title}</td>
+                <td className="text-right tabular-nums">#{r.current_question_index + 1}</td>
+                <td className="text-right tabular-nums text-pink-shock">
+                  {r.minutes_on_question} min
+                </td>
+                <td className="text-right tabular-nums">{formatNumber(r.participant_count)}</td>
+                <td className="whitespace-nowrap text-foreground/60">
+                  {formatDateTime(r.current_question_started_at)}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {frozenActive.map((r) => (
-                <tr key={r.session_id} className="border-b border-border/50 last:border-b-0">
-                  <td className="px-4 py-3 font-mono text-xs text-pink-shock">{r.code}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-foreground/70 truncate max-w-xs">{r.quiz_title}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-foreground/60">{r.current_question_index}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-pink-shock text-right">{r.minutes_on_question}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-foreground text-right">{r.participant_count}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-foreground/60">
-                    {r.current_question_started_at ? new Date(r.current_question_started_at).toLocaleString() : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </SectionCard>
+            ))}
+          </tbody>
+        </DataTable>
+      </IssuePanel>
 
-      {/* Slow questions */}
-      <SectionCard title="Slow / frozen questions" subtitle="Avg response time &gt; threshold, last 7d">
-        {loading ? (
-          <div className="p-8"><Skeleton className="h-32 w-full" /></div>
-        ) : slowQuestions.length === 0 ? (
-          <EmptyStateMessage message="No abnormally slow questions detected." />
-        ) : (
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30">Session</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30">Question</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30 text-right">Answers</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30 text-right">Avg (ms)</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30 text-right">Max (ms)</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30 text-right">% slow</th>
+      <IssuePanel
+        title="Slow questions"
+        description={`Questions whose answers took over ${THRESHOLDS.slowMs / 1000}s on average in the past ${THRESHOLDS.lookbackDays} days. Often a confusing question or a timer problem.`}
+        count={slowQuestions.length}
+        severity="amber-spark"
+        loading={loading}
+        empty="No abnormally slow questions."
+      >
+        <DataTable>
+          <thead>
+            <tr>
+              <th>Game</th>
+              <th>Question</th>
+              <th className="text-right">Answers</th>
+              <th className="text-right">Avg</th>
+              <th className="text-right">Max</th>
+              <th className="text-right">Slow answers</th>
+            </tr>
+          </thead>
+          <tbody>
+            {slowQuestions.map((r) => (
+              <tr key={`${r.session_code}-${r.question_id}`}>
+                <td className="text-volt">{r.session_code}</td>
+                <td className="max-w-[320px] truncate font-sans text-sm" title={r.question_text}>
+                  {r.question_text}
+                </td>
+                <td className="text-right tabular-nums">{formatNumber(r.answer_count)}</td>
+                <td className="text-right tabular-nums">{formatMs(r.avg_response_ms)}</td>
+                <td className="text-right tabular-nums text-foreground/60">
+                  {formatMs(r.max_response_ms)}
+                </td>
+                <td className="text-right tabular-nums text-amber-spark">
+                  {formatPercent(r.pct_slow_answers)}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {slowQuestions.map((r) => (
-                <tr key={r.question_id} className="border-b border-border/50 last:border-b-0">
-                  <td className="px-4 py-3 font-mono text-xs text-volt">{r.session_code}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-foreground/70 truncate max-w-xs">{r.question_text}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-foreground text-right">{r.answer_count}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-foreground text-right">{r.avg_response_ms}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-foreground/60 text-right">{r.max_response_ms}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-amber-spark text-right">{r.pct_slow_answers}%</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </SectionCard>
+            ))}
+          </tbody>
+        </DataTable>
+      </IssuePanel>
 
-      {/* Answer gaps */}
-      <SectionCard title="Long answer gaps" subtitle="Possible freezes / manual advance, last 7d (&gt;5min gap)">
-        {loading ? (
-          <div className="p-8"><Skeleton className="h-32 w-full" /></div>
-        ) : answerGaps.length === 0 ? (
-          <EmptyStateMessage message="No unusual answer gaps detected." />
-        ) : (
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30">Code</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30">Quiz</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30 text-right">Gap (s)</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30 text-right">Players</th>
-                <th className="px-4 py-3 font-mono text-[10px] uppercase text-foreground/40 border-b border-border bg-background/30">Last answer</th>
+      <IssuePanel
+        title="Long answer gaps"
+        description={`Gaps of more than ${THRESHOLDS.gapSeconds / 60} minutes between answers in the past ${THRESHOLDS.lookbackDays} days. Usually a freeze or a host advancing by hand.`}
+        count={answerGaps.length}
+        severity="amber-spark"
+        loading={loading}
+        empty="No unusual answer gaps."
+      >
+        <DataTable>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Quiz</th>
+              <th className="text-right">Gap</th>
+              <th className="text-right">Players</th>
+              <th>Last answer</th>
+            </tr>
+          </thead>
+          <tbody>
+            {answerGaps.map((r) => (
+              <tr key={`${r.session_id}-${r.question_id}`}>
+                <td className="text-volt">{r.code}</td>
+                <td className="max-w-[280px] truncate font-sans text-sm">{r.quiz_title}</td>
+                <td className="text-right tabular-nums text-amber-spark">
+                  {formatDuration(r.gap_seconds)}
+                </td>
+                <td className="text-right tabular-nums">{formatNumber(r.participant_count)}</td>
+                <td className="whitespace-nowrap text-foreground/60">
+                  {formatDateTime(r.latest_answer_at)}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {answerGaps.map((r) => (
-                <tr key={r.session_id} className="border-b border-border/50 last:border-b-0">
-                  <td className="px-4 py-3 font-mono text-xs text-volt">{r.code}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-foreground/70 truncate max-w-xs">{r.quiz_title}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-amber-spark text-right">{r.gap_seconds}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-foreground text-right">{r.participant_count}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-foreground/60">
-                    {new Date(r.latest_answer_at).toLocaleString()}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </SectionCard>
-
-      <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/40 max-w-2xl">
-        All diagnostics are derived from live tables — no separate metrics store. "Stuck in lobby"
-        means a session with players that never advanced past the lobby. "Frozen active" means an
-        active session that has not advanced off one question for over 10 minutes — a likely host
-        freeze or a question that never auto-advanced.
-      </p>
+            ))}
+          </tbody>
+        </DataTable>
+      </IssuePanel>
     </div>
   );
 }
 
-function SectionCard({
+function IssuePanel({
   title,
-  subtitle,
+  description,
+  count,
+  severity,
+  loading,
+  empty,
   children,
 }: {
   title: string;
-  subtitle: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="border border-border bg-card">
-      <div className="flex items-center justify-between gap-3 flex-wrap px-4 py-3 border-b border-border">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">{subtitle}</p>
-          <h2 className="font-display text-xl italic uppercase mt-1">{title}</h2>
-        </div>
-      </div>
-      <div className="p-4">{children}</div>
-    </div>
-  );
-}
-
-function StatCard({
-  label,
-  value,
-  accent,
-  loading,
-}: {
-  label: string;
-  value: string | number;
-  accent: "volt" | "cyan-jolt" | "amber-spark" | "pink-shock";
-  loading: boolean;
-}) {
-  const accentColors: Record<string, { bg: string; text: string }> = {
-    volt: { bg: "bg-volt/10", text: "text-volt" },
-    "cyan-jolt": { bg: "bg-cyan-jolt/10", text: "text-cyan-jolt" },
-    "amber-spark": { bg: "bg-amber-spark/10", text: "text-amber-spark" },
-    "pink-shock": { bg: "bg-pink-shock/10", text: "text-pink-shock" },
-  };
-  const c = accentColors[accent];
-  return (
-    <div className="border border-border bg-card p-5">
-      <p className="font-mono text-[10px] uppercase tracking-widest {c.text}">{label}</p>
-      <div className="mt-1">
-        {loading ? (
-          <Skeleton className="h-8 w-24" />
-        ) : (
-          <p className="font-display text-3xl italic text-foreground">{value}</p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function IssueRow({
-  label,
-  count,
-  accent,
-  detail,
-}: {
-  label: string;
+  description: string;
   count: number;
-  accent: "volt" | "amber-spark" | "pink-shock";
-  detail: string;
+  severity: Accent;
+  loading: boolean;
+  empty: string;
+  children: ReactNode;
 }) {
-  const accentColors: Record<string, { bg: string; text: string; border: string }> = {
-    volt: { bg: "bg-volt/10", text: "text-volt", border: "border-volt/30" },
-    "amber-spark": { bg: "bg-amber-spark/10", text: "text-amber-spark", border: "border-amber-spark/30" },
-    "pink-shock": { bg: "bg-pink-shock/10", text: "text-pink-shock", border: "border-pink-shock/30" },
-  };
-  const c = accentColors[accent];
-  const ok = count === 0;
   return (
-    <div className={`flex items-center justify-between px-3 py-2 rounded-md border ${c.bg} ${c.border}`}>
-      <div>
-        <p className={`font-mono text-[10px] uppercase ${ok ? "text-foreground/50" : c.text}`}>{label}</p>
-        <p className={`font-display text-lg italic ${ok ? "text-foreground" : c.text}`}>
-          {ok ? "None" : count.toLocaleString()}
-        </p>
-      </div>
-      <span className={`font-mono text-[10px] uppercase ${c.text}`}>{detail}</span>
-    </div>
-  );
-}
-
-function EmptyStateMessage({ message }: { message: string }) {
-  return (
-    <div className="border border-border bg-card p-8 text-center font-mono text-xs uppercase text-foreground/40">
-      {message}
-    </div>
+    <Panel
+      title={title}
+      actions={
+        !loading && (
+          <Pill accent={count > 0 ? severity : "volt"}>
+            {count > 0 ? plural(count, "issue") : "OK"}
+          </Pill>
+        )
+      }
+      flush
+    >
+      <p className="border-b border-border px-4 py-2 text-xs text-foreground/50">{description}</p>
+      {loading ? (
+        <TableSkeleton rows={3} />
+      ) : count === 0 ? (
+        <EmptyState message={empty} icon={CheckCircle2} />
+      ) : (
+        children
+      )}
+    </Panel>
   );
 }

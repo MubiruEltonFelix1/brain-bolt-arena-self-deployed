@@ -42,6 +42,7 @@ import {
   emailDeleteCampaign,
 } from "@/lib/api/email.functions";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAdminDialogs } from "../dialogs";
 
 type CampaignStatusBadge = {
   variant: "default" | "secondary" | "destructive" | "outline";
@@ -83,6 +84,7 @@ export function CampaignDetailSection({
   campaignId: string;
   onBack: () => void;
 }) {
+  const { confirm, dialogs } = useAdminDialogs();
   const [campaign, setCampaign] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -195,6 +197,14 @@ useEffect(() => {
 
   const handleConfirmSend = useCallback(async () => {
     if (!campaign || audienceCount === null) return;
+    // Sending emails real people and cannot be undone: always ask first.
+    const ok = await confirm({
+      title: `Send to ${audienceCount.toLocaleString()} recipient${audienceCount === 1 ? "" : "s"}?`,
+      description: `"${campaign.subject}" will be emailed to every eligible subscriber. This cannot be undone.`,
+      confirmLabel: "Send campaign",
+      destructive: true,
+    });
+    if (!ok) return;
     setSending(true);
     const result = await emailConfirmSend({
       data: {
@@ -228,7 +238,7 @@ useEffect(() => {
       accepted: 0,
       failed: 0,
     });
-  }, [campaign, audienceCount, resolveAudienceCount]);
+  }, [campaign, audienceCount, resolveAudienceCount, confirm]);
 
   const handleProcessBatch = useCallback(async () => {
     if (!campaignId) return;
@@ -279,18 +289,26 @@ useEffect(() => {
 
   const handleDelete = useCallback(async () => {
     if (!campaignId) return;
-    if (!confirm("Delete this campaign? This cannot be undone.")) return;
+    const ok = await confirm({
+      title: "Delete this campaign?",
+      description: "The draft and its history are removed. This cannot be undone.",
+      confirmLabel: "Delete campaign",
+      destructive: true,
+    });
+    if (!ok) return;
     const result = await emailDeleteCampaign({ data: { campaignId } });
     if (!result.ok) {
       toastError(new Error("Failed to delete campaign"));
       return;
     }
     toast.success("Campaign deleted");
-  }, [campaignId]);
+    // The campaign no longer exists; return to the list instead of showing it.
+    onBack();
+  }, [campaignId, confirm, onBack]);
 
   if (loading) {
     return (
-      <div className="space-y-6 p-6">
+      <div className="space-y-6">
         <PageHeader campaign={null as any} onBack={onBack} onDelete={handleDelete} />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3].map((i) => (
@@ -303,7 +321,7 @@ useEffect(() => {
 
   if (error) {
     return (
-      <div className="p-6">
+      <div className="space-y-6">
         <PageHeader campaign={null as any} onBack={onBack} onDelete={handleDelete} />
         <div className="border border-border bg-card p-6 text-center">
           <ShieldAlert className="mx-auto h-10 w-10 text-pink-shock mb-3" />
@@ -312,12 +330,7 @@ useEffect(() => {
           <Button onClick={load} variant="default">
             Try again
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              window.location.href = "/admin?section=email";
-            }}
-          >
+          <Button variant="outline" onClick={onBack} className="ml-2">
             Back to campaigns
           </Button>
         </div>
@@ -327,7 +340,7 @@ useEffect(() => {
 
   if (!campaign) {
     return (
-      <div className="p-6">
+      <div className="space-y-6">
         <PageHeader campaign={null as any} onBack={onBack} onDelete={handleDelete} />
         <div className="border border-border bg-card p-6 text-center">
           <p className="text-foreground/60 text-sm">Campaign not found</p>
@@ -342,7 +355,8 @@ useEffect(() => {
   const canContinueSending = campaign.status === "sending";
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6">
+      {dialogs}
       <PageHeader campaign={campaign} onBack={onBack} onDelete={handleDelete} />
 
       {/* Campaign header / status card */}
