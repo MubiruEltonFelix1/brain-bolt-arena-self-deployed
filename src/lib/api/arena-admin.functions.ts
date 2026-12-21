@@ -214,15 +214,16 @@ export const adminFeaturedQuizMetadataSet = createServerFn({ method: "POST" })
     const { supabase, userId } = context as { supabase: any; userId: string };
     const { error } = await supabase.rpc("admin_featured_quiz_metadata_set", {
       p_quiz_id: data.p_quiz_id,
-      p_source_references: JSON.stringify(
-        data.p_source_references.map((r) => ({
-          url: r.url,
-          title: r.title,
-          accessed_at: r.accessed_at ?? new Date().toISOString(),
-        })),
-      ),
+      // Pass the array itself: the parameter is jsonb, and a JSON.stringify'd
+      // value would be stored as a jsonb *string* instead of an array.
+      p_source_references: data.p_source_references.map((r) => ({
+        url: r.url,
+        title: r.title,
+        accessed_at: r.accessed_at ?? new Date().toISOString(),
+      })),
       p_verification_notes: data.p_verification_notes ?? "",
-      p_verified_through_date: data.p_verified_through_date ?? null,
+      // An empty date input arrives as "", which Postgres rejects for a date.
+      p_verified_through_date: data.p_verified_through_date || null,
     });
     if (error) {
       console.error("[arena/adminFeaturedQuizMetadataSet] failed", { userId, error });
@@ -247,12 +248,56 @@ export const adminFeaturedQuizMetadataGet = createServerFn({ method: "POST" })
         metadata: null,
       };
     }
+    const raw = result as {
+      source_references: unknown;
+      verification_notes: string | null;
+      verified_through_date: string | null;
+      verified_through_at: string | null;
+      updated_by: string | null;
+      updated_at: string | null;
+    } | null;
     return {
       ok: true as const,
       error: null,
-      metadata: (result as { source_references: unknown; verification_notes: string; verified_through_date: string | null; verified_through_at: string | null; updated_by: string | null; updated_at: string | null } | null) ?? null,
+      metadata: raw
+        ? {
+            source_references: normalizeSourceReferences(raw.source_references),
+            verification_notes: raw.verification_notes ?? "",
+            verified_through_date: raw.verified_through_date,
+            verified_through_at: raw.verified_through_at,
+            updated_by: raw.updated_by,
+            updated_at: raw.updated_at,
+          }
+        : null,
     };
   });
+
+type SourceReference = { url: string; title: string; accessed_at: string };
+
+/**
+ * Coerces stored references into a typed array. Older saves passed a
+ * JSON.stringify'd value, which Postgres kept as a jsonb string, so a string
+ * is parsed before use.
+ */
+function normalizeSourceReferences(value: unknown): SourceReference[] {
+  let parsed: unknown = value;
+  if (typeof value === "string") {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed
+    .filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null)
+    .map((r) => ({
+      url: String(r.url ?? ""),
+      title: String(r.title ?? ""),
+      accessed_at: String(r.accessed_at ?? ""),
+    }))
+    .filter((r) => r.url.length > 0);
+}
 
 /* ---------------- helpers ---------------- */
 
