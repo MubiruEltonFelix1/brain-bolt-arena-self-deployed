@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { authSearch, rememberReturnIntent } from "@/lib/return-intent";
+import { SiteNav } from "@/components/site-nav";
 import { useEffect, useState } from "react";
 import {
   fetchArenaDetail,
@@ -329,26 +330,16 @@ function Stat({ label, value }: { label: string; value: string }) {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <nav
-        aria-label="Main"
-        className="sticky top-0 z-50 flex items-center justify-between px-6 py-4 bg-background/80 backdrop-blur-md border-b border-border"
-      >
-        <Link to="/" className="flex items-center gap-2">
-          <div className="size-8 bg-volt grid place-items-center skew-x-[-12deg]">
-            <span className="font-display text-background text-xl italic">B</span>
-          </div>
-          <span className="font-display text-2xl tracking-tight italic">BRAINBOLT</span>
+      <SiteNav />
+      <main className="max-w-4xl mx-auto px-6 pt-6 pb-24">
+        <Link
+          to="/arena"
+          className="inline-flex min-h-11 items-center font-mono text-xs uppercase text-foreground/60 hover:text-volt"
+        >
+          ← Arena
         </Link>
-        <div className="flex items-center gap-3">
-          <Link to="/arena" className="font-mono text-xs uppercase text-foreground/60 hover:text-volt">
-            Arena
-          </Link>
-          <Link to="/profile" className="font-mono text-xs uppercase text-foreground/60 hover:text-volt">
-            Profile
-          </Link>
-        </div>
-      </nav>
-      <main className="max-w-4xl mx-auto px-6 pt-10 pb-24">{children}</main>
+        <div className="pt-4">{children}</div>
+      </main>
     </div>
   );
 }

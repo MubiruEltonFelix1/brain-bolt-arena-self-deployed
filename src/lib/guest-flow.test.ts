@@ -93,18 +93,20 @@ describe("the landing page reflects auth state", () => {
     expect(INDEX).toContain("signedIn");
   });
 
+  // The shared nav (SiteNav) owns the signed-in / guest branch; the landing
+  // page passes its PIN-preserving startSignIn into it.
+  const NAV = read("src/components/site-nav.tsx");
+
   test("a signed-in visitor is offered the account surface, not a sign-in form", () => {
     // /auth sends an authenticated visitor straight back to their destination,
     // so a persistent "Sign in" control bounced them home again and looked like
     // the page reloading and doing nothing.
-    const nav = INDEX.slice(INDEX.indexOf("<nav"), INDEX.indexOf("</nav>"));
-    expect(nav).toContain("{signedIn ? (");
-    // Both sides of the branch must live in the nav: the account surface for a
-    // signed-in visitor, the sign-in controls for a guest.
-    expect(nav).toContain('to="/dashboard"');
-    expect(nav).toContain('to="/profile"');
-    expect(nav).toContain('startSignIn("sign-in")');
-    expect(nav).toContain('startSignIn("host")');
+    expect(NAV).toContain("{signedIn ? (");
+    expect(NAV).toContain('"/dashboard"');
+    expect(NAV).toContain('"/profile"');
+    expect(NAV).toContain('signIn("sign-in")');
+    expect(NAV).toContain('signIn("host")');
+    expect(INDEX).toContain("<SiteNav onSignIn={startSignIn} />");
   });
 
   test("the sign-in entry point refuses to run once signed in", () => {
@@ -113,7 +115,7 @@ describe("the landing page reflects auth state", () => {
   });
 
   test("guests keep the sign-in and host controls", () => {
-    expect(INDEX).toContain('startSignIn("sign-in")');
+    expect(INDEX).toContain("onSignIn={startSignIn}");
     expect(INDEX).toContain('startSignIn("host")');
   });
 });

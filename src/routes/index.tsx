@@ -5,6 +5,7 @@ import { describeGameCode, lookupGameCode, type GameCodeLookup } from "@/lib/gam
 import { authSearch, rememberReturnIntent } from "@/lib/return-intent";
 import { useAuthState } from "@/lib/auth-state";
 import { leagueCodePath } from "@/lib/leagues/code";
+import { SiteNav } from "@/components/site-nav";
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -80,63 +81,10 @@ function Landing() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <nav className="sticky top-0 z-50 flex items-center justify-between px-6 py-4 bg-background/80 backdrop-blur-md border-b border-border">
-        <Link to="/" className="flex items-center gap-2">
-          <div className="size-8 bg-volt grid place-items-center skew-x-[-12deg]">
-            <span className="font-display text-background text-xl italic">B</span>
-          </div>
-          <span className="font-display text-2xl tracking-tight italic">BRAINBOLT</span>
-        </Link>
-        <div className="flex items-center gap-4">
-          <Link to="/leagues" className="font-mono text-xs uppercase text-foreground/60 hover:text-volt">
-            Leagues
-          </Link>
-          {signedIn ? (
-            // A signed-in visitor has no use for "Sign in": /auth would send
-            // them straight back here again, which reads as the page reloading
-            // and doing nothing. Offer the account surface instead.
-            <>
-              <Link
-                to="/settings"
-                className="font-mono text-xs uppercase text-foreground/60 hover:text-volt"
-              >
-                Settings
-              </Link>
-              <Link
-                to="/profile"
-                className="font-mono text-xs uppercase text-foreground/60 hover:text-volt"
-              >
-                Profile
-              </Link>
-              <Link
-                to="/dashboard"
-                className="px-4 py-1.5 border border-volt text-volt font-mono text-xs hover:bg-volt hover:text-background transition-colors uppercase"
-              >
-                Dashboard
-              </Link>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => startSignIn("sign-in")}
-                className="font-mono text-xs uppercase text-foreground/60 hover:text-volt"
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                onClick={() => startSignIn("host")}
-                className="px-4 py-1.5 border border-volt text-volt font-mono text-xs hover:bg-volt hover:text-background transition-colors uppercase"
-              >
-                Host
-              </button>
-            </>
-          )}
-        </div>
-      </nav>
+      {/* Sign-in from the nav carries a typed Game PIN through (startSignIn). */}
+      <SiteNav onSignIn={startSignIn} />
 
-      <main className="max-w-md mx-auto px-6 pt-12 pb-32 space-y-16">
+      <main className="max-w-md mx-auto px-6 pt-10 pb-24 space-y-12">
         <section className="space-y-8 animate-float">
           <div className="space-y-2">
             <h1 className="font-display text-6xl leading-[0.9] tracking-tighter uppercase italic">
@@ -183,114 +131,73 @@ function Landing() {
             )}
           </form>
           <LeagueCodeEntry />
+          </div>
+        </section>
+
+        {/* Everything below the PIN is secondary: equal, compact, tappable rows. */}
+        <section aria-labelledby="more-ways" className="space-y-3 animate-float [animation-delay:60ms]">
+          <h2 id="more-ways" className="font-mono text-[10px] uppercase tracking-widest text-foreground/60">
+            More ways to play
+          </h2>
+          <ul className="grid gap-2">
+            <PlayTile to="/arena" accent="volt" title="Arena" body="Play solo at your own pace and chase your best score." />
+            <PlayTile to="/training" accent="cyan-jolt" title="Training" body="Try every question type in 2 minutes. No account needed." />
+            <PlayTile to="/leagues" accent="pink-shock" title="Leagues" body="Register once, play every matchday, climb the season table." />
+          </ul>
+        </section>
+
+        <section aria-labelledby="how-it-works" className="space-y-3 animate-float [animation-delay:90ms]">
+          <h2 id="how-it-works" className="font-mono text-[10px] uppercase tracking-widest text-foreground/60">
+            How it works
+          </h2>
+          <ol className="grid grid-cols-3 gap-2">
+            {[
+              ["01", "Host shows a PIN"],
+              ["02", "You join on any device"],
+              ["03", "Answer fast, score higher"],
+            ].map(([n, text]) => (
+              <li key={n} className="bg-card border border-border p-3">
+                <span className="block font-display text-2xl italic text-volt leading-none">{n}</span>
+                <span className="mt-2 block text-xs text-foreground/70 leading-snug">{text}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section
+          aria-labelledby="host-your-own"
+          className="border border-border bg-card p-5 space-y-3 animate-float [animation-delay:120ms]"
+        >
+          <div>
+            <h2 id="host-your-own" className="font-display text-2xl italic uppercase">Host your own game</h2>
+            <p className="text-sm text-foreground/60 mt-1">
+              Build a quiz in minutes, or let AI draft it from a topic or document.
+            </p>
+          </div>
+          {signedIn ? (
+            <Link
+              to="/dashboard"
+              className="flex min-h-12 w-full items-center justify-center border-2 border-volt text-volt font-display text-lg uppercase italic hover:bg-volt hover:text-background transition-colors"
+            >
+              Go to your quizzes
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => startSignIn("host")}
+              className="flex min-h-12 w-full items-center justify-center border-2 border-volt text-volt font-display text-lg uppercase italic hover:bg-volt hover:text-background transition-colors"
+            >
+              Sign in to host
+            </button>
+          )}
           <Link
             to="/request-hosting"
-            className="block w-full text-center border border-border py-4 font-mono text-xs uppercase tracking-widest text-foreground/60 hover:text-volt hover:border-volt transition-colors"
+            className="block text-center min-h-11 pt-2 font-mono text-[10px] uppercase tracking-widest text-foreground/50 hover:text-volt"
           >
-            Request hosting access
+            Need hosting access? Request it →
           </Link>
-          </div>
         </section>
 
-        <section className="animate-float [animation-delay:60ms]">
-          <div className="relative bg-card border-2 border-cyan-jolt p-6 overflow-hidden">
-            <div className="absolute -top-8 -right-8 size-32 bg-cyan-jolt/10 blur-3xl pointer-events-none" />
-            <p className="font-mono text-[10px] uppercase tracking-widest text-cyan-jolt">
-              Start here · No sign-up
-            </p>
-            <h2 className="mt-1 font-display text-3xl italic uppercase tracking-tight">
-              Training <span className="text-cyan-jolt">Arena</span>
-            </h2>
-            <p className="mt-2 text-foreground/70 text-sm">
-              New to BrainBolt? Try every question type in under 2 minutes — no code, no account.
-            </p>
-            <Link
-              to="/training"
-              className="mt-5 block w-full text-center bg-cyan-jolt text-background font-display text-xl uppercase italic py-4 skew-cta active:scale-95 transition-transform"
-            >
-              Try the Training Arena
-            </Link>
-          </div>
-        </section>
-
-        <section className="animate-float [animation-delay:75ms]">
-          <div className="relative bg-card border-2 border-volt p-6 overflow-hidden">
-            <div className="absolute -top-8 -left-8 size-32 bg-volt/10 blur-3xl pointer-events-none" />
-            <p className="font-mono text-[10px] uppercase tracking-widest text-volt">
-              Solo · Brain Bolt Arena
-            </p>
-            <h2 className="mt-1 font-display text-3xl italic uppercase tracking-tight">
-              Play <span className="text-volt">Arena</span>
-            </h2>
-            <p className="mt-2 text-foreground/70 text-sm">
-              Play solo at your own pace, chase your personal best, and climb the Arena challenges.
-            </p>
-            <Link
-              to="/arena"
-              className="mt-5 block w-full text-center bg-volt text-background font-display text-xl uppercase italic py-4 skew-cta active:scale-95 transition-transform"
-            >
-              Play Arena
-            </Link>
-            {signedIn ? (
-              <Link
-                to="/profile"
-                className="mt-3 block w-full text-center font-mono text-[10px] uppercase tracking-widest text-foreground/50 hover:text-volt"
-              >
-                Your scores are saved to your profile →
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => startSignIn("sign-in")}
-                className="mt-3 block w-full text-center font-mono text-[10px] uppercase tracking-widest text-foreground/50 hover:text-volt"
-              >
-                Sign up to save your scores →
-              </button>
-            )}
-          </div>
-        </section>
-
-        <section className="space-y-6 animate-float [animation-delay:150ms]">
-          <div className="flex justify-between items-end border-l-4 border-volt pl-4">
-            <h2 className="font-display text-2xl italic tracking-tight uppercase">How it works</h2>
-            <span className="font-mono text-xs text-volt">3 STEPS</span>
-          </div>
-          <div className="grid gap-3">
-            {[
-              ["01", "Your host starts a game", "They pick a quiz and put the Game PIN on screen."],
-              ["02", "You join with the PIN", "Any phone, tablet or laptop. No account needed."],
-              ["03", "Answer fast, score higher", "The leaderboard updates after every question."],
-            ].map(([n, title, sub]) => (
-              <div key={n} className="bg-card border border-border p-5 flex items-start gap-4">
-                <span className="font-display text-3xl italic text-volt">{n}</span>
-                <div>
-                  <p className="font-bold">{title}</p>
-                  <p className="text-foreground/60 text-sm">{sub}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="space-y-6 animate-float [animation-delay:300ms]">
-          <div className="flex justify-between items-end border-l-4 border-pink-shock pl-4">
-            <h2 className="font-display text-2xl italic tracking-tight uppercase">Modes</h2>
-            <span className="font-mono text-xs text-pink-shock">3</span>
-          </div>
-          <div className="grid grid-cols-1 gap-3">
-            <ModePill
-              name="Solo Sprint"
-              desc="Pure speed, every player for themselves"
-              color="volt"
-            />
-            <ModePill name="Team Clash" desc="Squad scores aggregate live" color="cyan-jolt" />
-            <ModePill
-              name="League"
-              desc="Persistent standings across recurring nights"
-              color="pink-shock"
-            />
-          </div>
-        </section>
       </main>
     </div>
   );
@@ -364,18 +271,40 @@ function LeagueCodeEntry() {
   );
 }
 
-function ModePill({ name, desc, color }: { name: string; desc: string; color: string }) {
+const TILE_ACCENT = {
+  volt: { bar: "bg-volt", text: "text-volt", hover: "hover:border-volt" },
+  "cyan-jolt": { bar: "bg-cyan-jolt", text: "text-cyan-jolt", hover: "hover:border-cyan-jolt" },
+  "pink-shock": { bar: "bg-pink-shock", text: "text-pink-shock", hover: "hover:border-pink-shock" },
+} as const;
+
+/** One secondary way to play: the whole row is the link. */
+function PlayTile({
+  to,
+  accent,
+  title,
+  body,
+}: {
+  to: "/arena" | "/training" | "/leagues";
+  accent: keyof typeof TILE_ACCENT;
+  title: string;
+  body: string;
+}) {
+  const a = TILE_ACCENT[accent];
   return (
-    <div className="bg-card border border-border p-5 flex items-center gap-4">
-      <div
-        className={`size-12 bg-${color}/15 border border-${color}/30 grid place-items-center skew-x-[-12deg]`}
+    <li>
+      <Link
+        to={to}
+        className={`group flex items-center gap-4 bg-card border border-border p-4 transition-colors ${a.hover} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt`}
       >
-        <div className={`size-3 bg-${color}`}></div>
-      </div>
-      <div className="flex-1">
-        <p className="font-bold">{name}</p>
-        <p className="text-foreground/60 text-xs">{desc}</p>
-      </div>
-    </div>
+        <span aria-hidden="true" className={`h-10 w-1.5 shrink-0 skew-x-[-12deg] ${a.bar}`} />
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-xl italic uppercase leading-none">{title}</span>
+          <span className="mt-1 block text-sm text-foreground/60">{body}</span>
+        </span>
+        <span aria-hidden="true" className={`font-mono text-sm ${a.text} transition-transform group-hover:translate-x-0.5`}>
+          →
+        </span>
+      </Link>
+    </li>
   );
 }

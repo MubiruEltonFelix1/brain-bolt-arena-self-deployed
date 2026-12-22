@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { SiteNav } from "@/components/site-nav";
 import { useQuery } from "@tanstack/react-query";
 import { toastError } from "@/lib/errors";
 import { useAuthUser } from "@/hooks/use-auth-user";
@@ -104,22 +105,7 @@ function Arena() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <nav className="sticky top-0 z-50 flex items-center justify-between px-6 py-4 bg-background/80 backdrop-blur-md border-b border-border">
-        <Link to="/" className="flex items-center gap-2">
-          <div className="size-8 bg-volt grid place-items-center skew-x-[-12deg]">
-            <span className="font-display text-background text-xl italic">B</span>
-          </div>
-          <span className="font-display text-2xl tracking-tight italic">
-            BRAINBOLT
-          </span>
-        </Link>
-        <Link
-          to="/"
-          className="px-4 py-1.5 border border-border font-mono text-xs hover:border-volt hover:text-volt transition-colors uppercase"
-        >
-          Back
-        </Link>
-      </nav>
+      <SiteNav />
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-24 space-y-14">
         <Hero
