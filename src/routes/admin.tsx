@@ -14,6 +14,7 @@ import { HealthSection } from "@/components/admin/HealthSection";
 import { CampaignListSection } from "@/components/admin/campaigns/CampaignListSection";
 import { CampaignDetailSection } from "@/components/admin/campaigns/CampaignDetailSection";
 import { FeaturedQuizzesSection } from "@/components/admin/featured-quizzes/FeaturedQuizzesSection";
+import { ArenaStatsSection } from "@/components/admin/ArenaStatsSection";
 import { PlaceholderSection } from "@/components/admin/PlaceholderSection";
 
 export const Route = createFileRoute("/admin")({
@@ -104,6 +105,8 @@ function renderSection(
       return <HealthSection />;
     case "featured-quizzes":
       return <FeaturedQuizzesSection />;
+    case "arena-stats":
+      return <ArenaStatsSection />;
     case "audit":
       return <PlaceholderSection sectionKey={key} />;
   }

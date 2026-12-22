@@ -9,6 +9,7 @@ import {
   Activity,
   FileText,
   Trophy,
+  Gamepad2,
 } from "lucide-react";
 
 /**
@@ -26,6 +27,7 @@ export type SectionKey =
   | "ai"
   | "health"
   | "featured-quizzes"
+  | "arena-stats"
   | "audit";
 
 export interface SectionDef {
@@ -79,6 +81,14 @@ export const SECTIONS: Record<SectionKey, SectionDef> = {
     implemented: true,
     icon: Trophy,
   },
+  "arena-stats": {
+    key: "arena-stats",
+    label: "Arena Stats",
+    description: "Solo Arena runs, guests included: volume, quizzes and hardest questions.",
+    group: "operations",
+    implemented: true,
+    icon: Gamepad2,
+  },
   email: {
     key: "email",
     label: "Email",
@@ -117,6 +127,7 @@ export const PLATFORM_SECTIONS: SectionKey[] = ["overview", "users", "live", "an
 
 export const OPERATIONS_SECTIONS: SectionKey[] = [
   "featured-quizzes",
+  "arena-stats",
   "email",
   "ai",
   "health",

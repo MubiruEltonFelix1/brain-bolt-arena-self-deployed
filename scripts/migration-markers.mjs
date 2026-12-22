@@ -939,6 +939,11 @@ export function createMarkers({ q, yes }) {
       applied: () => fnBodyLike("get_arena_quizzes_by_section", "JOIN public.quizzes qz ON qz.id = g.id"),
     },
     {
+      file: "20261224090000_arena_play_tracking.sql",
+      marker: "arena_plays log + triggers on result_claims/competition_results + admin_arena_stats()",
+      applied: () => tableExists("arena_plays") && fnExists("admin_arena_stats"),
+    },
+    {
       file: "20261222090000_question_shares.sql",
       marker: "question_shares table + send/list/accept/decline question share RPCs (host collaboration)",
       applied: () =>
