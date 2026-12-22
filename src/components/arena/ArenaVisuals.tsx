@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { arenaArtwork, categoryAccentVar, difficultyTheme, isOfficial } from "@/lib/arena-visuals";
+import { arenaArtwork, arenaCategoryArt, categoryAccentVar, difficultyTheme, isOfficial } from "@/lib/arena-visuals";
 import { estimatedMinutes, type ArenaListItem } from "@/lib/arena";
 import { challengeMetaLine } from "@/lib/terminology";
 
@@ -10,6 +10,7 @@ export function ArenaArtwork({
   title,
   difficulty,
   artwork,
+  category,
   className = "",
   rounded = false,
 }: {
@@ -18,6 +19,8 @@ export function ArenaArtwork({
   difficulty?: string | null;
   /** Future: creator / marketplace / seasonal artwork URL. */
   artwork?: string | null;
+  /** Arena category; picks the category thumbnail when there is no artwork. */
+  category?: string | null;
   className?: string;
   rounded?: boolean;
 }) {
@@ -29,11 +32,15 @@ export function ArenaArtwork({
       aria-hidden={false}
     >
       <img
-        src={arenaArtwork(quizId, artwork)}
+        src={arenaArtwork(quizId, artwork, category)}
         alt={`${title} artwork`}
         loading="lazy"
         decoding="async"
-        className="h-full w-full object-contain object-center p-4 drop-shadow-[0_10px_25px_rgba(0,0,0,0.45)]"
+        className={
+          artwork || arenaCategoryArt(category)
+            ? "h-full w-full object-cover object-center"
+            : "h-full w-full object-contain object-center p-4 drop-shadow-[0_10px_25px_rgba(0,0,0,0.45)]"
+        }
       />
       <span
         className="pointer-events-none absolute inset-0"
@@ -133,6 +140,7 @@ export function ArenaHero({
           quizId={item.id}
           title={item.title}
           difficulty={item.difficulty}
+          category={item.arena_category}
           className="h-44 md:h-full min-h-[176px]"
         />
 
@@ -224,6 +232,7 @@ export function ArenaCard({
           quizId={item.id}
           title={item.title}
           difficulty={item.difficulty}
+          category={item.arena_category}
           className="h-32"
         />
 

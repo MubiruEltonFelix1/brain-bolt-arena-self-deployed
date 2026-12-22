@@ -64,9 +64,34 @@ function hash(seed: string): number {
  * artwork so every challenge has a stable visual identity, with a graceful
  * fallback when no dedicated artwork exists.
  */
-export function arenaArtwork(quizId: string, artwork?: string | null): string {
+/**
+ * Category thumbnails in public/arena/. To use photos instead, drop files in
+ * that folder and point the matching entries here at them.
+ */
+const CATEGORY_ART: Record<string, string> = {
+  entertainment: "/arena/entertainment.svg",
+  movies: "/arena/entertainment.svg",
+  music: "/arena/entertainment.svg",
+  tv: "/arena/entertainment.svg",
+  sports: "/arena/sports.svg",
+  football: "/arena/sports.svg",
+  politics: "/arena/politics.svg",
+  history: "/arena/politics.svg",
+  trivia: "/arena/trivia.svg",
+  geography: "/arena/trivia.svg",
+  "general knowledge": "/arena/trivia.svg",
+  science: "/arena/science.svg",
+  mixed: "/arena/mixed.svg",
+};
+
+/** Full-bleed category artwork for a quiz, or null when the category has none. */
+export function arenaCategoryArt(category?: string | null): string | null {
+  return CATEGORY_ART[(category ?? "").trim().toLowerCase()] ?? null;
+}
+
+export function arenaArtwork(quizId: string, artwork?: string | null, category?: string | null): string {
   if (artwork) return artwork;
-  return AVATARS[hash(quizId) % AVATARS.length].url;
+  return arenaCategoryArt(category) ?? AVATARS[hash(quizId) % AVATARS.length].url;
 }
 
 /** Official Brain Bolt competitions get a subtle badge. */

@@ -934,6 +934,11 @@ export function createMarkers({ q, yes }) {
         yes(`SELECT EXISTS (SELECT 1 FROM public.quizzes WHERE id = 'b0a7e5ea-0000-4000-8000-000000000001')`),
     },
     {
+      file: "20261223100000_fix_arena_sections.sql",
+      marker: "get_arena_quizzes_by_section reads through alias g (fixes 42702 on featured/new/hard_mode)",
+      applied: () => fnBodyLike("get_arena_quizzes_by_section", "JOIN public.quizzes qz ON qz.id = g.id"),
+    },
+    {
       file: "20261222090000_question_shares.sql",
       marker: "question_shares table + send/list/accept/decline question share RPCs (host collaboration)",
       applied: () =>
