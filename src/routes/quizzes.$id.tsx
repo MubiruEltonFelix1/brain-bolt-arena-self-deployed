@@ -8,6 +8,7 @@ import { useAuthUser } from "@/hooks/use-auth-user";
 import { MapPicker } from "@/components/MapPicker";
 import { AiQuestionBuilderPanel } from "@/components/quiz/AiQuestionBuilderPanel";
 import { QuickPasteImportPanel } from "@/components/quiz/QuickPasteImportPanel";
+import { SendQuestionsDialog } from "@/components/quiz/send-questions-dialog";
 import type { GeoRegion } from "@/lib/question-registry";
 import {
   questionTypeHelpText,
@@ -243,6 +244,22 @@ function QuizEditor() {
   const [csvErrors, setCsvErrors] = useState<string[]>([]);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
+  // "Send to a host": tick questions (or whole sections), then send copies.
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [sendOpen, setSendOpen] = useState(false);
+  function toggleSelected(ids: string[], on?: boolean) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      const add = on ?? !ids.every((x) => next.has(x));
+      for (const x of ids) (add ? next.add(x) : next.delete(x));
+      return next;
+    });
+  }
+  function stopSelecting() {
+    setSelecting(false);
+    setSelectedIds(new Set());
+  }
   const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   // Guards against a stale in-flight load (e.g. a failure-path reload for the
@@ -1548,6 +1565,20 @@ function QuizEditor() {
                 </button>
               )}
               {questions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+                  aria-pressed={selecting}
+                  className={`border px-3 py-2.5 font-mono text-xs uppercase transition-colors ${
+                    selecting
+                      ? "border-volt text-volt bg-volt/15"
+                      : "border-border hover:border-volt hover:text-volt"
+                  }`}
+                >
+                  {selecting ? "Cancel send" : "Send to a host"}
+                </button>
+              )}
+              {questions.length > 0 && (
                 <>
                   <button
                     type="button"
@@ -1670,7 +1701,7 @@ function QuizEditor() {
               // byte-identical to what it was before Phase 12.
               const renderCard = (q: Question) => {
                 const i = questions.findIndex((x) => x.id === q.id);
-                return (
+                const card = (
                   <QuestionEditor
                     key={q.id}
                     index={i < 0 ? 0 : i}
@@ -1686,6 +1717,21 @@ function QuizEditor() {
                     onMove={(dir) => moveQuestion(q.id, dir)}
                   />
                 );
+                if (!selecting) return card;
+                return (
+                  <div key={q.id} className="flex items-start gap-1">
+                    <label className="mt-2 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(q.id)}
+                        onChange={() => toggleSelected([q.id])}
+                        aria-label={`Select question ${i + 1}`}
+                        className="size-5 accent-volt"
+                      />
+                    </label>
+                    <div className="min-w-0 flex-1">{card}</div>
+                  </div>
+                );
               };
 
               if (!categorized) return questions.map(renderCard);
@@ -1695,24 +1741,43 @@ function QuizEditor() {
               // "Ungrouped" bucket. Ordering inside a section is the question's
               // own position, so the ▲/▼ controls keep working unchanged.
               const grouping = groupQuestions(orderedSections, questions);
-              const renderGroupHeader = (label: string, count: number, tone: "volt" | "shock") => (
-                <div
-                  className={`flex items-baseline justify-between gap-2 border-b pb-2 ${
-                    tone === "volt" ? "border-volt/30" : "border-pink-shock/40"
-                  }`}
-                >
-                  <p
-                    className={`font-mono text-[11px] uppercase tracking-widest ${
-                      tone === "volt" ? "text-volt" : "text-pink-shock"
+              const renderGroupHeader = (
+                label: string,
+                count: number,
+                tone: "volt" | "shock",
+                ids: string[] = [],
+              ) => {
+                const allOn = ids.length > 0 && ids.every((x) => selectedIds.has(x));
+                return (
+                  <div
+                    className={`flex items-baseline justify-between gap-2 border-b pb-2 ${
+                      tone === "volt" ? "border-volt/30" : "border-pink-shock/40"
                     }`}
                   >
-                    {label}
-                  </p>
-                  <span className="font-mono text-[10px] text-foreground/40">
-                    {count} question{count === 1 ? "" : "s"}
-                  </span>
-                </div>
-              );
+                    <p
+                      className={`font-mono text-[11px] uppercase tracking-widest ${
+                        tone === "volt" ? "text-volt" : "text-pink-shock"
+                      }`}
+                    >
+                      {label}
+                    </p>
+                    <span className="flex items-baseline gap-3">
+                      {selecting && ids.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => toggleSelected(ids, !allOn)}
+                          className="font-mono text-[10px] uppercase text-volt hover:underline"
+                        >
+                          {allOn ? "Clear section" : "Select section"}
+                        </button>
+                      )}
+                      <span className="font-mono text-[10px] text-foreground/40">
+                        {count} question{count === 1 ? "" : "s"}
+                      </span>
+                    </span>
+                  </div>
+                );
+              };
               return (
                 <div className="space-y-7">
                   {grouping.buckets.map((bucket) => {
@@ -1723,6 +1788,7 @@ function QuizEditor() {
                           normalizeSectionTitle(section.title) || "Untitled section",
                           bucket.questions.length,
                           "volt",
+                          bucket.questions.map((q) => q.id),
                         )}
                         {bucket.questions.length === 0 ? (
                           <p className="border border-dashed border-border px-3 py-4 font-mono text-[11px] text-foreground/40">
@@ -1737,7 +1803,12 @@ function QuizEditor() {
                   })}
                   {grouping.ungrouped && (
                     <div className="space-y-3">
-                      {renderGroupHeader("Ungrouped", grouping.ungrouped.questions.length, "shock")}
+                      {renderGroupHeader(
+                        "Ungrouped",
+                        grouping.ungrouped.questions.length,
+                        "shock",
+                        grouping.ungrouped.questions.map((q) => q.id),
+                      )}
                       <p className="font-mono text-[11px] text-foreground/50">
                         These questions are not in any section. Included questions must be grouped
                         before the quiz can start; feedback slides may stay ungrouped and play after
@@ -1754,6 +1825,48 @@ function QuizEditor() {
                 </div>
               );
             })()}
+            {selecting && (
+              <div
+                role="region"
+                aria-label="Send questions"
+                className="sticky bottom-0 z-40 flex flex-wrap items-center gap-2 border-2 border-volt bg-background/95 px-3 py-2.5 backdrop-blur"
+              >
+                <span className="font-mono text-xs uppercase" aria-live="polite">
+                  {selectedIds.size} selected
+                </span>
+                <button
+                  type="button"
+                  onClick={() => toggleSelected(questions.map((q) => q.id), true)}
+                  className="min-h-10 px-2 font-mono text-[11px] uppercase text-foreground/70 hover:text-volt"
+                >
+                  Select all
+                </button>
+                {selectedIds.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds(new Set())}
+                    className="min-h-10 px-2 font-mono text-[11px] uppercase text-foreground/50 hover:text-pink-shock"
+                  >
+                    Clear
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={selectedIds.size === 0}
+                  onClick={() => setSendOpen(true)}
+                  className="ml-auto min-h-11 bg-volt text-background font-display text-base uppercase italic px-5 skew-cta disabled:opacity-40"
+                >
+                  Send
+                </button>
+              </div>
+            )}
+            <SendQuestionsDialog
+              open={sendOpen}
+              onOpenChange={setSendOpen}
+              quizId={id}
+              questionIds={questions.filter((q) => selectedIds.has(q.id)).map((q) => q.id)}
+              onSent={stopSelecting}
+            />
             {questions.length === 0 && (
               <EmptyState
                 eyebrow="Questions"

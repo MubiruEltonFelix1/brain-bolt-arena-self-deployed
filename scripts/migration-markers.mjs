@@ -926,5 +926,14 @@ export function createMarkers({ q, yes }) {
           `SELECT NOT has_function_privilege('authenticated', 'public.prepare_competition_session_internal(uuid,boolean)', 'EXECUTE')`,
         ),
     },
+    {
+      file: "20261222090000_question_shares.sql",
+      marker: "question_shares table + send/list/accept/decline question share RPCs (host collaboration)",
+      applied: () =>
+        tableExists("question_shares") &&
+        fnExists("send_question_share") &&
+        fnExists("accept_question_share") &&
+        fnExists("decline_question_share"),
+    },
   ];
 }

@@ -19,6 +19,7 @@ import { STARTER_TEMPLATES } from "@/lib/quiz/templates";
 import { toast } from "sonner";
 import { HostAuthorizationCard } from "@/components/HostAuthorizationCard";
 import { EmptyState, SkeletonList } from "@/components/EmptyState";
+import { QuestionInbox } from "@/components/quiz/question-inbox";
 
 export const Route = createFileRoute("/dashboard")({
   component: Dashboard,
@@ -296,6 +297,8 @@ function Dashboard() {
           authorization={authorization}
           loading={hostLoading}
         />
+
+        {canHost && <QuestionInbox quizzes={quizzes} onAccepted={() => void load()} />}
 
         {loadingQuizzes ? (
           <SkeletonList rows={3} height="h-24" />
