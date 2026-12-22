@@ -19,9 +19,15 @@ export type NavLinkItem = { to: string; label: string; tone?: "admin" };
 
 /** Links in display order for this viewer. Pure, so it can be tested. */
 export function navLinks(v: NavViewer): NavLinkItem[] {
-  const links: NavLinkItem[] = [{ to: "/", label: "Play" }];
-  if (v.signedIn) links.push({ to: "/dashboard", label: v.canHost || v.isAdmin ? "Quizzes" : "Host" });
-  links.push({ to: "/leagues", label: "Leagues" });
+  // Player destinations first (Play = Game PIN, Arena = solo games, Leagues),
+  // then the host's own workspace, named "My quizzes" so it never reads as
+  // "quizzes you can play".
+  const links: NavLinkItem[] = [
+    { to: "/", label: "Play" },
+    { to: "/arena", label: "Arena" },
+    { to: "/leagues", label: "Leagues" },
+  ];
+  if (v.signedIn) links.push({ to: "/dashboard", label: v.canHost || v.isAdmin ? "My quizzes" : "Host" });
   if (v.signedIn) {
     links.push({ to: "/profile", label: "Profile" });
     links.push({ to: "/settings", label: "Settings" });
@@ -38,7 +44,7 @@ export function navLinks(v: NavViewer): NavLinkItem[] {
 export function mobilePrimary(v: NavViewer, pathname: string): NavLinkItem | null {
   if (pathname !== "/") return { to: "/", label: "Play" };
   if (!v.signedIn) return null;
-  return v.canHost || v.isAdmin ? { to: "/dashboard", label: "Quizzes" } : { to: "/profile", label: "Profile" };
+  return { to: "/arena", label: "Arena" };
 }
 
 function isActive(to: string, pathname: string) {

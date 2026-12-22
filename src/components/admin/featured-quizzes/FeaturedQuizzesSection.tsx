@@ -71,13 +71,14 @@ type ArenaResult = { ok: boolean; error?: string | null };
 
 type View = { kind: "list" } | { kind: "edit"; id: string } | { kind: "metadata"; id: string };
 
-type StatusFilter = "all" | "draft" | "published" | "hidden" | "archived";
+type StatusFilter = "all" | "pending_review" | "draft" | "published" | "hidden" | "archived";
 
 /** admin_arena_quizzes returns at most this many rows per call. */
 const RPC_LIMIT = 100;
 
 const STATUS_ACCENT: Record<string, Accent> = {
   draft: "muted",
+  pending_review: "amber-spark",
   published: "volt",
   hidden: "amber-spark",
   archived: "muted",
@@ -212,7 +213,7 @@ function CatalogueList({
   );
 
   const counts = useMemo(() => {
-    const c = { all: entries.length, draft: 0, published: 0, hidden: 0, archived: 0, featured: 0 };
+    const c = { all: entries.length, pending_review: 0, draft: 0, published: 0, hidden: 0, archived: 0, featured: 0 };
     for (const e of entries) {
       const s = e.arena_publication_status as keyof typeof c;
       if (s in c && s !== "all" && s !== "featured") c[s] += 1;
@@ -371,6 +372,7 @@ function CatalogueList({
           onChange={setStatus}
           options={[
             { value: "all", label: "All", count: counts.all },
+            { value: "pending_review", label: "In review", count: counts.pending_review },
             { value: "published", label: "Published", count: counts.published },
             { value: "draft", label: "Draft", count: counts.draft },
             { value: "hidden", label: "Hidden", count: counts.hidden },
@@ -482,7 +484,7 @@ function CatalogueList({
                               : "border-volt text-volt hover:bg-volt hover:text-background",
                           )}
                         >
-                          {published ? "Unpublish" : "Publish"}
+                          {published ? "Unpublish" : e.arena_publication_status === "pending_review" ? "Approve" : "Publish"}
                         </button>
                         <button
                           type="button"

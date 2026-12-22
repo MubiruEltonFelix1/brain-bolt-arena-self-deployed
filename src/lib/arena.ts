@@ -463,7 +463,7 @@ export async function fetchPreviousBest(args: {
 /* ---------------- Editor publication state (validation + RPC wrappers) ---------------- */
 
 export type ArenaPublicationState = {
-  current_status: "draft" | "published" | "hidden" | "archived";
+  current_status: "draft" | "pending_review" | "published" | "hidden" | "archived";
   current_admin_status: "visible" | "hidden";
   archived: boolean;
   is_eligible: boolean;

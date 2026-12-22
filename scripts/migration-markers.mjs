@@ -927,6 +927,13 @@ export function createMarkers({ q, yes }) {
         ),
     },
     {
+      file: "20261223090000_arena_review_and_starter_quizzes.sql",
+      marker: "pending_review Arena status (hosts apply, admins publish) + starter Arena quizzes",
+      applied: () =>
+        constraintLike("quizzes_arena_publication_status_check", "pending_review") &&
+        yes(`SELECT EXISTS (SELECT 1 FROM public.quizzes WHERE id = 'b0a7e5ea-0000-4000-8000-000000000001')`),
+    },
+    {
       file: "20261222090000_question_shares.sql",
       marker: "question_shares table + send/list/accept/decline question share RPCs (host collaboration)",
       applied: () =>

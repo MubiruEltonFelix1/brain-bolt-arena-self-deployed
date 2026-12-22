@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { rankPlayers } from "@/lib/ranking";
 import { useLiveChannel, type LiveStatus } from "@/hooks/use-live-channel";
 import { ConnectionBanner, LiveScreenState } from "@/components/ConnectionState";
 import { Confetti } from "@/components/Confetti";
@@ -134,6 +135,8 @@ type Participant = {
   avatar_id: string | null;
   streak?: number;
   confidence_streak?: number;
+  /** Tie-break for the server rank: score DESC, joined_at ASC. */
+  joined_at?: string;
 };
 type Team = { id: string; name: string; color: string };
 type Answer = { question_id: string; participant_id: string; is_correct: boolean };
@@ -159,6 +162,13 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const [session, setSession] = useState<Session | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [participants, setParticipants] = useState<Participant[]>([]);
+  // Score updates arrive one player at a time and patch scores in place, so
+  // the stored order goes stale. Every leaderboard reads this ranked view,
+  // which uses the server's rule (score DESC, joined_at ASC, rank()).
+  const ranked = useMemo(
+    () => rankPlayers(participants.map((p) => ({ ...p, joined_at: p.joined_at ?? "" }))),
+    [participants],
+  );
   const [teams, setTeams] = useState<Team[]>([]);
   const [answersForRound, setAnswersForRound] = useState<Answer[]>([]);
   const [roundStats, setRoundStats] = useState<
@@ -312,7 +322,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     if (qs) setQuestions(qs as Question[]);
     const { data: ps } = await supabase
       .from("participants")
-      .select("id,nickname,score,team_id,avatar_id")
+      .select("id,nickname,score,team_id,avatar_id,joined_at")
       .eq("session_id", sessionId)
       .order("score", { ascending: false });
     if (ps) setParticipants(ps as Participant[]);
@@ -377,7 +387,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const refetchParticipants = useCallback(async () => {
     const { data } = await supabase
       .from("participants")
-      .select("id,nickname,score,team_id,avatar_id")
+      .select("id,nickname,score,team_id,avatar_id,joined_at")
       .eq("session_id", sessionId)
       .order("score", { ascending: false });
     if (data) setParticipants(data as Participant[]);
@@ -441,6 +451,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                 score: p.score ?? 0,
                 team_id: p.team_id ?? null,
                 avatar_id: p.avatar_id ?? null,
+                joined_at: p.joined_at,
                 ...(p.streak !== undefined ? { streak: p.streak } : {}),
                 ...(p.confidence_streak !== undefined ? { confidence_streak: p.confidence_streak } : {}),
               },
@@ -605,7 +616,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 
   function snapshotRanks() {
     const map = new Map<string, number>();
-    participants.forEach((p, i) => map.set(p.id, i + 1));
+    ranked.forEach((p) => map.set(p.id, p.rank));
     setPrevRanks(map);
   }
 
@@ -1276,7 +1287,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                 totalVotes={totalVotes}
                 roundNumber={currentIndex + 1}
                 totalRounds={totalRounds}
-                participants={participants}
+                participants={ranked}
                 prevRanks={prevRanks}
                 onNext={nextRound}
                 isLast={isLastRound}
@@ -1298,7 +1309,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                     </Link>
                   )}
                 </div>
-                <Podium participants={participants} />
+                <Podium participants={ranked} />
                 <FinalReview questions={questions} orderedIds={orderedIds} />
                 {resultsError === "not_authorized" ? (
                   <div className="border border-border p-4 rounded-md bg-background/40 text-center">
@@ -1341,7 +1352,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                 {participants.length === 0 && (
                   <p className="text-foreground/40 text-xs font-mono">No players yet</p>
                 )}
-                {participants.map((p, i) => {
+                {ranked.map((p) => {
                   const team = teams.find((t) => t.id === p.team_id);
                   return (
                     <div
@@ -1349,7 +1360,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                       className="flex items-center gap-2 py-1.5 px-2 bg-background/40"
                     >
                       <span className="font-mono text-xs text-foreground/40 w-6">
-                        {String(i + 1).padStart(2, "0")}
+                        {String(p.rank).padStart(2, "0")}
                       </span>
                       <PlayerAvatar avatarId={p.avatar_id} seed={p.id} size={22} />
                       {team && <span className="size-2.5" style={{ background: team.color }} />}

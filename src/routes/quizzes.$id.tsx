@@ -9,6 +9,7 @@ import { MapPicker } from "@/components/MapPicker";
 import { AiQuestionBuilderPanel } from "@/components/quiz/AiQuestionBuilderPanel";
 import { QuickPasteImportPanel } from "@/components/quiz/QuickPasteImportPanel";
 import { SendQuestionsDialog } from "@/components/quiz/send-questions-dialog";
+import { ArenaSubmitCard } from "@/components/quiz/arena-submit-card";
 import type { GeoRegion } from "@/lib/question-registry";
 import {
   questionTypeHelpText,
@@ -1520,6 +1521,8 @@ function QuizEditor() {
             onDelete={deleteSection}
           />
         )}
+
+        <ArenaSubmitCard quizId={id} />
 
         <div className="border-t border-border pt-8 space-y-4">
           <div className="flex items-end justify-between flex-wrap gap-2">
