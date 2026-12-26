@@ -92,7 +92,10 @@ function Landing() {
 
       <main>
         <section className="island-hero">
-          <img src="/island.webp" className="island-scene" alt="" fetchPriority="high" />
+          <picture className="contents">
+            <source media="(orientation: portrait)" srcSet="/island-mobile.webp" />
+            <img src="/island.webp" className="island-scene" alt="" fetchPriority="high" />
+          </picture>
           <div className="island-join">
             <h1>
               Ready to <span>play?</span>
