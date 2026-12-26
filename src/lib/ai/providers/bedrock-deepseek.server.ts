@@ -4,13 +4,14 @@
 //
 // Current production default. V3.2 (BedrockDeepSeekV3Provider) remains
 // available as an opt-in — set BRAINBOLT_AI_PROVIDER=bedrock-deepseek-v3
-// and BRAINBOLT_AI_MODEL=us.deepseek.v3.2:0 to switch.
+// and BRAINBOLT_AI_MODEL=deepseek.v3.2 to switch.
 //
 // Server-only. The .server.ts suffix prevents Vite from bundling this into
 // the client. AWS_* env vars are read inside the class methods — never at
 // module scope — because Cloudflare Workers / Vercel serverless bind env
 // per-request.
 
+import { bedrockRegion } from "./bedrock-config.server";
 import type { AiProvider, AiPrompt, AiRawResponse } from "@/lib/ai/types";
 import { stripReasoning } from "@/lib/ai/prompts";
 import { getPricingForModel } from "@/lib/ai/cost-table";
@@ -69,10 +70,7 @@ export class BedrockDeepSeekProvider implements AiProvider {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private async getClient(): Promise<any> {
     if (this.client) return this.client;
-    const region = process.env.AWS_REGION;
-    if (!region) {
-      throw new Error("BedrockDeepSeekProvider: AWS_REGION is not set");
-    }
+    const region = bedrockRegion();
     const mod = await import("@aws-sdk/client-bedrock-runtime");
     // SDK reads AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY from env automatically.
     this.client = new mod.BedrockRuntimeClient({ region });
@@ -126,7 +124,7 @@ export class BedrockDeepSeekProvider implements AiProvider {
       if (name === "TimeoutError" || msg.includes("timeout") || msg.includes("aborted")) {
         throw makeProviderError("provider_timeout", e);
       }
-      if (msg.includes("throttl") || msg.includes("rate")) {
+      if (msg.includes("throttl") || msg.includes("rate limit")) {
         throw makeProviderError("provider_rate_limited", e);
       }
       if (msg.includes("modelstreamerror") || msg.includes("modelnotready")) {
@@ -189,12 +187,12 @@ function makeProviderError(
   // Log internally with full context, but only return the taxonomy code.
   console.error(`[ai/bedrock-deepseek] ${code}`, {
     model: DEEPSEEK_R1_MODEL,
-    cause: cause instanceof Error ? { name: cause.name, message: cause.message } : cause,
+    cause: cause instanceof Error ? cause.name : "unknown",
   });
   // Re-throw as a marker so the service layer can map to AiError. We
   // deliberately do not subclass Error here to keep the public surface
   // tight — the service layer knows the code from a typed sentinel.
-  const e = new Error(code) as Error & { aiCode?: string };
+  const e = new Error(code, { cause }) as Error & { aiCode?: string };
   e.aiCode = code;
   return e;
 }
