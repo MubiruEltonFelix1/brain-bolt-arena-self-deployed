@@ -7,6 +7,7 @@
 //   * From a Topic — topic text + brief config → AI topic prep → /create/$jobId
 //   * From Material — direct signed upload + validation → /create/$jobId
 
+import { Sparkles, Plus, ClipboardPaste, FileSpreadsheet } from "lucide-react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -59,51 +60,20 @@ const DEFAULT_BRIEF: Brief = {
   instructions: "",
 };
 
-const SOURCE_CARDS: Array<{
-  id: SourceId;
-  label: string;
-  badge: string;
-  description: string;
-  icon: string;
-}> = [
-  {
-    id: "blank",
-    label: "Blank Quiz",
-    badge: "Fastest manual",
-    description: "Pick a title, default timer, and layout — jump straight into the editor.",
-    icon: "📝",
-  },
-  {
-    id: "paste",
-    label: "Quick Paste",
-    badge: "Sheets / Text",
-    description: "Paste rows from Google Sheets, Excel, or plain-text Q&A to build in seconds.",
-    icon: "📋",
-  },
-  {
-    id: "topic",
-    label: "From a Topic",
-    badge: "AI draft",
-    description: "Describe a topic and difficulty. Brain Bolt AI drafts questions for review.",
-    icon: "💡",
-  },
-  {
-    id: "material",
-    label: "From Material",
-    badge: "PDF / Image",
-    description: "Upload a PDF or slide image directly. Brain Bolt reads it and drafts questions.",
-    icon: "📄",
-  },
-];
-
 const ALL_TYPES = ["mcq", "true_false", "number", "type", "ordering", "feedback", "map_pin"];
 const TIME_PRESETS = [10, 15, 20, 30, 45];
 const COUNT_PRESETS = [5, 10, 15, 20];
 const TOPIC_CHIPS = [
-  { label: "Cybersecurity Basics", topic: "Phishing awareness, strong passwords, and MFA best practices" },
+  {
+    label: "Cybersecurity Basics",
+    topic: "Phishing awareness, strong passwords, and MFA best practices",
+  },
   { label: "World Geography", topic: "World capitals, famous landmarks, and physical geography" },
   { label: "Science & Tech", topic: "Space exploration, computing history, and everyday physics" },
-  { label: "Team Onboarding", topic: "Remote collaboration, agile ceremonies, and communication norms" },
+  {
+    label: "Team Onboarding",
+    topic: "Remote collaboration, agile ceremonies, and communication norms",
+  },
 ];
 const ACCEPTED_MATERIAL_EXTS = [".pdf", ".png", ".jpg", ".jpeg", ".webp"];
 
@@ -117,6 +87,7 @@ function CreateQuiz() {
   const { user } = useAuthUser();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [csvMode, setCsvMode] = useState(false);
   const [source, setSource] = useState<SourceId | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -197,7 +168,10 @@ function CreateQuiz() {
     const { quizId, error } = await createQuizFromTemplate(user.id, template);
     setTemplateBusyId(null);
     if (error || !quizId) {
-      toastError(error, { context: "create quiz from template", fallback: "Couldn't create quiz." });
+      toastError(error, {
+        context: "create quiz from template",
+        fallback: "Couldn't create quiz.",
+      });
       return;
     }
     toast.success(`"${template.name}" ready`);
@@ -245,7 +219,11 @@ function CreateQuiz() {
       }
 
       setDialogOpen(false);
-      navigate({ to: "/quizzes/$id", params: { id: data.id } });
+      navigate({
+        to: "/quizzes/$id",
+        params: { id: data.id },
+        hash: csvMode ? "import-csv" : undefined,
+      });
     } catch (err) {
       console.error("[create/blank] failed", err);
       setUploadError("Couldn't create the quiz. Try again.");
@@ -414,7 +392,9 @@ function CreateQuiz() {
           invalid_state: "This upload was already processed. Start a new preparation.",
           download_failed: "Couldn't read the uploaded file from storage. Try again.",
         };
-        setUploadError(confirmErrors[confirmed.error] ?? "Couldn't validate the upload. Try again.");
+        setUploadError(
+          confirmErrors[confirmed.error] ?? "Couldn't validate the upload. Try again.",
+        );
         return;
       }
 
@@ -431,114 +411,131 @@ function CreateQuiz() {
 
   return (
     <HostShell title="Create a Quiz">
-      <div className="max-w-4xl mx-auto px-6 py-10 space-y-10">
-        <div className="flex items-end justify-between gap-4 flex-wrap">
-          <div>
-            <Link
-              to="/dashboard"
-              className="font-mono text-xs uppercase text-foreground/50 hover:text-volt"
+      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-8 space-y-5">
+        <header className="flex items-center justify-between">
+          <h1 className="font-display italic uppercase text-4xl sm:text-5xl">
+            Create a quiz<span className="text-volt">.</span>
+          </h1>
+          <Link to="/dashboard" className="text-sm text-foreground/70 hover:text-volt">
+            My quizzes ↗
+          </Link>
+        </header>
+        <section className="relative isolate overflow-hidden rounded-3xl border border-white/15 bg-linear-to-br from-[#201737] via-[#42287f] to-[#7964ff] p-5 sm:p-8">
+          <img
+            src="/studio-planet.svg"
+            alt=""
+            className="absolute -z-10 right-0 top-0 h-full w-[36%] hidden md:block"
+          />
+          <div className="md:w-[65%] space-y-4">
+            <p className="flex items-center gap-2 text-volt text-xs uppercase tracking-widest">
+              <Sparkles size={16} /> AI assistant
+            </p>
+            <h2 className="text-2xl font-bold">What’s your quiz about?</h2>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setSource("topic");
+              }}
+              className="flex flex-col sm:flex-row rounded-2xl p-2 bg-black/70 gap-2"
             >
-              ← Back to dashboard
-            </Link>
-            <p className="font-mono text-xs uppercase tracking-widest text-volt mt-4">
-              ✦ Fast quiz setup
-            </p>
-            <h1 className="font-display text-5xl italic uppercase mt-1">Create a quiz</h1>
-            <p className="mt-2 text-foreground/60">
-              Start from a ready-made template in one click, paste questions straight from a
-              spreadsheet, or let AI draft from a topic or PDF.
-            </p>
+              <input
+                aria-label="Quiz topic"
+                className="p-3 min-w-0 flex-1"
+                placeholder="Try “Planets of the solar system”"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+              />
+              <button className="rounded-xl bg-volt text-black px-5 py-3 font-bold text-sm">
+                Generate quiz →
+              </button>
+            </form>
+            <div className="flex flex-wrap gap-2 text-xs font-semibold [&>*]:rounded-lg [&>*]:bg-black/35 [&>*]:p-2 [&>select>option]:bg-card">
+              <button onClick={() => setSource("material")}>＋ Add material</button>
+              <select
+                aria-label="Question count"
+                value={brief.questionCount}
+                onChange={(e) => updateBrief({ questionCount: Number(e.target.value) })}
+              >
+                {COUNT_PRESETS.map((n) => (
+                  <option key={n} value={n}>
+                    {n} questions
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Difficulty"
+                value={brief.difficulty}
+                onChange={(e) => updateBrief({ difficulty: e.target.value as Difficulty })}
+              >
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+            </div>
           </div>
+        </section>
+        <div className="grid sm:grid-cols-3 gap-3">
+          {(
+            [
+              ["blank", Plus, "Blank quiz", "Start from scratch", "text-volt"],
+              [
+                "paste",
+                ClipboardPaste,
+                "Quick paste",
+                "Bring your own questions",
+                "text-violet-300",
+              ],
+              ["csv", FileSpreadsheet, "Import CSV", "Use a spreadsheet", "text-teal-300"],
+            ] as const
+          ).map(([key, Icon, title, hint, color]) => (
+            <button
+              key={key}
+              onClick={() => {
+                setCsvMode(key === "csv");
+                setSeedStarterQuestion(key !== "csv");
+                setSource(key === "paste" ? "paste" : "blank");
+              }}
+              className="flex items-center gap-3 text-left rounded-2xl border border-border bg-card hover:border-volt p-4 lg:p-6"
+            >
+              <Icon className={`size-11 shrink-0 rounded-xl bg-current/10 p-3 ${color}`} />
+              <span className="flex-1 font-bold text-sm">
+                {title}
+                <span className="block text-xs font-normal text-foreground/60 mt-1">{hint}</span>
+              </span>
+              ↗
+            </button>
+          ))}
         </div>
-
-        {/* 00 · 1-Click Starter Templates */}
-        <section className="border border-border bg-card/40 p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <p className="font-mono text-[10px] uppercase tracking-widest text-volt">
-              00 · Quick Start Templates (1 click)
-            </p>
-            <span className="font-mono text-[10px] uppercase text-foreground/40">
-              Pre-built &amp; editable
-            </span>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {STARTER_TEMPLATES.map((t) => {
-              const busy = templateBusyId === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  disabled={templateBusyId !== null}
-                  onClick={() => void launchTemplate(t)}
-                  className="text-left border border-border bg-card p-4 hover:border-volt transition-colors flex flex-col justify-between gap-3 disabled:opacity-50"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] uppercase px-2 py-0.5 border border-volt/30 bg-volt/10 text-volt">
-                        {t.tag}
-                      </span>
-                      <span className="font-mono text-[10px] uppercase text-foreground/50">
-                        {t.durationLabel}
-                      </span>
-                    </div>
-                    <p className="font-display text-xl italic uppercase">{t.name}</p>
-                    <p className="text-xs text-foreground/60 leading-snug">{t.description}</p>
-                  </div>
-                  <span className="font-mono text-[11px] uppercase text-volt">
-                    {busy ? "Creating..." : "Use template →"}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* 01 · Custom Source Selection */}
-        <section className="border border-border bg-card/40 p-6 space-y-4">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
-            01 · Build from scratch, paste, or AI
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {SOURCE_CARDS.map((s) => {
-              const selected = source === s.id;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setSource(s.id)}
-                  className={`flex items-start gap-4 p-5 border text-left transition-colors ${
-                    selected
-                      ? "border-volt bg-volt/5"
-                      : "border-border bg-card hover:border-volt/60"
-                  }`}
-                >
-                  <div className="size-12 shrink-0 grid place-items-center bg-background/50 border border-border">
-                    <span className="text-xl">{s.icon}</span>
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-display text-xl italic uppercase text-foreground">
-                        {s.label}
-                      </p>
-                      <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 border border-border text-foreground/60">
-                        {s.badge}
-                      </span>
-                    </div>
-                    <p className="text-xs text-foreground/60 leading-snug">{s.description}</p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-          <p className="font-mono text-[10px] uppercase text-foreground/40">
-            Question Bank reuse is coming soon. Meanwhile, duplicate any existing quiz from your{" "}
-            <Link to="/dashboard" className="text-volt hover:underline">
-              dashboard
-            </Link>
-            .
-          </p>
-        </section>
-
+        <h2 className="pt-4 text-xl font-bold">Start with a template</h2>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {STARTER_TEMPLATES.map((t, i) => (
+            <button
+              key={t.id}
+              title={t.description}
+              disabled={templateBusyId !== null}
+              onClick={() => void launchTemplate(t)}
+              className="rounded-2xl border border-border overflow-hidden bg-card text-left hover:border-volt disabled:opacity-60"
+            >
+              <div
+                className={`relative isolate flex items-end p-4 min-h-36 ${["bg-blue-600", "bg-rose-700", "bg-teal-700", "bg-fuchsia-700"][i]}`}
+              >
+                <img
+                  alt=""
+                  src={`/arena/photos/${["nature", "books", "city", "tech"][i]}.webp`}
+                  className="absolute inset-0 size-full object-cover mix-blend-luminosity opacity-70 -z-20"
+                />
+                <div className="absolute inset-0 bg-linear-to-t from-black/85 to-transparent -z-10" />
+                <span className="font-display italic uppercase text-xl sm:text-2xl">
+                  {templateBusyId === t.id ? "Creating…" : t.name}
+                </span>
+              </div>
+              <div className="flex flex-wrap justify-between p-3 text-xs text-foreground/75">
+                {t.tag}
+                <span>{t.durationLabel}</span>
+              </div>
+            </button>
+          ))}
+        </div>
         {/* Step 2: Source-tailored Dialog */}
         <Dialog
           open={dialogOpen}
@@ -554,7 +551,9 @@ function CreateQuiz() {
             <DialogHeader>
               <DialogTitle>
                 {source === "blank"
-                  ? "New Blank Quiz"
+                  ? csvMode
+                    ? "Import CSV"
+                    : "New Blank Quiz"
                   : source === "paste"
                     ? "Quick Paste Quiz"
                     : source === "topic"
@@ -563,7 +562,9 @@ function CreateQuiz() {
               </DialogTitle>
               <DialogDescription>
                 {source === "blank"
-                  ? "Set the basics and jump straight into editing questions."
+                  ? csvMode
+                    ? "Create an empty quiz, then choose Import CSV in question tools."
+                    : "Set the basics and jump straight into editing questions."
                   : source === "paste"
                     ? "Paste questions from Google Sheets, Excel, Notion, or plain text."
                     : source === "topic"
@@ -657,17 +658,19 @@ function CreateQuiz() {
                     </div>
                   </div>
 
-                  <label className="flex items-center gap-2 border border-border bg-background/40 p-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={seedStarterQuestion}
-                      onChange={(e) => setSeedStarterQuestion(e.target.checked)}
-                      className="accent-volt"
-                    />
-                    <span className="font-mono text-xs text-foreground/80">
-                      Pre-create Question 1 so I can start typing immediately
-                    </span>
-                  </label>
+                  {!csvMode && (
+                    <label className="flex items-center gap-2 border border-border bg-background/40 p-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={seedStarterQuestion}
+                        onChange={(e) => setSeedStarterQuestion(e.target.checked)}
+                        className="accent-volt"
+                      />
+                      <span className="font-mono text-xs text-foreground/80">
+                        Pre-create Question 1 so I can start typing immediately
+                      </span>
+                    </label>
+                  )}
                 </form>
               )}
 
@@ -936,8 +939,8 @@ function CreateQuiz() {
                       <p className="font-mono text-xs uppercase text-cyan-jolt">{uploadStage}</p>
                     )}
                     <p className="font-mono text-[10px] text-foreground/50">
-                      After upload, you&apos;ll pick pages and configure difficulty on the preparation
-                      screen.
+                      After upload, you&apos;ll pick pages and configure difficulty on the
+                      preparation screen.
                     </p>
                   </div>
                 </div>
@@ -973,7 +976,10 @@ function CreateQuiz() {
                   type="button"
                   onClick={startQuickPasteQuiz}
                   disabled={
-                    creating || !brief.title.trim() || !parsedPaste || parsedPaste.questions.length === 0
+                    creating ||
+                    !brief.title.trim() ||
+                    !parsedPaste ||
+                    parsedPaste.questions.length === 0
                   }
                   className="bg-volt text-background font-display text-sm uppercase px-6 py-3 skew-cta disabled:opacity-40 disabled:cursor-not-allowed"
                 >

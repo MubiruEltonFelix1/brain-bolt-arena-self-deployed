@@ -1,4 +1,12 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { createFileRoute, useLocation, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { HostShell } from "@/components/host-shell";
@@ -14,7 +22,6 @@ import type { GeoRegion } from "@/lib/question-registry";
 import {
   questionTypeHelpText,
   questionTypeLabel,
-  questionTypeListLabel,
   questionTypeOptions,
 } from "@/lib/question-presentation";
 import type { CountryRegion } from "@/lib/geo/country-regions";
@@ -247,13 +254,20 @@ function QuizEditor() {
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   // "Send to a host": tick questions (or whole sections), then send copies.
   const [selecting, setSelecting] = useState(false);
+
+  const hash = useLocation({ select: (location) => location.hash });
+  const [activeId, setActiveId] = useState<string>();
+  const [listMode, setListMode] = useState(false);
+  const focused = !listMode && !selecting;
+  const active = questions.find((q) => q.id === activeId) ?? questions[0];
+  const currentIndex = questions.indexOf(active);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [sendOpen, setSendOpen] = useState(false);
   function toggleSelected(ids: string[], on?: boolean) {
     setSelectedIds((prev) => {
       const next = new Set(prev);
       const add = on ?? !ids.every((x) => next.has(x));
-      for (const x of ids) (add ? next.add(x) : next.delete(x));
+      for (const x of ids) add ? next.add(x) : next.delete(x);
       return next;
     });
   }
@@ -394,6 +408,12 @@ function QuizEditor() {
     setQuiz({ ...quiz!, ...patch });
   }
 
+  function appendImported(rows: unknown[]) {
+    const imported = rows as Question[];
+    setQuestions((prev) => [...prev, ...imported]);
+    if (imported.length) setActiveId(imported[0].id);
+  }
+
   async function addQuestion() {
     const position = questions.length;
     const { data, error } = await supabase
@@ -417,7 +437,10 @@ function QuizEditor() {
         context: "add question",
         fallback: "Could not add the question.",
       });
-    setQuestions([...questions, data as Question]);
+
+    setQuestions((prev) => [...prev, data as Question]);
+    jumpToQuestion(data.id);
+    setListMode(false);
   }
 
   async function updateQuestion(qid: string, patch: Partial<Question>) {
@@ -1383,8 +1406,7 @@ function QuizEditor() {
   // `!== false` (not truthiness) so a row that somehow lacks the flag reads as
   // included — same default the host console, MCP and the DB column use.
   const excludedCount = questions.filter((q) => q.is_playable === false).length;
-  const allCollapsed =
-    questions.length > 0 && questions.every((q) => collapsedIds.has(q.id));
+  const allCollapsed = questions.length > 0 && questions.every((q) => collapsedIds.has(q.id));
 
   function toggleCollapsed(qid: string) {
     setCollapsedIds((prev) => {
@@ -1396,10 +1418,12 @@ function QuizEditor() {
   }
 
   function setAllCollapsed(collapse: boolean) {
+    setListMode(true);
     setCollapsedIds(collapse ? new Set(questions.map((q) => q.id)) : new Set());
   }
 
   function jumpToQuestion(qid: string) {
+    setActiveId(qid);
     setCollapsedIds((prev) => {
       if (!prev.has(qid)) return prev;
       const next = new Set(prev);
@@ -1408,6 +1432,9 @@ function QuizEditor() {
     });
     if (typeof document !== "undefined") {
       requestAnimationFrame(() => {
+        document
+          .getElementById(`rail-${qid}`)
+          ?.scrollIntoView({ inline: "nearest", block: "nearest" });
         document.getElementById(`question-${qid}`)?.scrollIntoView({
           behavior: "smooth",
           block: "start",
@@ -1418,236 +1445,250 @@ function QuizEditor() {
 
   return (
     <HostShell title="Editor">
-      <div className="max-w-3xl mx-auto px-6 py-10 space-y-8">
-        <Link
-          to="/dashboard"
-          className="font-mono text-xs uppercase text-foreground/60 hover:text-volt"
-        >
-          ← Back
-        </Link>
-
-        <div className="space-y-4">
+      <div className="max-w-[1560px] mx-auto px-3 sm:px-6 py-4 space-y-4">
+        <header className="flex items-center gap-3 border-b border-border pb-3">
+          <Link to="/dashboard" aria-label="Back to my quizzes" className="text-xl hover:text-volt">
+            ←
+          </Link>
           <input
             value={quiz.title}
             onChange={(e) => setQuiz({ ...quiz, title: e.target.value })}
             onBlur={() => saveQuiz({ title: quiz.title })}
-            className="w-full bg-transparent font-display text-4xl italic uppercase focus:outline-none border-b border-border focus:border-volt py-2"
+            aria-label="Quiz title"
+            className="min-w-0 flex-1 text-lg font-bold focus:outline-volt p-1"
           />
-          <textarea
-            placeholder="DESCRIPTION (OPTIONAL)"
-            value={quiz.description ?? ""}
-            onChange={(e) => setQuiz({ ...quiz, description: e.target.value })}
-            onBlur={() => saveQuiz({ description: quiz.description })}
-            className="w-full bg-card border border-border p-3 font-sans text-sm focus:outline-none focus:border-volt"
-            rows={2}
-          />
-          <div className="flex items-center gap-3">
-            <label className="font-mono text-xs uppercase text-foreground/60">
-              Default time/round
-            </label>
-            <input
-              type="number"
-              min={5}
-              max={120}
-              value={quiz.time_per_question}
-              onChange={(e) =>
-                setQuiz({ ...quiz, time_per_question: parseInt(e.target.value) || 20 })
-              }
-              onBlur={() => saveQuiz({ time_per_question: quiz.time_per_question })}
-              className="w-20 bg-card border border-border p-2 font-mono text-sm text-center focus:outline-none focus:border-volt"
-            />
-            <span className="font-mono text-xs text-foreground/40">sec</span>
-            {saving && <span className="font-mono text-xs text-foreground/40">saving...</span>}
-          </div>
-        </div>
-
-        {/* Quiz flow — the only switch that turns sections on at all. */}
-        <div className="border border-border bg-card p-5 space-y-3">
-          <div className="flex items-end justify-between gap-3 flex-wrap">
-            <div className="min-w-0">
-              <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
-                Quiz flow
-              </p>
-              <p className="text-sm text-foreground/70 mt-1">
-                {categorized
-                  ? "Questions are grouped into named, ordered sections."
-                  : "Questions play in one continuous order. This is the default."}
-              </p>
-            </div>
-            <div className="flex gap-2 flex-wrap" role="group" aria-label="Quiz flow">
-              <button
-                type="button"
-                onClick={() => setFlow("flat")}
-                aria-pressed={!categorized}
-                className={`font-mono text-[11px] uppercase px-3 py-2 border ${
-                  !categorized
-                    ? "border-volt bg-volt/10 text-volt"
-                    : "border-border text-foreground/60 hover:border-volt/60"
-                }`}
-              >
-                Standard quiz
-              </button>
-              <button
-                type="button"
-                onClick={() => setFlow("categorized")}
-                aria-pressed={categorized}
-                className={`font-mono text-[11px] uppercase px-3 py-2 border ${
-                  categorized
-                    ? "border-volt bg-volt/10 text-volt"
-                    : "border-border text-foreground/60 hover:border-volt/60"
-                }`}
-              >
-                Categorized quiz
-              </button>
-            </div>
-          </div>
-          {!categorized && sections.length > 0 && (
-            <p className="font-mono text-[10px] text-foreground/40">
-              {sections.length} saved section{sections.length === 1 ? "" : "s"} are kept and hidden
-              while this quiz is standard. Switching back restores them.
-            </p>
-          )}
-        </div>
-
-        {categorized && (
-          <SectionManager
-            sections={orderedSections}
-            questions={questions}
-            sectionsError={sectionsError}
-            validation={sectionValidation}
-            onAdd={addSection}
-            onRename={renameSection}
-            onMove={moveSection}
-            onDelete={deleteSection}
-          />
-        )}
-
-        <ArenaSubmitCard quizId={id} />
-
-        <div className="border-t border-border pt-8 space-y-4">
-          <div className="flex items-end justify-between flex-wrap gap-2">
-            <h2 className="font-display text-2xl italic uppercase">
-              Questions · {questions.length}
-              {excludedCount > 0 && (
-                <span className="text-foreground/40">
-                  {" "}
-                  · {questions.length - excludedCount} ready to play
-                </span>
-              )}
-            </h2>
-            <div className="flex gap-2 flex-wrap">
-              <button
-                onClick={downloadTemplate}
-                className="border border-border px-3 py-2.5 font-mono text-xs uppercase hover:border-volt hover:text-volt"
-              >
-                Template
-              </button>
-              <CsvButton onImport={importCsv} />
-              <button
-                type="button"
-                onClick={() => setPasteOpen((v) => !v)}
-                className={`border px-3 py-2.5 font-mono text-xs uppercase transition-colors ${
-                  pasteOpen
-                    ? "border-cyan-jolt text-cyan-jolt bg-cyan-jolt/15"
-                    : "border-border hover:border-volt hover:text-volt"
-                }`}
-              >
-                Quick Paste
-              </button>
-              {questions.length > 0 && (
-                <button
-                  onClick={exportCsv}
-                  title={
-                    categorized
-                      ? "Download these questions as CSV, including their section names"
-                      : "Download these questions as CSV"
+          {active && <QuestionPreview question={active} />}
+          <Link
+            className="bg-volt text-black rounded-lg py-2 px-4 font-bold text-sm"
+            to="/dashboard"
+          >
+            Done ✓
+          </Link>
+        </header>
+        <div className="space-y-3">
+          <details className="studio-tools">
+            <summary>Quiz settings &amp; sections</summary>
+            <div className="space-y-4">
+              <textarea
+                placeholder="DESCRIPTION (OPTIONAL)"
+                value={quiz.description ?? ""}
+                onChange={(e) => setQuiz({ ...quiz, description: e.target.value })}
+                onBlur={() => saveQuiz({ description: quiz.description })}
+                className="w-full bg-card border border-border p-3 font-sans text-sm focus:outline-none focus:border-volt"
+                rows={2}
+              />
+              <div className="flex items-center gap-3">
+                <label className="font-mono text-xs uppercase text-foreground/60">
+                  Default time/round
+                </label>
+                <input
+                  type="number"
+                  min={5}
+                  max={120}
+                  value={quiz.time_per_question}
+                  onChange={(e) =>
+                    setQuiz({ ...quiz, time_per_question: parseInt(e.target.value) || 20 })
                   }
+                  onBlur={() => saveQuiz({ time_per_question: quiz.time_per_question })}
+                  className="w-20 bg-card border border-border p-2 font-mono text-sm text-center focus:outline-none focus:border-volt"
+                />
+                <span className="font-mono text-xs text-foreground/40">sec</span>
+                {saving && <span className="font-mono text-xs text-foreground/40">saving...</span>}
+              </div>
+            </div>
+
+            {/* Quiz flow — the only switch that turns sections on at all. */}
+            <div className="border border-border bg-card p-5 space-y-3">
+              <div className="flex items-end justify-between gap-3 flex-wrap">
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
+                    Quiz flow
+                  </p>
+                  <p className="text-sm text-foreground/70 mt-1">
+                    {categorized
+                      ? "Questions are grouped into named, ordered sections."
+                      : "Questions play in one continuous order. This is the default."}
+                  </p>
+                </div>
+                <div className="flex gap-2 flex-wrap" role="group" aria-label="Quiz flow">
+                  <button
+                    type="button"
+                    onClick={() => setFlow("flat")}
+                    aria-pressed={!categorized}
+                    className={`font-mono text-[11px] uppercase px-3 py-2 border ${
+                      !categorized
+                        ? "border-volt bg-volt/10 text-volt"
+                        : "border-border text-foreground/60 hover:border-volt/60"
+                    }`}
+                  >
+                    Standard quiz
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFlow("categorized")}
+                    aria-pressed={categorized}
+                    className={`font-mono text-[11px] uppercase px-3 py-2 border ${
+                      categorized
+                        ? "border-volt bg-volt/10 text-volt"
+                        : "border-border text-foreground/60 hover:border-volt/60"
+                    }`}
+                  >
+                    Categorized quiz
+                  </button>
+                </div>
+              </div>
+              {!categorized && sections.length > 0 && (
+                <p className="font-mono text-[10px] text-foreground/40">
+                  {sections.length} saved section{sections.length === 1 ? "" : "s"} are kept and
+                  hidden while this quiz is standard. Switching back restores them.
+                </p>
+              )}
+            </div>
+
+            {categorized && (
+              <SectionManager
+                sections={orderedSections}
+                questions={questions}
+                sectionsError={sectionsError}
+                validation={sectionValidation}
+                onAdd={addSection}
+                onRename={renameSection}
+                onMove={moveSection}
+                onDelete={deleteSection}
+              />
+            )}
+
+            <ArenaSubmitCard quizId={id} />
+            <div className="pt-8 border-t border-border">
+              <button
+                onClick={deleteQuiz}
+                className="font-mono text-xs uppercase text-pink-shock hover:underline"
+              >
+                Delete quiz
+              </button>
+            </div>
+          </details>
+          <details className="studio-tools" open={hash === "import-csv" || selecting || undefined}>
+            <summary>Question tools · CSV, paste, AI &amp; sharing</summary>
+            <div className="flex items-end justify-between flex-wrap gap-2">
+              <h2 className="font-display text-2xl italic uppercase">
+                Questions · {questions.length}
+                {excludedCount > 0 && (
+                  <span className="text-foreground/40">
+                    {" "}
+                    · {questions.length - excludedCount} ready to play
+                  </span>
+                )}
+              </h2>
+              <div className="flex gap-2 flex-wrap">
+                <button
+                  onClick={downloadTemplate}
                   className="border border-border px-3 py-2.5 font-mono text-xs uppercase hover:border-volt hover:text-volt"
                 >
-                  Export CSV
+                  Template
                 </button>
-              )}
-              {questions.length > 0 && (
+                <CsvButton onImport={importCsv} />
                 <button
                   type="button"
-                  onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
-                  aria-pressed={selecting}
+                  onClick={() => setPasteOpen((v) => !v)}
                   className={`border px-3 py-2.5 font-mono text-xs uppercase transition-colors ${
-                    selecting
-                      ? "border-volt text-volt bg-volt/15"
+                    pasteOpen
+                      ? "border-cyan-jolt text-cyan-jolt bg-cyan-jolt/15"
                       : "border-border hover:border-volt hover:text-volt"
                   }`}
                 >
-                  {selecting ? "Cancel send" : "Send to a host"}
+                  Quick Paste
                 </button>
-              )}
-              {questions.length > 0 && (
-                <>
+                {questions.length > 0 && (
+                  <button
+                    onClick={exportCsv}
+                    title={
+                      categorized
+                        ? "Download these questions as CSV, including their section names"
+                        : "Download these questions as CSV"
+                    }
+                    className="border border-border px-3 py-2.5 font-mono text-xs uppercase hover:border-volt hover:text-volt"
+                  >
+                    Export CSV
+                  </button>
+                )}
+                {questions.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setAllCollapsed(!allCollapsed)}
-                    title={allCollapsed ? "Expand all question cards" : "Collapse all question cards"}
-                    className="border border-border px-3 py-2.5 font-mono text-xs uppercase hover:border-volt hover:text-volt inline-flex items-center gap-1.5"
+                    onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+                    aria-pressed={selecting}
+                    className={`border px-3 py-2.5 font-mono text-xs uppercase transition-colors ${
+                      selecting
+                        ? "border-volt text-volt bg-volt/15"
+                        : "border-border hover:border-volt hover:text-volt"
+                    }`}
                   >
-                    {allCollapsed ? (
-                      <>
-                        <ChevronsUpDown className="size-3.5" />
-                        Expand all
-                      </>
-                    ) : (
-                      <>
-                        <ChevronsDownUp className="size-3.5" />
-                        Collapse all
-                      </>
-                    )}
+                    {selecting ? "Cancel send" : "Send to a host"}
                   </button>
-                  <button
-                    onClick={() => setAllPlayable(true)}
-                    disabled={excludedCount === 0}
-                    className="border border-border px-3 py-2.5 font-mono text-xs uppercase hover:border-volt hover:text-volt disabled:opacity-30 disabled:hover:border-border disabled:hover:text-foreground"
-                  >
-                    Include all
-                  </button>
-                  <button
-                    onClick={() => setAllPlayable(false)}
-                    className="border border-border px-3 py-2.5 font-mono text-xs uppercase hover:border-pink-shock hover:text-pink-shock"
-                  >
-                    Exclude all
-                  </button>
-                </>
-              )}
-              <button
-                onClick={addQuestion}
-                className="bg-volt text-background font-display text-base px-5 py-2.5 skew-cta"
-              >
-                + ADD
-              </button>
+                )}
+                {questions.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setAllCollapsed(!allCollapsed)}
+                      title={
+                        allCollapsed ? "Expand all question cards" : "Collapse all question cards"
+                      }
+                      className="border border-border px-3 py-2.5 font-mono text-xs uppercase hover:border-volt hover:text-volt inline-flex items-center gap-1.5"
+                    >
+                      {allCollapsed ? (
+                        <>
+                          <ChevronsUpDown className="size-3.5" />
+                          Expand all
+                        </>
+                      ) : (
+                        <>
+                          <ChevronsDownUp className="size-3.5" />
+                          Collapse all
+                        </>
+                      )}
+                    </button>
+                    <button
+                      onClick={() => setAllPlayable(true)}
+                      disabled={excludedCount === 0}
+                      className="border border-border px-3 py-2.5 font-mono text-xs uppercase hover:border-volt hover:text-volt disabled:opacity-30 disabled:hover:border-border disabled:hover:text-foreground"
+                    >
+                      Include all
+                    </button>
+                    <button
+                      onClick={() => setAllPlayable(false)}
+                      className="border border-border px-3 py-2.5 font-mono text-xs uppercase hover:border-pink-shock hover:text-pink-shock"
+                    >
+                      Exclude all
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
 
-          {pasteOpen && (
-            <QuickPasteImportPanel
+            {pasteOpen && (
+              <QuickPasteImportPanel
+                quizId={id}
+                startPosition={questions.length}
+                sections={categorized ? orderedSections : null}
+                onImported={(rows) => appendImported(rows)}
+                onClose={() => setPasteOpen(false)}
+              />
+            )}
+
+            <AiQuestionBuilderPanel
               quizId={id}
               startPosition={questions.length}
-              sections={categorized ? orderedSections : null}
-              onImported={(rows) => setQuestions([...questions, ...(rows as unknown as Question[])])}
-              onClose={() => setPasteOpen(false)}
+              currentQuestionCount={questions.length}
+              onInsert={(rows) => {
+                // The panel already inserted the rows via supabase and passed
+                // us the actual DB rows back. Append to local state so the
+                // existing per-question cards render them — they keep
+                // is_playable=false until the creator toggles per-question.
+                appendImported(rows);
+              }}
             />
-          )}
-
-          <AiQuestionBuilderPanel
-            quizId={id}
-            startPosition={questions.length}
-            currentQuestionCount={questions.length}
-            onInsert={(rows) => {
-              // The panel already inserted the rows via supabase and passed
-              // us the actual DB rows back. Append to local state so the
-              // existing per-question cards render them — they keep
-              // is_playable=false until the creator toggles per-question.
-              setQuestions([...questions, ...(rows as unknown as Question[])]);
-            }}
-          />
-
+          </details>
           {csvErrors.length > 0 && (
             <div className="border border-pink-shock/40 bg-pink-shock/5 p-4 space-y-1">
               <p className="font-mono text-xs uppercase text-pink-shock mb-2">
@@ -1669,234 +1710,259 @@ function QuizEditor() {
             </div>
           )}
 
-          {questions.length >= 4 && (
-            <div className="flex items-center gap-1.5 flex-wrap border border-border bg-card/40 px-3 py-2">
-              <span className="font-mono text-[10px] uppercase text-foreground/40 mr-1">
-                Jump
-              </span>
-              {questions.map((q, idx) => {
-                const isExcluded = q.is_playable === false;
-                const isCollapsed = collapsedIds.has(q.id);
-                return (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => jumpToQuestion(q.id)}
-                    title={q.text || `Question ${idx + 1}`}
-                    className={`font-mono text-[10px] px-2 py-1 border transition-colors ${
-                      isExcluded
-                        ? "border-pink-shock/30 text-pink-shock/70 hover:border-pink-shock"
-                        : isCollapsed
-                          ? "border-border text-foreground/50 hover:border-volt hover:text-volt"
-                          : "border-volt/30 bg-volt/10 text-volt hover:border-volt"
-                    }`}
-                  >
-                    {String(idx + 1).padStart(2, "0")}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <div className="space-y-3">
-            {(() => {
-              // One card renderer shared by both layouts so the flat view stays
-              // byte-identical to what it was before Phase 12.
-              const renderCard = (q: Question) => {
-                const i = questions.findIndex((x) => x.id === q.id);
-                const card = (
-                  <QuestionEditor
-                    key={q.id}
-                    index={i < 0 ? 0 : i}
-                    total={questions.length}
-                    question={q}
-                    quizDefaultTime={quiz.time_per_question}
-                    sections={categorized ? orderedSections : null}
-                    collapsed={collapsedIds.has(q.id)}
-                    onToggleCollapse={() => toggleCollapsed(q.id)}
-                    onAssignSection={(sectionId) => assignQuestionToSection(q.id, sectionId)}
-                    onChange={(patch) => updateQuestion(q.id, patch)}
-                    onDelete={() => deleteQuestion(q.id)}
-                    onMove={(dir) => moveQuestion(q.id, dir)}
-                  />
-                );
-                if (!selecting) return card;
-                return (
-                  <div key={q.id} className="flex items-start gap-1">
-                    <label className="mt-2 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.has(q.id)}
-                        onChange={() => toggleSelected([q.id])}
-                        aria-label={`Select question ${i + 1}`}
-                        className="size-5 accent-volt"
-                      />
-                    </label>
-                    <div className="min-w-0 flex-1">{card}</div>
-                  </div>
-                );
-              };
-
-              if (!categorized) return questions.map(renderCard);
-
-              // Categorized: sections in rank order, each with its questions in
-              // their existing global `position` order, then an explicit
-              // "Ungrouped" bucket. Ordering inside a section is the question's
-              // own position, so the ▲/▼ controls keep working unchanged.
-              const grouping = groupQuestions(orderedSections, questions);
-              const renderGroupHeader = (
-                label: string,
-                count: number,
-                tone: "volt" | "shock",
-                ids: string[] = [],
-              ) => {
-                const allOn = ids.length > 0 && ids.every((x) => selectedIds.has(x));
-                return (
-                  <div
-                    className={`flex items-baseline justify-between gap-2 border-b pb-2 ${
-                      tone === "volt" ? "border-volt/30" : "border-pink-shock/40"
-                    }`}
-                  >
-                    <p
-                      className={`font-mono text-[11px] uppercase tracking-widest ${
-                        tone === "volt" ? "text-volt" : "text-pink-shock"
-                      }`}
-                    >
-                      {label}
-                    </p>
-                    <span className="flex items-baseline gap-3">
-                      {selecting && ids.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => toggleSelected(ids, !allOn)}
-                          className="font-mono text-[10px] uppercase text-volt hover:underline"
-                        >
-                          {allOn ? "Clear section" : "Select section"}
-                        </button>
-                      )}
-                      <span className="font-mono text-[10px] text-foreground/40">
-                        {count} question{count === 1 ? "" : "s"}
-                      </span>
-                    </span>
-                  </div>
-                );
-              };
-              return (
-                <div className="space-y-7">
-                  {grouping.buckets.map((bucket) => {
-                    const section = bucket.section!;
-                    return (
-                      <div key={section.id} className="space-y-3">
-                        {renderGroupHeader(
-                          normalizeSectionTitle(section.title) || "Untitled section",
-                          bucket.questions.length,
-                          "volt",
-                          bucket.questions.map((q) => q.id),
-                        )}
-                        {bucket.questions.length === 0 ? (
-                          <p className="border border-dashed border-border px-3 py-4 font-mono text-[11px] text-foreground/40">
-                            No questions in this section yet. Move one in with its “Section”
-                            dropdown — an empty section is skipped during play.
-                          </p>
-                        ) : (
-                          bucket.questions.map(renderCard)
-                        )}
-                      </div>
-                    );
-                  })}
-                  {grouping.ungrouped && (
-                    <div className="space-y-3">
-                      {renderGroupHeader(
-                        "Ungrouped",
-                        grouping.ungrouped.questions.length,
-                        "shock",
-                        grouping.ungrouped.questions.map((q) => q.id),
-                      )}
-                      <p className="font-mono text-[11px] text-foreground/50">
-                        These questions are not in any section. Included questions must be grouped
-                        before the quiz can start; feedback slides may stay ungrouped and play after
-                        the last section.
-                      </p>
-                      {grouping.ungrouped.questions.map(renderCard)}
-                    </div>
-                  )}
-                  {grouping.buckets.length === 0 && !grouping.ungrouped && (
-                    <p className="border border-dashed border-border px-3 py-4 font-mono text-[11px] text-foreground/40">
-                      Add a section above, then move questions into it.
-                    </p>
-                  )}
-                </div>
-              );
-            })()}
-            {selecting && (
-              <div
-                role="region"
-                aria-label="Send questions"
-                className="sticky bottom-0 z-40 flex flex-wrap items-center gap-2 border-2 border-volt bg-background/95 px-3 py-2.5 backdrop-blur"
-              >
-                <span className="font-mono text-xs uppercase" aria-live="polite">
-                  {selectedIds.size} selected
-                </span>
-                <button
-                  type="button"
-                  onClick={() => toggleSelected(questions.map((q) => q.id), true)}
-                  className="min-h-10 px-2 font-mono text-[11px] uppercase text-foreground/70 hover:text-volt"
-                >
-                  Select all
-                </button>
-                {selectedIds.size > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedIds(new Set())}
-                    className="min-h-10 px-2 font-mono text-[11px] uppercase text-foreground/50 hover:text-pink-shock"
-                  >
-                    Clear
+          <div className="grid gap-4 lg:grid-cols-[210px_minmax(0,1fr)] items-start">
+            <aside className="min-w-0 lg:sticky lg:top-20 space-y-3">
+              <div className="flex items-center justify-between text-sm">
+                <strong>Questions · {questions.length}</strong>
+                {!selecting && (
+                  <button className="text-volt" onClick={() => setListMode(!listMode)}>
+                    {listMode ? "Focus" : "Show all"}
                   </button>
                 )}
-                <button
-                  type="button"
-                  disabled={selectedIds.size === 0}
-                  onClick={() => setSendOpen(true)}
-                  className="ml-auto min-h-11 bg-volt text-background font-display text-base uppercase italic px-5 skew-cta disabled:opacity-40"
-                >
-                  Send
-                </button>
               </div>
-            )}
-            <SendQuestionsDialog
-              open={sendOpen}
-              onOpenChange={setSendOpen}
-              quizId={id}
-              questionIds={questions.filter((q) => selectedIds.has(q.id)).map((q) => q.id)}
-              onSent={stopSelecting}
-            />
-            {questions.length === 0 && (
-              <EmptyState
-                eyebrow="Questions"
-                title="Add your first question"
-                body={`Pick a question type above — ${questionTypeListLabel([
-                  "mcq",
-                  "true_false",
-                  "number",
-                  "ordering",
-                  "image_reveal",
-                  "audio",
-                  "map_pin",
-                  "type",
-                  "feedback",
-                ]).toLowerCase()}. You can also import a CSV.`}
-              />
-            )}
-          </div>
-        </div>
+              <nav
+                aria-label="Questions"
+                className="flex lg:flex-col overflow-auto gap-2 lg:max-h-[calc(100dvh-15rem)] pb-1"
+              >
+                {questions.map((q, i) => (
+                  <button
+                    id={`rail-${q.id}`}
+                    key={q.id}
+                    aria-current={active === q}
+                    onClick={() => jumpToQuestion(q.id)}
+                    className="w-40 lg:w-full shrink-0 rounded-xl bg-card border border-border aria-current:border-volt aria-current:bg-volt/10 text-left p-3 hover:border-white/50"
+                  >
+                    <span className="block truncate text-xs font-semibold">
+                      {i + 1}. {q.text || "Untitled"}
+                    </span>
+                    <span className="block truncate text-xs text-foreground/60 mt-1">
+                      {q.is_playable === false ? "Excluded · " : ""}
+                      {questionTypeLabel(q.question_type)}
+                    </span>
+                    <span aria-hidden className="flex gap-1 mt-2">
+                      {q.options.slice(0, 6).map((_, j) => (
+                        <span
+                          key={j}
+                          className={`w-4 h-1 rounded ${["bg-rose-400", "bg-blue-400", "bg-amber-300", "bg-teal-400", "bg-violet-400", "bg-orange-400"][j]}`}
+                        />
+                      ))}
+                    </span>
+                  </button>
+                ))}
+              </nav>
+              <button
+                onClick={addQuestion}
+                className="bg-volt text-black rounded-xl font-bold py-3 w-full"
+              >
+                ＋ Add question
+              </button>
+            </aside>
+            <div className="min-w-0 space-y-3">
+              {(() => {
+                // One card renderer shared by both layouts so the flat view stays
+                // byte-identical to what it was before Phase 12.
+                const renderCard = (q: Question) => {
+                  const i = questions.findIndex((x) => x.id === q.id);
+                  const card = (
+                    <QuestionEditor
+                      key={q.id}
+                      index={i < 0 ? 0 : i}
+                      total={questions.length}
+                      question={q}
+                      quizDefaultTime={quiz.time_per_question}
+                      sections={categorized ? orderedSections : null}
+                      collapsed={collapsedIds.has(q.id)}
+                      onToggleCollapse={() => toggleCollapsed(q.id)}
+                      onAssignSection={(sectionId) => assignQuestionToSection(q.id, sectionId)}
+                      onChange={(patch) => updateQuestion(q.id, patch)}
+                      onDelete={() => deleteQuestion(q.id)}
+                      onMove={(dir) => moveQuestion(q.id, dir)}
+                    />
+                  );
+                  if (!selecting) return card;
+                  return (
+                    <div key={q.id} className="flex items-start gap-1">
+                      <label className="mt-2 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(q.id)}
+                          onChange={() => toggleSelected([q.id])}
+                          aria-label={`Select question ${i + 1}`}
+                          className="size-5 accent-volt"
+                        />
+                      </label>
+                      <div className="min-w-0 flex-1">{card}</div>
+                    </div>
+                  );
+                };
 
-        <div className="pt-8 border-t border-border">
-          <button
-            onClick={deleteQuiz}
-            className="font-mono text-xs uppercase text-pink-shock hover:underline"
-          >
-            Delete quiz
-          </button>
+                if (focused && active) return renderCard(active);
+                if (!categorized) return questions.map(renderCard);
+
+                // Categorized: sections in rank order, each with its questions in
+                // their existing global `position` order, then an explicit
+                // "Ungrouped" bucket. Ordering inside a section is the question's
+                // own position, so the ▲/▼ controls keep working unchanged.
+                const grouping = groupQuestions(orderedSections, questions);
+                const renderGroupHeader = (
+                  label: string,
+                  count: number,
+                  tone: "volt" | "shock",
+                  ids: string[] = [],
+                ) => {
+                  const allOn = ids.length > 0 && ids.every((x) => selectedIds.has(x));
+                  return (
+                    <div
+                      className={`flex items-baseline justify-between gap-2 border-b pb-2 ${
+                        tone === "volt" ? "border-volt/30" : "border-pink-shock/40"
+                      }`}
+                    >
+                      <p
+                        className={`font-mono text-[11px] uppercase tracking-widest ${
+                          tone === "volt" ? "text-volt" : "text-pink-shock"
+                        }`}
+                      >
+                        {label}
+                      </p>
+                      <span className="flex items-baseline gap-3">
+                        {selecting && ids.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => toggleSelected(ids, !allOn)}
+                            className="font-mono text-[10px] uppercase text-volt hover:underline"
+                          >
+                            {allOn ? "Clear section" : "Select section"}
+                          </button>
+                        )}
+                        <span className="font-mono text-[10px] text-foreground/40">
+                          {count} question{count === 1 ? "" : "s"}
+                        </span>
+                      </span>
+                    </div>
+                  );
+                };
+                return (
+                  <div className="space-y-7">
+                    {grouping.buckets.map((bucket) => {
+                      const section = bucket.section!;
+                      return (
+                        <div key={section.id} className="space-y-3">
+                          {renderGroupHeader(
+                            normalizeSectionTitle(section.title) || "Untitled section",
+                            bucket.questions.length,
+                            "volt",
+                            bucket.questions.map((q) => q.id),
+                          )}
+                          {bucket.questions.length === 0 ? (
+                            <p className="border border-dashed border-border px-3 py-4 font-mono text-[11px] text-foreground/40">
+                              No questions in this section yet. Move one in with its “Section”
+                              dropdown — an empty section is skipped during play.
+                            </p>
+                          ) : (
+                            bucket.questions.map(renderCard)
+                          )}
+                        </div>
+                      );
+                    })}
+                    {grouping.ungrouped && (
+                      <div className="space-y-3">
+                        {renderGroupHeader(
+                          "Ungrouped",
+                          grouping.ungrouped.questions.length,
+                          "shock",
+                          grouping.ungrouped.questions.map((q) => q.id),
+                        )}
+                        <p className="font-mono text-[11px] text-foreground/50">
+                          These questions are not in any section. Included questions must be grouped
+                          before the quiz can start; feedback slides may stay ungrouped and play
+                          after the last section.
+                        </p>
+                        {grouping.ungrouped.questions.map(renderCard)}
+                      </div>
+                    )}
+                    {grouping.buckets.length === 0 && !grouping.ungrouped && (
+                      <p className="border border-dashed border-border px-3 py-4 font-mono text-[11px] text-foreground/40">
+                        Add a section above, then move questions into it.
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
+              {selecting && (
+                <div
+                  role="region"
+                  aria-label="Send questions"
+                  className="sticky bottom-0 z-40 flex flex-wrap items-center gap-2 border-2 border-volt bg-background/95 px-3 py-2.5 backdrop-blur"
+                >
+                  <span className="font-mono text-xs uppercase" aria-live="polite">
+                    {selectedIds.size} selected
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      toggleSelected(
+                        questions.map((q) => q.id),
+                        true,
+                      )
+                    }
+                    className="min-h-10 px-2 font-mono text-[11px] uppercase text-foreground/70 hover:text-volt"
+                  >
+                    Select all
+                  </button>
+                  {selectedIds.size > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedIds(new Set())}
+                      className="min-h-10 px-2 font-mono text-[11px] uppercase text-foreground/50 hover:text-pink-shock"
+                    >
+                      Clear
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={selectedIds.size === 0}
+                    onClick={() => setSendOpen(true)}
+                    className="ml-auto min-h-11 bg-volt text-background font-display text-base uppercase italic px-5 skew-cta disabled:opacity-40"
+                  >
+                    Send
+                  </button>
+                </div>
+              )}
+              <SendQuestionsDialog
+                open={sendOpen}
+                onOpenChange={setSendOpen}
+                quizId={id}
+                questionIds={questions.filter((q) => selectedIds.has(q.id)).map((q) => q.id)}
+                onSent={stopSelecting}
+              />
+              {questions.length === 0 && (
+                <EmptyState
+                  eyebrow="Questions"
+                  title="Add your first question"
+                  body="Add a question and choose its type in Question settings, or import with Question tools."
+                />
+              )}
+
+              {focused && questions.length > 1 && (
+                <div className="flex justify-between text-volt text-sm p-2">
+                  <button
+                    disabled={currentIndex <= 0}
+                    className="disabled:opacity-30"
+                    onClick={() => jumpToQuestion(questions[currentIndex - 1].id)}
+                  >
+                    ← Previous
+                  </button>
+                  <button
+                    disabled={currentIndex >= questions.length - 1}
+                    className="disabled:opacity-30"
+                    onClick={() => jumpToQuestion(questions[currentIndex + 1].id)}
+                  >
+                    Next question →
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
         <ScrollToTopButton />
       </div>
@@ -1975,7 +2041,12 @@ function QuestionEditor({
   function removeOption(i: number) {
     if (local.options.length <= 2) return;
     const opts = local.options.filter((_, j) => j !== i);
-    const correct = local.correct_index >= opts.length ? 0 : local.correct_index;
+    const correct =
+      local.correct_index === i
+        ? 0
+        : local.correct_index > i
+          ? local.correct_index - 1
+          : local.correct_index;
     const next = { ...local, options: opts, correct_index: correct };
     setLocal(next);
     onChange({ options: opts, correct_index: correct });
@@ -2039,7 +2110,7 @@ function QuestionEditor({
         ...local,
         question_type: t,
         options: ["TRUE", "FALSE"],
-        correct_index: local.correct_index > 1 ? 0 : local.correct_index,
+        correct_index: local.correct_index < 0 || local.correct_index > 1 ? 0 : local.correct_index,
       };
       setLocal(next);
       onChange({ question_type: t, options: next.options, correct_index: next.correct_index });
@@ -2063,7 +2134,7 @@ function QuestionEditor({
         correct_lng: next.correct_lng,
       });
     } else if (t === "number") {
-      const fmt = (local.options && local.options[0]) || "general";
+      const fmt = "general";
       const next = {
         ...local,
         question_type: t,
@@ -2250,775 +2321,813 @@ function QuestionEditor({
   return (
     <div
       id={`question-${question.id}`}
-      className={`bg-card border scroll-mt-6 ${collapsed ? "p-4" : "p-5 space-y-4"} ${
-        local.is_playable !== false ? "border-border" : "border-pink-shock/30 opacity-70"
-      }`}
+      className={`studio-question scroll-mt-24 rounded-2xl border bg-card p-3 sm:p-5 ${collapsed ? "" : "grid gap-5 xl:grid-cols-[minmax(0,1fr)_240px]"} ${local.is_playable === false ? "border-pink-shock" : "border-border"}`}
     >
-      <div className={`flex ${collapsed ? "items-center" : "items-start"} gap-3`}>
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? `Expand question ${index + 1}` : `Collapse question ${index + 1}`}
-            title={collapsed ? "Expand card" : "Collapse card"}
-            className="size-7 grid place-items-center border border-border text-foreground/60 hover:border-volt hover:text-volt transition-colors"
-          >
-            {collapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
-          </button>
-          <div className="flex flex-col items-center gap-0.5">
-            <span className="font-display text-2xl italic text-volt leading-none">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => onMove(-1)}
-                disabled={index === 0}
-                className="font-mono text-[10px] text-foreground/40 hover:text-volt disabled:opacity-20"
-                title="Move up"
-              >
-                ▲
-              </button>
-              <button
-                onClick={() => onMove(1)}
-                disabled={index === total - 1}
-                className="font-mono text-[10px] text-foreground/40 hover:text-volt disabled:opacity-20"
-                title="Move down"
-              >
-                ▼
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {collapsed ? (
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            className="flex-1 min-w-0 text-left flex items-center justify-between gap-3 flex-wrap group"
-          >
-            <div className="min-w-0 flex items-center gap-2 flex-1">
-              <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 border border-volt/30 bg-volt/10 text-volt shrink-0">
-                {typeLabel}
-              </span>
-              <span className="text-sm font-medium truncate group-hover:text-volt transition-colors">
-                {local.text?.trim() || "Untitled question"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0 font-mono text-[10px] uppercase text-foreground/50">
-              {sectionLabel && (
-                <span className="px-1.5 py-0.5 border border-cyan-jolt/30 text-cyan-jolt max-w-[8rem] truncate">
-                  {sectionLabel}
-                </span>
-              )}
-              {local.double_points && <span className="text-amber-spark">2×</span>}
-              <span>{effectiveTime}s</span>
-              {!isFeedback && <span>{local.point_value ?? 1000}pt</span>}
-              {local.is_playable === false && (
-                <span className="text-pink-shock">Excluded</span>
-              )}
-            </div>
-          </button>
-        ) : (
-          <textarea
-            value={local.text}
-            onChange={(e) => setLocal({ ...local, text: e.target.value })}
-            onBlur={blurSave}
-            rows={2}
-            className="flex-1 bg-background border border-border p-3 text-base focus:outline-none focus:border-volt"
-          />
-        )}
-
-        <button
-          onClick={onDelete}
-          className="font-mono text-xs uppercase text-pink-shock hover:underline shrink-0"
-        >
-          Del
-        </button>
-      </div>
-
-      {!collapsed && (
-        <>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[10px] uppercase text-foreground/60">Type</span>
-        {questionTypeOptions().map(({ id: t, label, helpText }) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => changeType(t)}
-            title={helpText}
-            aria-pressed={local.question_type === t}
-            className={`font-mono text-[10px] uppercase px-2 py-1 border ${local.question_type === t ? "border-volt bg-volt/10 text-volt" : "border-border text-foreground/60 hover:border-volt/60"}`}
-          >
-            {label}
-          </button>
-        ))}
-        <label
-          className={`font-mono text-[10px] uppercase px-2 py-1 border cursor-pointer ${local.is_playable === false ? "border-pink-shock bg-pink-shock/10 text-pink-shock" : "border-volt/40 text-volt hover:border-volt"}`}
-          title={
-            local.is_playable !== false
-              ? "Included — players will see this question"
-              : "Excluded — stored but never asked during play"
-          }
-        >
-          <input
-            type="checkbox"
-            checked={local.is_playable === false}
-            className="hidden"
-            onChange={(e) => {
-              const next = !e.target.checked;
-              setLocal({ ...local, is_playable: next });
-              onChange({ is_playable: next });
-            }}
-          />
-          {local.is_playable !== false ? "Included in play" : "Excluded from play"}
-        </label>
-        {sections && (
-          <label
-            className={`font-mono text-[10px] uppercase px-2 py-1 border flex items-center gap-1.5 ${
-              local.section_id
-                ? "border-cyan-jolt/40 text-cyan-jolt"
-                : "border-pink-shock/40 text-pink-shock"
-            }`}
-            title={
-              local.section_id
-                ? "This question plays as part of its section"
-                : "Not in any section — an included scored question blocks the quiz from starting"
-            }
-          >
-            <span className="text-foreground/50">Section</span>
-            <select
-              value={local.section_id ?? ""}
-              onChange={(e) => {
-                const next = e.target.value || null;
-                setLocal({ ...local, section_id: next });
-                onAssignSection(next);
-              }}
-              className="bg-background border border-border px-1 py-0.5 font-mono text-[10px] uppercase text-foreground focus:outline-none focus:border-volt max-w-[9rem]"
-            >
-              <option value="">Ungrouped</option>
-              {sections.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {normalizeSectionTitle(s.title) || "Untitled section"}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label
-          className={`font-mono text-[10px] uppercase px-2 py-1 border cursor-pointer ml-auto ${local.double_points ? "border-amber-spark bg-amber-spark/10 text-amber-spark" : "border-border text-foreground/60 hover:border-amber-spark/60"}`}
-        >
-          <input
-            type="checkbox"
-            checked={local.double_points}
-            className="hidden"
-            onChange={(e) => {
-              setLocal({ ...local, double_points: e.target.checked });
-              onChange({ double_points: e.target.checked });
-            }}
-          />
-          ⚡ Double points
-        </label>
-      </div>
-
-      {isMap && (
-        <div className="border border-border p-3 space-y-3 bg-background/40">
-          <div className="space-y-1">
-            <label className="font-mono text-[10px] uppercase text-foreground/60">
-              Region (optional)
-            </label>
-            <div className="flex gap-2">
-              <select
-                value={local.geo_region_label ?? ""}
-                onFocus={() => void openRegionOptions()}
-                onChange={(e) => applyRegion(e.target.value)}
-                className="flex-1 bg-background border border-border p-2 font-mono text-xs focus:outline-none focus:border-volt"
-              >
-                <option value="">— none —</option>
-                {(regionOptions ?? []).map((c) => (
-                  <option key={c.key} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              {local.geo_region && (
-                <button
-                  type="button"
-                  onClick={clearRegion}
-                  className="border border-border px-2 font-mono text-[10px] uppercase text-pink-shock hover:border-pink-shock/60"
-                >
-                  ✕ clear
-                </button>
-              )}
-            </div>
-            <p className="font-mono text-[10px] text-foreground/40">
-              With a region, any click inside it scores full marks; outside scores by distance from
-              the border. Max dist (km) becomes the falloff band.
-            </p>
-          </div>
-          <p className="font-mono text-[10px] uppercase text-foreground/60">
-            📍 Correct location — click on the map
-          </p>
-          <MapPicker
-            height={300}
-            guess={
-              local.correct_lat != null && local.correct_lng != null
-                ? { lat: Number(local.correct_lat), lng: Number(local.correct_lng) }
-                : null
-            }
-            region={local.geo_region ?? null}
-            center={
-              local.geo_region && local.correct_lat != null && local.correct_lng != null
-                ? [Number(local.correct_lat), Number(local.correct_lng)]
-                : undefined
-            }
-            zoom={local.geo_region ? 5 : undefined}
-            onPick={(lat, lng) => {
-              const next = { ...local, correct_lat: lat, correct_lng: lng };
-              setLocal(next);
-              onChange({ correct_lat: lat, correct_lng: lng });
-            }}
-          />
-          <div className="grid grid-cols-3 gap-2">
-            <label className="space-y-1">
-              <span className="font-mono text-[10px] uppercase text-foreground/60">Latitude</span>
-              <input
-                type="number"
-                step="0.0001"
-                value={local.correct_lat ?? ""}
-                onChange={(e) =>
-                  setLocal({
-                    ...local,
-                    correct_lat: e.target.value === "" ? null : parseFloat(e.target.value),
-                  })
-                }
-                onBlur={blurSave}
-                className="w-full bg-background border border-border p-2 font-mono text-xs focus:outline-none focus:border-volt"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="font-mono text-[10px] uppercase text-foreground/60">Longitude</span>
-              <input
-                type="number"
-                step="0.0001"
-                value={local.correct_lng ?? ""}
-                onChange={(e) =>
-                  setLocal({
-                    ...local,
-                    correct_lng: e.target.value === "" ? null : parseFloat(e.target.value),
-                  })
-                }
-                onBlur={blurSave}
-                className="w-full bg-background border border-border p-2 font-mono text-xs focus:outline-none focus:border-volt"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="font-mono text-[10px] uppercase text-foreground/60">
-                Max dist (km)
-              </span>
-              <input
-                type="number"
-                min={10}
-                step="10"
-                value={local.max_distance_km ?? 5000}
-                onChange={(e) =>
-                  setLocal({ ...local, max_distance_km: parseFloat(e.target.value) || 5000 })
-                }
-                onBlur={blurSave}
-                className="w-full bg-background border border-border p-2 font-mono text-xs focus:outline-none focus:border-volt"
-              />
-            </label>
-          </div>
-          <p className="font-mono text-[10px] text-foreground/40">
-            Point questions: linear falloff from the pin. Region questions: full marks inside,
-            linear falloff beyond the border.
-          </p>
-        </div>
-      )}
-
-      {isNum &&
-        (() => {
-          const numFormat = (local.options && local.options[0]) || "general";
-          const isYear = numFormat === "year";
-          const isPct = numFormat === "percentage";
-          const isDec = numFormat === "decimal";
-          const step: any = isYear || numFormat === "general" ? 1 : "any";
-          const setFormat = (f: string) => {
-            const opts = [f];
-            const patch: Partial<Question> = { options: opts };
-            if (f === "year" && local.correct_number != null) {
-              patch.correct_number = Math.round(local.correct_number);
-            }
-            setLocal({ ...local, ...patch });
-            onChange(patch);
-          };
-          const parseVal = (raw: string): number | null => {
-            if (raw === "") return null;
-            const cleaned = raw.replace(/,/g, "").replace(/%/g, "");
-            const n = parseFloat(cleaned);
-            if (!isFinite(n)) return null;
-            if (isYear || numFormat === "general") return Math.trunc(n);
-            return n;
-          };
-          const display = (v: number | null) => {
-            if (v == null) return "";
-            if (isYear) return String(Math.trunc(v));
-            if (numFormat === "general") return Math.trunc(v).toLocaleString();
-            return String(v);
-          };
-          return (
-            <div className="border border-border p-3 space-y-3 bg-background/40">
-              <p className="font-mono text-[10px] uppercase text-foreground/60">
-                🎯 Numeric answer
-              </p>
-              <label className="space-y-1 block">
-                <span className="font-mono text-[10px] uppercase text-foreground/60">
-                  Answer format
-                </span>
-                <select
-                  value={numFormat}
-                  onChange={(e) => setFormat(e.target.value)}
-                  className="w-full bg-background border border-border p-2 font-mono text-xs focus:outline-none focus:border-volt"
-                >
-                  <option value="general">General Number</option>
-                  <option value="year">Year</option>
-                  <option value="decimal">Decimal</option>
-                  <option value="percentage">Percentage</option>
-                </select>
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="space-y-1">
-                  <span className="font-mono text-[10px] uppercase text-foreground/60">
-                    Correct {isYear ? "year" : isPct ? "% value" : "number"}
-                  </span>
-                  <div className="relative">
-                    <input
-                      type={isYear || numFormat === "general" ? "text" : "number"}
-                      inputMode={isDec || isPct ? "decimal" : "numeric"}
-                      step={step}
-                      min={isYear ? 1000 : undefined}
-                      max={isYear ? 9999 : undefined}
-                      value={display(local.correct_number ?? null)}
-                      onChange={(e) =>
-                        setLocal({ ...local, correct_number: parseVal(e.target.value) })
-                      }
-                      onBlur={blurSave}
-                      placeholder={isYear ? "e.g. 1976" : isPct ? "e.g. 42.5" : ""}
-                      className={`w-full bg-background border border-border p-2 font-mono text-sm focus:outline-none focus:border-volt ${isPct ? "pr-6" : ""}`}
-                    />
-                    {isPct && (
-                      <span className="absolute right-2 top-1/2 -translate-y-1/2 font-mono text-xs text-foreground/60">
-                        %
-                      </span>
-                    )}
-                  </div>
-                </label>
-                <label className="space-y-1">
-                  <span className="font-mono text-[10px] uppercase text-foreground/60">
-                    Tolerance (± full pts)
-                  </span>
-                  <input
-                    type="number"
-                    min={0}
-                    step={step}
-                    placeholder="auto"
-                    value={local.number_tolerance ?? ""}
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      if (raw === "") {
-                        setLocal({ ...local, number_tolerance: null });
-                        return;
-                      }
-                      const n = parseFloat(raw);
-                      setLocal({
-                        ...local,
-                        number_tolerance: isYear || numFormat === "general" ? Math.trunc(n) : n,
-                      });
-                    }}
-                    onBlur={blurSave}
-                    className="w-full bg-background border border-border p-2 font-mono text-sm focus:outline-none focus:border-volt"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="font-mono text-[10px] uppercase text-foreground/60">
-                    Slider min
-                  </span>
-                  <input
-                    type="number"
-                    step={step}
-                    value={local.number_min ?? ""}
-                    onChange={(e) =>
-                      setLocal({
-                        ...local,
-                        number_min: e.target.value === "" ? null : parseFloat(e.target.value),
-                      })
-                    }
-                    onBlur={blurSave}
-                    className="w-full bg-background border border-border p-2 font-mono text-sm focus:outline-none focus:border-volt"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="font-mono text-[10px] uppercase text-foreground/60">
-                    Slider max
-                  </span>
-                  <input
-                    type="number"
-                    step={step}
-                    value={local.number_max ?? ""}
-                    onChange={(e) =>
-                      setLocal({
-                        ...local,
-                        number_max: e.target.value === "" ? null : parseFloat(e.target.value),
-                      })
-                    }
-                    onBlur={blurSave}
-                    className="w-full bg-background border border-border p-2 font-mono text-sm focus:outline-none focus:border-volt"
-                  />
-                </label>
-              </div>
-              <p className="font-mono text-[10px] text-foreground/40">
-                Points scale linearly from full (exact) to zero (at ± tolerance). Speed still
-                matters.
-              </p>
-            </div>
-          );
-        })()}
-
-      {isType && (
-        <div className="border border-border p-3 space-y-3 bg-background/40">
-          <p className="font-mono text-[10px] uppercase text-foreground/60">
-            ⌨️ Accepted answers — case &amp; punctuation insensitive
-          </p>
-          <div className="space-y-2">
-            {(local.accepted_answers ?? [""]).map((ans, i) => (
-              <div key={i} className="flex items-center gap-2 border border-border bg-background">
-                <span className="size-10 grid place-items-center shrink-0 font-mono text-xs text-foreground/40">
-                  {i === 0 ? "★" : "≈"}
-                </span>
-                <input
-                  value={ans}
-                  onChange={(e) => setAcceptedAnswer(i, e.target.value)}
-                  onBlur={blurSave}
-                  placeholder={
-                    i === 0
-                      ? "Primary answer (e.g. George Washington)"
-                      : "Alternate (e.g. Washington)"
-                  }
-                  className="flex-1 bg-transparent py-2 px-1 text-sm focus:outline-none"
-                />
-                {(local.accepted_answers ?? []).length > 1 && (
-                  <button
-                    onClick={() => removeAcceptedAnswer(i)}
-                    className="px-2 font-mono text-xs text-foreground/40 hover:text-pink-shock"
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-            ))}
+      <div className="min-w-0 space-y-4">
+        <div className={`flex flex-wrap ${collapsed ? "items-center" : "items-start"} gap-3`}>
+          <div className="flex items-center gap-2 shrink-0">
             <button
-              onClick={addAcceptedAnswer}
-              className="font-mono text-xs uppercase text-foreground/60 hover:text-volt text-left py-1"
+              type="button"
+              onClick={onToggleCollapse}
+              aria-expanded={!collapsed}
+              aria-label={
+                collapsed ? `Expand question ${index + 1}` : `Collapse question ${index + 1}`
+              }
+              title={collapsed ? "Expand card" : "Collapse card"}
+              className="size-7 grid place-items-center border border-border text-foreground/60 hover:border-volt hover:text-volt transition-colors"
             >
-              + Add alternate answer
+              {collapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
             </button>
-          </div>
-          <p className="font-mono text-[10px] text-foreground/40">
-            First entry is the "official" answer shown at reveal. All entries match
-            case-insensitively and ignore punctuation / extra whitespace.
-          </p>
-        </div>
-      )}
-
-      {isFeedback && (
-        <div className="border border-border p-3 space-y-2 bg-background/40">
-          <p className="font-mono text-[10px] uppercase text-foreground/60">
-            💬 Open feedback — no correct answer, no scoring
-          </p>
-          <label className="space-y-1 block">
-            <span className="font-mono text-[10px] uppercase text-foreground/60">
-              Input placeholder (optional)
-            </span>
-            <input
-              value={(local.options && local.options[0]) || ""}
-              onChange={(e) => setLocal({ ...local, options: [e.target.value] })}
-              onBlur={() => onChange({ options: local.options })}
-              placeholder="e.g. What would you like to see next time?"
-              className="w-full bg-background border border-border p-2 text-sm focus:outline-none focus:border-volt"
-            />
-          </label>
-          <p className="font-mono text-[10px] text-foreground/40">
-            Responses are collected and shown to the host, grouped by frequency. No points, no
-            streaks, no leaderboard impact.
-          </p>
-        </div>
-      )}
-
-      {(local.question_type === "image_mcq" || isReveal || local.image_url) && (
-        <div className="border border-border p-3 space-y-2 bg-background/40">
-          <p className="font-mono text-[10px] uppercase text-foreground/60">
-            {isReveal ? "🖼️ Reveal image (required)" : "Image"}
-          </p>
-          {local.image_url && (
-            <div className="relative">
-              <img src={local.image_url} alt="" className="max-h-48 w-auto border border-border" />
-              <button
-                onClick={clearImage}
-                className="absolute top-1 right-1 bg-background/80 border border-border px-2 py-0.5 font-mono text-[10px] uppercase text-pink-shock hover:bg-pink-shock/10"
-              >
-                Remove
-              </button>
-            </div>
-          )}
-          <label className="border border-border px-3 py-2 font-mono text-[10px] uppercase cursor-pointer hover:border-volt hover:text-volt inline-block">
-            {local.image_url ? "Replace image" : "Upload image"}
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) uploadImage(f);
-                e.target.value = "";
-              }}
-            />
-          </label>
-        </div>
-      )}
-
-      {isReveal && (
-        <div className="border border-border p-3 space-y-2 bg-background/40">
-          <p className="font-mono text-[10px] uppercase text-foreground/60">
-            🖼️ Image reveal — image starts blurred and sharpens over the round
-          </p>
-          <label className="space-y-1 block max-w-[220px]">
-            <span className="font-mono text-[10px] uppercase text-foreground/60">
-              Reveal stages (2–10)
-            </span>
-            <input
-              type="number"
-              min={2}
-              max={10}
-              value={local.reveal_stages ?? 5}
-              onChange={(e) => {
-                const v = Math.max(2, Math.min(10, parseInt(e.target.value) || 5));
-                setLocal({ ...local, reveal_stages: v });
-              }}
-              onBlur={() => onChange({ reveal_stages: local.reveal_stages ?? 5 })}
-              className="w-full bg-background border border-border p-2 font-mono text-sm focus:outline-none focus:border-volt"
-            />
-          </label>
-          <p className="font-mono text-[10px] text-foreground/40">
-            Reveal duration = time limit (below). Faster correct answers earn more points via the
-            existing speed bonus.
-          </p>
-        </div>
-      )}
-
-      {isAudio && (
-        <div className="border border-border p-3 space-y-2 bg-background/40">
-          <p className="font-mono text-[10px] uppercase text-foreground/60">
-            🎧 Audio clip (required) — autoplays once when the round starts, no replay
-          </p>
-          {local.audio_url && (
-            <div className="flex items-center gap-2">
-              <audio controls src={local.audio_url} className="w-full max-w-md" />
-              <button
-                onClick={clearAudio}
-                className="border border-border px-2 py-1 font-mono text-[10px] uppercase text-pink-shock hover:bg-pink-shock/10"
-              >
-                Remove
-              </button>
-            </div>
-          )}
-          <label className="border border-border px-3 py-2 font-mono text-[10px] uppercase cursor-pointer hover:border-volt hover:text-volt inline-block">
-            {local.audio_url ? "Replace audio" : "Upload audio (mp3, wav, m4a, ogg)"}
-            <input
-              type="file"
-              accept="audio/*"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) uploadAudio(f);
-                e.target.value = "";
-              }}
-            />
-          </label>
-          <p className="font-mono text-[10px] text-foreground/40">
-            Faster correct answers earn more via the existing speed bonus.
-          </p>
-        </div>
-      )}
-
-      {isOrdering && (
-        <div className="border border-border p-3 space-y-2 bg-background/40">
-          <p className="font-mono text-[10px] uppercase text-foreground/60">
-            🔀 Ordering — list items top→bottom in the correct order. Players see them shuffled and
-            drag to reorder.
-          </p>
-          <div className="space-y-2">
-            {local.options.map((opt, i) => (
-              <div key={i} className="flex items-center gap-2 border border-border bg-background">
-                <span className="size-10 grid place-items-center shrink-0 font-mono text-xs text-volt bg-volt/10">
-                  {i + 1}
-                </span>
-                <input
-                  value={opt}
-                  onChange={(e) => setOption(i, e.target.value)}
-                  onBlur={blurSave}
-                  placeholder={`Item ${i + 1}`}
-                  className="flex-1 bg-transparent py-2 px-1 text-sm focus:outline-none"
-                />
+            <div className="flex flex-col items-center gap-0.5">
+              <span className="font-display text-2xl italic text-volt leading-none">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <div className="flex items-center gap-1">
                 <button
-                  type="button"
-                  onClick={() => {
-                    if (i === 0) return;
-                    const opts = [...local.options];
-                    [opts[i - 1], opts[i]] = [opts[i], opts[i - 1]];
-                    setLocal({ ...local, options: opts });
-                    onChange({ options: opts });
-                  }}
-                  disabled={i === 0}
-                  className="px-2 font-mono text-xs text-foreground/40 hover:text-volt disabled:opacity-20"
+                  onClick={() => onMove(-1)}
+                  disabled={index === 0}
+                  className="font-mono text-[10px] text-foreground/40 hover:text-volt disabled:opacity-20"
+                  title="Move up"
                 >
                   ▲
                 </button>
                 <button
-                  type="button"
-                  onClick={() => {
-                    if (i === local.options.length - 1) return;
-                    const opts = [...local.options];
-                    [opts[i + 1], opts[i]] = [opts[i], opts[i + 1]];
-                    setLocal({ ...local, options: opts });
-                    onChange({ options: opts });
-                  }}
-                  disabled={i === local.options.length - 1}
-                  className="px-2 font-mono text-xs text-foreground/40 hover:text-volt disabled:opacity-20"
+                  onClick={() => onMove(1)}
+                  disabled={index === total - 1}
+                  className="font-mono text-[10px] text-foreground/40 hover:text-volt disabled:opacity-20"
+                  title="Move down"
                 >
                   ▼
                 </button>
-                {local.options.length > 2 && (
+              </div>
+            </div>
+          </div>
+
+          {collapsed ? (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              className="flex-1 min-w-0 text-left flex items-center justify-between gap-3 flex-wrap group"
+            >
+              <div className="min-w-0 flex items-center gap-2 flex-1">
+                <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 border border-volt/30 bg-volt/10 text-volt shrink-0">
+                  {typeLabel}
+                </span>
+                <span className="text-sm font-medium truncate group-hover:text-volt transition-colors">
+                  {local.text?.trim() || "Untitled question"}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 font-mono text-[10px] uppercase text-foreground/50">
+                {sectionLabel && (
+                  <span className="px-1.5 py-0.5 border border-cyan-jolt/30 text-cyan-jolt max-w-[8rem] truncate">
+                    {sectionLabel}
+                  </span>
+                )}
+                {local.double_points && <span className="text-amber-spark">2×</span>}
+                <span>{effectiveTime}s</span>
+                {!isFeedback && <span>{local.point_value ?? 1000}pt</span>}
+                {local.is_playable === false && <span className="text-pink-shock">Excluded</span>}
+              </div>
+            </button>
+          ) : (
+            <textarea
+              aria-label="Question text"
+              value={local.text}
+              onChange={(e) => setLocal({ ...local, text: e.target.value })}
+              onBlur={blurSave}
+              rows={2}
+              className="order-last w-full rounded-xl bg-background/40 text-center font-bold p-4 text-xl md:text-2xl focus:outline-none focus:border-volt"
+            />
+          )}
+
+          <button
+            onClick={onDelete}
+            className="font-mono text-xs uppercase ml-auto text-pink-shock hover:underline shrink-0"
+          >
+            Delete
+          </button>
+        </div>
+        {!collapsed && (
+          <>
+            {isMap && (
+              <div className="border border-border p-3 space-y-3 bg-background/40">
+                <div className="space-y-1">
+                  <label className="font-mono text-[10px] uppercase text-foreground/60">
+                    Region (optional)
+                  </label>
+                  <div className="flex gap-2">
+                    <select
+                      value={local.geo_region_label ?? ""}
+                      onFocus={() => void openRegionOptions()}
+                      onChange={(e) => applyRegion(e.target.value)}
+                      className="flex-1 bg-background border border-border p-2 font-mono text-xs focus:outline-none focus:border-volt"
+                    >
+                      <option value="">— none —</option>
+                      {(regionOptions ?? []).map((c) => (
+                        <option key={c.key} value={c.name}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    {local.geo_region && (
+                      <button
+                        type="button"
+                        onClick={clearRegion}
+                        className="border border-border px-2 font-mono text-[10px] uppercase text-pink-shock hover:border-pink-shock/60"
+                      >
+                        ✕ clear
+                      </button>
+                    )}
+                  </div>
+                  <p className="font-mono text-[10px] text-foreground/40">
+                    With a region, any click inside it scores full marks; outside scores by distance
+                    from the border. Max dist (km) becomes the falloff band.
+                  </p>
+                </div>
+                <p className="font-mono text-[10px] uppercase text-foreground/60">
+                  📍 Correct location — click on the map
+                </p>
+                <MapPicker
+                  height={300}
+                  guess={
+                    local.correct_lat != null && local.correct_lng != null
+                      ? { lat: Number(local.correct_lat), lng: Number(local.correct_lng) }
+                      : null
+                  }
+                  region={local.geo_region ?? null}
+                  center={
+                    local.geo_region && local.correct_lat != null && local.correct_lng != null
+                      ? [Number(local.correct_lat), Number(local.correct_lng)]
+                      : undefined
+                  }
+                  zoom={local.geo_region ? 5 : undefined}
+                  onPick={(lat, lng) => {
+                    const next = { ...local, correct_lat: lat, correct_lng: lng };
+                    setLocal(next);
+                    onChange({ correct_lat: lat, correct_lng: lng });
+                  }}
+                />
+                <div className="grid grid-cols-3 gap-2">
+                  <label className="space-y-1">
+                    <span className="font-mono text-[10px] uppercase text-foreground/60">
+                      Latitude
+                    </span>
+                    <input
+                      type="number"
+                      step="0.0001"
+                      value={local.correct_lat ?? ""}
+                      onChange={(e) =>
+                        setLocal({
+                          ...local,
+                          correct_lat: e.target.value === "" ? null : parseFloat(e.target.value),
+                        })
+                      }
+                      onBlur={blurSave}
+                      className="w-full bg-background border border-border p-2 font-mono text-xs focus:outline-none focus:border-volt"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-mono text-[10px] uppercase text-foreground/60">
+                      Longitude
+                    </span>
+                    <input
+                      type="number"
+                      step="0.0001"
+                      value={local.correct_lng ?? ""}
+                      onChange={(e) =>
+                        setLocal({
+                          ...local,
+                          correct_lng: e.target.value === "" ? null : parseFloat(e.target.value),
+                        })
+                      }
+                      onBlur={blurSave}
+                      className="w-full bg-background border border-border p-2 font-mono text-xs focus:outline-none focus:border-volt"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-mono text-[10px] uppercase text-foreground/60">
+                      Max dist (km)
+                    </span>
+                    <input
+                      type="number"
+                      min={10}
+                      step="10"
+                      value={local.max_distance_km ?? 5000}
+                      onChange={(e) =>
+                        setLocal({ ...local, max_distance_km: parseFloat(e.target.value) || 5000 })
+                      }
+                      onBlur={blurSave}
+                      className="w-full bg-background border border-border p-2 font-mono text-xs focus:outline-none focus:border-volt"
+                    />
+                  </label>
+                </div>
+                <p className="font-mono text-[10px] text-foreground/40">
+                  Point questions: linear falloff from the pin. Region questions: full marks inside,
+                  linear falloff beyond the border.
+                </p>
+              </div>
+            )}
+
+            {isNum &&
+              (() => {
+                const numFormat = (local.options && local.options[0]) || "general";
+                const isYear = numFormat === "year";
+                const isPct = numFormat === "percentage";
+                const isDec = numFormat === "decimal";
+                const step: any = isYear || numFormat === "general" ? 1 : "any";
+                const setFormat = (f: string) => {
+                  const opts = [f];
+                  const patch: Partial<Question> = { options: opts };
+                  if (f === "year" && local.correct_number != null) {
+                    patch.correct_number = Math.round(local.correct_number);
+                  }
+                  setLocal({ ...local, ...patch });
+                  onChange(patch);
+                };
+                const parseVal = (raw: string): number | null => {
+                  if (raw === "") return null;
+                  const cleaned = raw.replace(/,/g, "").replace(/%/g, "");
+                  const n = parseFloat(cleaned);
+                  if (!isFinite(n)) return null;
+                  if (isYear || numFormat === "general") return Math.trunc(n);
+                  return n;
+                };
+                const display = (v: number | null) => {
+                  if (v == null) return "";
+                  if (isYear) return String(Math.trunc(v));
+                  if (numFormat === "general") return Math.trunc(v).toLocaleString();
+                  return String(v);
+                };
+                return (
+                  <div className="border border-border p-3 space-y-3 bg-background/40">
+                    <p className="font-mono text-[10px] uppercase text-foreground/60">
+                      🎯 Numeric answer
+                    </p>
+                    <label className="space-y-1 block">
+                      <span className="font-mono text-[10px] uppercase text-foreground/60">
+                        Answer format
+                      </span>
+                      <select
+                        value={numFormat}
+                        onChange={(e) => setFormat(e.target.value)}
+                        className="w-full bg-background border border-border p-2 font-mono text-xs focus:outline-none focus:border-volt"
+                      >
+                        <option value="general">General Number</option>
+                        <option value="year">Year</option>
+                        <option value="decimal">Decimal</option>
+                        <option value="percentage">Percentage</option>
+                      </select>
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="space-y-1">
+                        <span className="font-mono text-[10px] uppercase text-foreground/60">
+                          Correct {isYear ? "year" : isPct ? "% value" : "number"}
+                        </span>
+                        <div className="relative">
+                          <input
+                            type={isYear || numFormat === "general" ? "text" : "number"}
+                            inputMode={isDec || isPct ? "decimal" : "numeric"}
+                            step={step}
+                            min={isYear ? 1000 : undefined}
+                            max={isYear ? 9999 : undefined}
+                            value={display(local.correct_number ?? null)}
+                            onChange={(e) =>
+                              setLocal({ ...local, correct_number: parseVal(e.target.value) })
+                            }
+                            onBlur={blurSave}
+                            placeholder={isYear ? "e.g. 1976" : isPct ? "e.g. 42.5" : ""}
+                            className={`w-full bg-background border border-border p-2 font-mono text-sm focus:outline-none focus:border-volt ${isPct ? "pr-6" : ""}`}
+                          />
+                          {isPct && (
+                            <span className="absolute right-2 top-1/2 -translate-y-1/2 font-mono text-xs text-foreground/60">
+                              %
+                            </span>
+                          )}
+                        </div>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-mono text-[10px] uppercase text-foreground/60">
+                          Tolerance (± full pts)
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          step={step}
+                          placeholder="auto"
+                          value={local.number_tolerance ?? ""}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === "") {
+                              setLocal({ ...local, number_tolerance: null });
+                              return;
+                            }
+                            const n = parseFloat(raw);
+                            setLocal({
+                              ...local,
+                              number_tolerance:
+                                isYear || numFormat === "general" ? Math.trunc(n) : n,
+                            });
+                          }}
+                          onBlur={blurSave}
+                          className="w-full bg-background border border-border p-2 font-mono text-sm focus:outline-none focus:border-volt"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-mono text-[10px] uppercase text-foreground/60">
+                          Slider min
+                        </span>
+                        <input
+                          type="number"
+                          step={step}
+                          value={local.number_min ?? ""}
+                          onChange={(e) =>
+                            setLocal({
+                              ...local,
+                              number_min: e.target.value === "" ? null : parseFloat(e.target.value),
+                            })
+                          }
+                          onBlur={blurSave}
+                          className="w-full bg-background border border-border p-2 font-mono text-sm focus:outline-none focus:border-volt"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-mono text-[10px] uppercase text-foreground/60">
+                          Slider max
+                        </span>
+                        <input
+                          type="number"
+                          step={step}
+                          value={local.number_max ?? ""}
+                          onChange={(e) =>
+                            setLocal({
+                              ...local,
+                              number_max: e.target.value === "" ? null : parseFloat(e.target.value),
+                            })
+                          }
+                          onBlur={blurSave}
+                          className="w-full bg-background border border-border p-2 font-mono text-sm focus:outline-none focus:border-volt"
+                        />
+                      </label>
+                    </div>
+                    <p className="font-mono text-[10px] text-foreground/40">
+                      Points scale linearly from full (exact) to zero (at ± tolerance). Speed still
+                      matters.
+                    </p>
+                  </div>
+                );
+              })()}
+
+            {isType && (
+              <div className="border border-border p-3 space-y-3 bg-background/40">
+                <p className="font-mono text-[10px] uppercase text-foreground/60">
+                  ⌨️ Accepted answers — case &amp; punctuation insensitive
+                </p>
+                <div className="space-y-2">
+                  {(local.accepted_answers ?? [""]).map((ans, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center gap-2 border border-border bg-background"
+                    >
+                      <span className="size-10 grid place-items-center shrink-0 font-mono text-xs text-foreground/40">
+                        {i === 0 ? "★" : "≈"}
+                      </span>
+                      <input
+                        value={ans}
+                        onChange={(e) => setAcceptedAnswer(i, e.target.value)}
+                        onBlur={blurSave}
+                        placeholder={
+                          i === 0
+                            ? "Primary answer (e.g. George Washington)"
+                            : "Alternate (e.g. Washington)"
+                        }
+                        className="flex-1 bg-transparent py-2 px-1 text-sm focus:outline-none"
+                      />
+                      {(local.accepted_answers ?? []).length > 1 && (
+                        <button
+                          onClick={() => removeAcceptedAnswer(i)}
+                          className="px-2 font-mono text-xs text-foreground/40 hover:text-pink-shock"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  ))}
                   <button
-                    onClick={() => removeOption(i)}
-                    className="px-2 font-mono text-xs text-foreground/40 hover:text-pink-shock"
+                    onClick={addAcceptedAnswer}
+                    className="font-mono text-xs uppercase text-foreground/60 hover:text-volt text-left py-1"
                   >
-                    ×
+                    + Add alternate answer
+                  </button>
+                </div>
+                <p className="font-mono text-[10px] text-foreground/40">
+                  First entry is the "official" answer shown at reveal. All entries match
+                  case-insensitively and ignore punctuation / extra whitespace.
+                </p>
+              </div>
+            )}
+
+            {isFeedback && (
+              <div className="rounded-xl border border-dashed border-border p-4 space-y-2 bg-background/40 text-center">
+                <p className="font-mono text-[10px] uppercase text-foreground/60">
+                  💬 Open feedback — no correct answer, no scoring
+                </p>
+                <label className="space-y-1 block">
+                  <span className="font-mono text-[10px] uppercase text-foreground/60">
+                    Input placeholder (optional)
+                  </span>
+                  <input
+                    value={(local.options && local.options[0]) || ""}
+                    onChange={(e) => setLocal({ ...local, options: [e.target.value] })}
+                    onBlur={() => onChange({ options: local.options })}
+                    placeholder="e.g. What would you like to see next time?"
+                    className="w-full bg-background border border-border p-2 text-sm focus:outline-none focus:border-volt"
+                  />
+                </label>
+                <p className="font-mono text-[10px] text-foreground/40">
+                  Responses are collected and shown to the host, grouped by frequency. No points, no
+                  streaks, no leaderboard impact.
+                </p>
+              </div>
+            )}
+
+            {(local.question_type === "mcq" ||
+              local.question_type === "image_mcq" ||
+              isReveal ||
+              local.image_url) && (
+              <div className="rounded-xl border border-dashed border-border p-4 space-y-2 bg-background/40 text-center">
+                <p className="font-mono text-[10px] uppercase text-foreground/60">
+                  {isReveal ? "🖼️ Reveal image (required)" : "Image"}
+                </p>
+                {local.image_url && (
+                  <div className="relative">
+                    <img
+                      src={local.image_url}
+                      alt=""
+                      className="mx-auto max-h-44 w-auto border border-border"
+                    />
+                    <button
+                      onClick={clearImage}
+                      className="absolute top-1 right-1 bg-background/80 border border-border px-2 py-0.5 font-mono text-[10px] uppercase text-pink-shock hover:bg-pink-shock/10"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+                <label className="border border-border px-3 py-2 font-mono text-[10px] uppercase cursor-pointer hover:border-volt hover:text-volt inline-block">
+                  {local.image_url ? "Replace image" : "Upload image"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) uploadImage(f);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+
+            {isReveal && (
+              <div className="rounded-xl border border-dashed border-border p-4 space-y-2 bg-background/40 text-center">
+                <p className="font-mono text-[10px] uppercase text-foreground/60">
+                  🖼️ Image reveal — image starts blurred and sharpens over the round
+                </p>
+                <label className="space-y-1 block max-w-[220px]">
+                  <span className="font-mono text-[10px] uppercase text-foreground/60">
+                    Reveal stages (2–10)
+                  </span>
+                  <input
+                    type="number"
+                    min={2}
+                    max={10}
+                    value={local.reveal_stages ?? 5}
+                    onChange={(e) => {
+                      const v = Math.max(2, Math.min(10, parseInt(e.target.value) || 5));
+                      setLocal({ ...local, reveal_stages: v });
+                    }}
+                    onBlur={() => onChange({ reveal_stages: local.reveal_stages ?? 5 })}
+                    className="w-full bg-background border border-border p-2 font-mono text-sm focus:outline-none focus:border-volt"
+                  />
+                </label>
+                <p className="font-mono text-[10px] text-foreground/40">
+                  Reveal duration = time limit (below). Faster correct answers earn more points via
+                  the existing speed bonus.
+                </p>
+              </div>
+            )}
+
+            {isAudio && (
+              <div className="rounded-xl border border-dashed border-border p-4 space-y-2 bg-background/40 text-center">
+                <p className="font-mono text-[10px] uppercase text-foreground/60">
+                  🎧 Audio clip (required) — autoplays once when the round starts, no replay
+                </p>
+                {local.audio_url && (
+                  <div className="flex items-center gap-2">
+                    <audio controls src={local.audio_url} className="w-full max-w-md" />
+                    <button
+                      onClick={clearAudio}
+                      className="border border-border px-2 py-1 font-mono text-[10px] uppercase text-pink-shock hover:bg-pink-shock/10"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+                <label className="border border-border px-3 py-2 font-mono text-[10px] uppercase cursor-pointer hover:border-volt hover:text-volt inline-block">
+                  {local.audio_url ? "Replace audio" : "Upload audio (mp3, wav, m4a, ogg)"}
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) uploadAudio(f);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                <p className="font-mono text-[10px] text-foreground/40">
+                  Faster correct answers earn more via the existing speed bonus.
+                </p>
+              </div>
+            )}
+
+            {isOrdering && (
+              <div className="rounded-xl border border-dashed border-border p-4 space-y-2 bg-background/40 text-center">
+                <p className="font-mono text-[10px] uppercase text-foreground/60">
+                  🔀 Ordering — list items top→bottom in the correct order. Players see them
+                  shuffled and drag to reorder.
+                </p>
+                <div className="space-y-2">
+                  {local.options.map((opt, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center gap-2 border border-border bg-background"
+                    >
+                      <span className="size-10 grid place-items-center shrink-0 font-mono text-xs text-volt bg-volt/10">
+                        {i + 1}
+                      </span>
+                      <input
+                        aria-label={`Option ${i + 1}`}
+                        value={opt}
+                        onChange={(e) => setOption(i, e.target.value)}
+                        onBlur={blurSave}
+                        placeholder={`Item ${i + 1}`}
+                        className="flex-1 bg-transparent py-2 px-1 text-sm focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (i === 0) return;
+                          const opts = [...local.options];
+                          [opts[i - 1], opts[i]] = [opts[i], opts[i - 1]];
+                          setLocal({ ...local, options: opts });
+                          onChange({ options: opts });
+                        }}
+                        disabled={i === 0}
+                        className="px-2 font-mono text-xs text-foreground/40 hover:text-volt disabled:opacity-20"
+                      >
+                        ▲
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (i === local.options.length - 1) return;
+                          const opts = [...local.options];
+                          [opts[i + 1], opts[i]] = [opts[i], opts[i + 1]];
+                          setLocal({ ...local, options: opts });
+                          onChange({ options: opts });
+                        }}
+                        disabled={i === local.options.length - 1}
+                        className="px-2 font-mono text-xs text-foreground/40 hover:text-volt disabled:opacity-20"
+                      >
+                        ▼
+                      </button>
+                      {local.options.length > 2 && (
+                        <button
+                          aria-label={`Remove option ${i + 1}`}
+                          onClick={() => removeOption(i)}
+                          className="px-2 font-mono text-xs text-foreground/40 hover:text-pink-shock"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {local.options.length < 8 && (
+                    <button
+                      onClick={addOption}
+                      className="font-mono text-xs uppercase text-foreground/60 hover:text-volt text-left py-1"
+                    >
+                      + Add item
+                    </button>
+                  )}
+                </div>
+                <p className="font-mono text-[10px] text-foreground/40">
+                  Partial credit: points scale with how many items are placed correctly. Full order
+                  = full points + speed bonus.
+                </p>
+              </div>
+            )}
+
+            {isMap || isNum || isType || isFeedback || isOrdering ? null : isTF ? (
+              <div className="grid grid-cols-2 gap-2">
+                {["TRUE", "FALSE"].map((label, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => {
+                      setLocal({ ...local, correct_index: i });
+                      onChange({ correct_index: i });
+                    }}
+                    className={`p-4 border-2 font-display text-xl italic ${local.correct_index === i ? (i === 0 ? "border-volt bg-volt/10 text-volt" : "border-pink-shock bg-pink-shock/10 text-pink-shock") : "border-border text-foreground/60 hover:border-foreground/40"}`}
+                  >
+                    {local.correct_index === i ? "✓ " : ""}
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="studio-answers grid sm:grid-cols-2 gap-3">
+                <p className="sm:col-span-2 text-xs text-foreground/65">
+                  Select a letter to mark the correct answer.
+                </p>
+                {local.options.map((opt, i) => (
+                  <div
+                    key={i}
+                    className={`flex items-center gap-2 border ${local.correct_index === i ? "border-volt bg-volt/5" : "border-border"}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLocal({ ...local, correct_index: i });
+                        onChange({ correct_index: i });
+                      }}
+                      className={`size-10 grid place-items-center shrink-0 font-mono text-xs ${local.correct_index === i ? "bg-volt text-background" : "text-foreground/40 hover:text-volt"}`}
+                      aria-pressed={local.correct_index === i}
+                      aria-label={`Mark option ${i + 1} correct`}
+                      title="Mark correct"
+                    >
+                      {local.correct_index === i ? "✓" : ["A", "B", "C", "D", "E", "F"][i]}
+                    </button>
+                    <input
+                      aria-label={`Option ${i + 1}`}
+                      value={opt}
+                      onChange={(e) => setOption(i, e.target.value)}
+                      onBlur={blurSave}
+                      className="flex-1 bg-transparent py-2 px-1 text-sm focus:outline-none"
+                    />
+                    {local.options.length > 2 && (
+                      <button
+                        aria-label={`Remove option ${i + 1}`}
+                        onClick={() => removeOption(i)}
+                        className="px-2 font-mono text-xs text-foreground/40 hover:text-pink-shock"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {local.options.length < 6 && (
+                  <button
+                    onClick={addOption}
+                    className="font-mono text-xs uppercase text-foreground/60 hover:text-volt text-left py-1"
+                  >
+                    + Add option
                   </button>
                 )}
               </div>
-            ))}
-            {local.options.length < 8 && (
-              <button
-                onClick={addOption}
-                className="font-mono text-xs uppercase text-foreground/60 hover:text-volt text-left py-1"
-              >
-                + Add item
-              </button>
             )}
-          </div>
-          <p className="font-mono text-[10px] text-foreground/40">
-            Partial credit: points scale with how many items are placed correctly. Full order = full
-            points + speed bonus.
-          </p>
-        </div>
-      )}
-
-      {isMap || isNum || isType || isFeedback || isOrdering ? null : isTF ? (
-        <div className="grid grid-cols-2 gap-2">
-          {["TRUE", "FALSE"].map((label, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => {
-                setLocal({ ...local, correct_index: i });
-                onChange({ correct_index: i });
-              }}
-              className={`p-4 border-2 font-display text-xl italic ${local.correct_index === i ? (i === 0 ? "border-volt bg-volt/10 text-volt" : "border-pink-shock bg-pink-shock/10 text-pink-shock") : "border-border text-foreground/60 hover:border-foreground/40"}`}
-            >
-              {local.correct_index === i ? "✓ " : ""}
-              {label}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="grid gap-2">
-          {local.options.map((opt, i) => (
-            <div
-              key={i}
-              className={`flex items-center gap-2 border ${local.correct_index === i ? "border-volt bg-volt/5" : "border-border"}`}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setLocal({ ...local, correct_index: i });
-                  onChange({ correct_index: i });
-                }}
-                className={`size-10 grid place-items-center shrink-0 font-mono text-xs ${local.correct_index === i ? "bg-volt text-background" : "text-foreground/40 hover:text-volt"}`}
-                title="Mark correct"
-              >
-                {local.correct_index === i ? "✓" : ["A", "B", "C", "D", "E", "F"][i]}
-              </button>
-              <input
-                value={opt}
-                onChange={(e) => setOption(i, e.target.value)}
-                onBlur={blurSave}
-                className="flex-1 bg-transparent py-2 px-1 text-sm focus:outline-none"
-              />
-              {local.options.length > 2 && (
-                <button
-                  onClick={() => removeOption(i)}
-                  className="px-2 font-mono text-xs text-foreground/40 hover:text-pink-shock"
-                >
-                  ×
-                </button>
-              )}
-            </div>
-          ))}
-          {local.options.length < 6 && (
-            <button
-              onClick={addOption}
-              className="font-mono text-xs uppercase text-foreground/60 hover:text-volt text-left py-1"
-            >
-              + Add option
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border">
-        <label className="space-y-1">
-          <span className="font-mono text-[10px] uppercase text-foreground/60">
-            Time limit (sec)
-          </span>
-          <input
-            type="number"
-            min={5}
-            max={300}
-            placeholder={`default ${quizDefaultTime}`}
-            value={local.time_limit_sec ?? ""}
-            onChange={(e) => {
-              const v = e.target.value === "" ? null : parseInt(e.target.value);
-              setLocal({ ...local, time_limit_sec: v });
-            }}
-            onBlur={() => onChange({ time_limit_sec: local.time_limit_sec })}
-            className="w-full bg-background border border-border p-2 font-mono text-sm focus:outline-none focus:border-volt"
-          />
-        </label>
-        <label className="space-y-1">
-          <span className="font-mono text-[10px] uppercase text-foreground/60">Point value</span>
-          <input
-            type="number"
-            min={1}
-            max={100000}
-            value={local.point_value ?? 1000}
-            onChange={(e) => setLocal({ ...local, point_value: parseInt(e.target.value) || 1000 })}
-            onBlur={() => onChange({ point_value: local.point_value })}
-            className="w-full bg-background border border-border p-2 font-mono text-sm focus:outline-none focus:border-volt"
-          />
-        </label>
+          </>
+        )}
       </div>
-        </>
+      {!collapsed && (
+        <aside className="min-w-0 max-xl:contents xl:space-y-4 xl:border-l xl:border-border xl:pl-5">
+          <h3 className="font-bold max-xl:hidden">Question settings</h3>
+          <label className="block text-xs text-foreground/75 max-xl:-order-2">
+            Question type
+            <select
+              value={local.question_type}
+              onChange={(e) => changeType(e.target.value as QuestionType)}
+              className="w-full rounded-lg bg-background text-foreground border border-border p-3 mt-2 text-sm"
+            >
+              {questionTypeOptions().map(({ id, label }) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="text-xs text-foreground/65 max-xl:-order-1">
+            {questionTypeHelpText(local.question_type)}
+          </p>
+          <div className="grid grid-cols-2 xl:grid-cols-1 gap-3 pt-2 border-t border-border">
+            <label className="space-y-1">
+              <span className="font-mono text-[10px] uppercase text-foreground/60">
+                Time limit (sec)
+              </span>
+              <input
+                type="number"
+                min={5}
+                max={300}
+                placeholder={`default ${quizDefaultTime}`}
+                value={local.time_limit_sec ?? ""}
+                onChange={(e) => {
+                  const v = e.target.value === "" ? null : parseInt(e.target.value);
+                  setLocal({ ...local, time_limit_sec: v });
+                }}
+                onBlur={() => onChange({ time_limit_sec: local.time_limit_sec })}
+                className="w-full bg-background border border-border p-2 font-mono text-sm focus:outline-none focus:border-volt"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-mono text-[10px] uppercase text-foreground/60">
+                Point value
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={100000}
+                value={local.point_value ?? 1000}
+                onChange={(e) =>
+                  setLocal({ ...local, point_value: parseInt(e.target.value) || 1000 })
+                }
+                onBlur={() => onChange({ point_value: local.point_value })}
+                className="w-full bg-background border border-border p-2 font-mono text-sm focus:outline-none focus:border-volt"
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-col gap-3 [&>label]:rounded-lg [&>label]:p-2">
+            <label
+              className={`font-mono text-[10px] uppercase px-2 py-1 border cursor-pointer ${local.is_playable === false ? "border-pink-shock bg-pink-shock/10 text-pink-shock" : "border-volt/40 text-volt hover:border-volt"}`}
+              title={
+                local.is_playable !== false
+                  ? "Included — players will see this question"
+                  : "Excluded — stored but never asked during play"
+              }
+            >
+              <input
+                type="checkbox"
+                checked={local.is_playable !== false}
+                className="mr-2 accent-volt"
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setLocal({ ...local, is_playable: next });
+                  onChange({ is_playable: next });
+                }}
+              />
+              {local.is_playable !== false ? "Included in play" : "Excluded from play"}
+            </label>
+            {sections && (
+              <label
+                className={`font-mono text-[10px] uppercase px-2 py-1 border flex items-center gap-1.5 ${
+                  local.section_id
+                    ? "border-cyan-jolt/40 text-cyan-jolt"
+                    : "border-pink-shock/40 text-pink-shock"
+                }`}
+                title={
+                  local.section_id
+                    ? "This question plays as part of its section"
+                    : "Not in any section — an included scored question blocks the quiz from starting"
+                }
+              >
+                <span className="text-foreground/50">Section</span>
+                <select
+                  value={local.section_id ?? ""}
+                  onChange={(e) => {
+                    const next = e.target.value || null;
+                    setLocal({ ...local, section_id: next });
+                    onAssignSection(next);
+                  }}
+                  className="bg-background border border-border px-1 py-0.5 font-mono text-[10px] uppercase text-foreground focus:outline-none focus:border-volt max-w-[9rem]"
+                >
+                  <option value="">Ungrouped</option>
+                  {sections.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {normalizeSectionTitle(s.title) || "Untitled section"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label
+              className={`font-mono text-[10px] uppercase px-2 py-1 border cursor-pointer ${local.double_points ? "border-amber-spark bg-amber-spark/10 text-amber-spark" : "border-border text-foreground/60 hover:border-amber-spark/60"}`}
+            >
+              <input
+                type="checkbox"
+                checked={local.double_points}
+                className="mr-2 accent-volt"
+                onChange={(e) => {
+                  setLocal({ ...local, double_points: e.target.checked });
+                  onChange({ double_points: e.target.checked });
+                }}
+              />
+              ⚡ Double points
+            </label>
+          </div>
+        </aside>
       )}
     </div>
   );
@@ -3278,5 +3387,79 @@ function CsvButton({ onImport }: { onImport: (text: string) => void }) {
         }}
       />
     </label>
+  );
+}
+
+function QuestionPreview({ question: q }: { question: Question }) {
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
+  const [reveal, setReveal] = useState(false);
+  const type = q.question_type;
+  return (
+    <Dialog
+      onOpenChange={() => {
+        setPin(null);
+        setReveal(false);
+      }}
+    >
+      <DialogTrigger className="rounded-lg border border-border px-3 py-2 text-sm hover:border-volt">
+        Preview
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogDescription>{questionTypeLabel(type)} · Question preview</DialogDescription>
+          <DialogTitle className="text-center text-2xl break-words">{q.text}</DialogTitle>
+        </DialogHeader>
+        {q.image_url && type !== "map_pin" && (
+          <img
+            alt="Question"
+            src={q.image_url}
+            className={`max-h-56 mx-auto ${type === "image_reveal" && !reveal ? "blur-xl" : ""}`}
+          />
+        )}
+        {type === "image_reveal" && q.image_url && (
+          <button onClick={() => setReveal(!reveal)}>{reveal ? "Hide" : "Reveal"} image</button>
+        )}
+        {type === "audio" &&
+          (q.audio_url ? (
+            <audio controls className="w-full" src={q.audio_url} />
+          ) : (
+            "Add audio to hear this question."
+          ))}
+        {type === "map_pin" ? (
+          <MapPicker
+            height={280}
+            guess={pin}
+            region={q.geo_region ?? null}
+            onPick={(lat, lng) => setPin({ lat, lng })}
+          />
+        ) : type === "number" ? (
+          <label>
+            {q.number_min} – {q.number_max}
+            <input
+              className="block w-full accent-volt"
+              type="range"
+              min={q.number_min ?? 0}
+              max={q.number_max ?? 100}
+            />
+          </label>
+        ) : type === "feedback" || type === "type" ? (
+          <textarea className="p-4 rounded-xl bg-background" placeholder="Your answer" />
+        ) : type === "ordering" ? (
+          <ol className="list-decimal pl-6">
+            {q.options.map((option, i) => (
+              <li key={i}>{option}</li>
+            ))}
+          </ol>
+        ) : (
+          <div className="studio-answers grid sm:grid-cols-2 gap-3">
+            {q.options.map((opt, i) => (
+              <div key={i} className="border p-4 break-words">
+                {opt}
+              </div>
+            ))}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
