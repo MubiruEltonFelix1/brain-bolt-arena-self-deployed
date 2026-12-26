@@ -62,3 +62,12 @@ test("catalogue search filters published Politics by duration, excludes empty qu
   expect(result).toHaveLength(1);
   expect(result[0]).toMatchObject({ id: "2", total_count: 2 });
 });
+
+test("each Original keeps its unique cover across title changes", async () => {
+  const { default: originals } = await import("./original-covers.json");
+  expect(new Set(Object.values(originals)).size).toBe(42);
+  for (const [id, path] of Object.entries(originals)) {
+    expect(cover(id, "Renamed")).toBe(path);
+    expect(await Bun.file("public" + path).exists()).toBe(true);
+  }
+});

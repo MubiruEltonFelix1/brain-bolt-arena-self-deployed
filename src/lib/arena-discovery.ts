@@ -1,3 +1,5 @@
+import originals from "./original-covers.json";
+const originalCovers = new Map(Object.entries(originals));
 import type { ArenaListItem } from "./arena";
 
 const topics: [RegExp, string[]][] = [
@@ -22,6 +24,8 @@ const topics: [RegExp, string[]][] = [
 ];
 
 export function cover(key: string, title: string, category = "", previous = "") {
+  const original = originalCovers.get(key);
+  if (original) return original;
   const options = topics.find(([test]) => test.test(title))?.[1] ??
     topics.find(([test]) => test.test(category))?.[1] ?? [
       "art",
