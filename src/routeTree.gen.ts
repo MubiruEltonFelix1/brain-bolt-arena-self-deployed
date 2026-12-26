@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BrandingRouteImport } from './routes/branding'
 import { Route as CompetitionsRouteImport } from './routes/competitions'
 import { Route as CreateRouteImport } from './routes/create'
+import { Route as HostingRouteImport } from './routes/hosting'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LeaguesRouteImport } from './routes/leagues'
 import { Route as ProfileRouteImport } from './routes/profile'
@@ -73,6 +74,11 @@ const CompetitionsRoute = CompetitionsRouteImport.update({
 const CreateRoute = CreateRouteImport.update({
   id: '/create',
   path: '/create',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HostingRoute = HostingRouteImport.update({
+  id: '/hosting',
+  path: '/hosting',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -199,6 +205,7 @@ export interface FileRoutesByFullPath {
   '/branding': typeof BrandingRoute
   '/competitions': typeof CompetitionsRoute
   '/create': typeof CreateRouteWithChildren
+  '/hosting': typeof HostingRoute
   '/dashboard': typeof DashboardRoute
   '/leagues': typeof LeaguesRouteWithChildren
   '/profile': typeof ProfileRoute
@@ -230,6 +237,7 @@ export interface FileRoutesByTo {
   '/branding': typeof BrandingRoute
   '/competitions': typeof CompetitionsRoute
   '/create': typeof CreateRouteWithChildren
+  '/hosting': typeof HostingRoute
   '/dashboard': typeof DashboardRoute
   '/profile': typeof ProfileRoute
   '/request-hosting': typeof RequestHostingRoute
@@ -261,6 +269,7 @@ export interface FileRoutesById {
   '/branding': typeof BrandingRoute
   '/competitions': typeof CompetitionsRoute
   '/create': typeof CreateRouteWithChildren
+  '/hosting': typeof HostingRoute
   '/dashboard': typeof DashboardRoute
   '/leagues': typeof LeaguesRouteWithChildren
   '/profile': typeof ProfileRoute
@@ -295,6 +304,7 @@ export interface FileRouteTypes {
     | '/branding'
     | '/competitions'
     | '/create'
+    | '/hosting'
     | '/dashboard'
     | '/leagues'
     | '/profile'
@@ -326,6 +336,7 @@ export interface FileRouteTypes {
     | '/branding'
     | '/competitions'
     | '/create'
+    | '/hosting'
     | '/dashboard'
     | '/profile'
     | '/request-hosting'
@@ -356,6 +367,7 @@ export interface FileRouteTypes {
     | '/branding'
     | '/competitions'
     | '/create'
+    | '/hosting'
     | '/dashboard'
     | '/leagues'
     | '/profile'
@@ -389,6 +401,7 @@ export interface RootRouteChildren {
   BrandingRoute: typeof BrandingRoute
   CompetitionsRoute: typeof CompetitionsRoute
   CreateRoute: typeof CreateRouteWithChildren
+  HostingRoute: typeof HostingRoute
   DashboardRoute: typeof DashboardRoute
   LeaguesRoute: typeof LeaguesRouteWithChildren
   ProfileRoute: typeof ProfileRoute
@@ -454,6 +467,13 @@ declare module '@tanstack/react-router' {
       path: '/create'
       fullPath: '/create'
       preLoaderRoute: typeof CreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hosting': {
+      id: '/hosting'
+      path: '/hosting'
+      fullPath: '/hosting'
+      preLoaderRoute: typeof HostingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -682,6 +702,7 @@ const rootRouteChildren: RootRouteChildren = {
   BrandingRoute: BrandingRoute,
   CompetitionsRoute: CompetitionsRoute,
   CreateRoute: CreateRouteWithChildren,
+  HostingRoute: HostingRoute,
   DashboardRoute: DashboardRoute,
   LeaguesRoute: LeaguesRouteWithChildren,
   ProfileRoute: ProfileRoute,

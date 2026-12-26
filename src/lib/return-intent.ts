@@ -61,6 +61,7 @@ const ALLOWED_DESTINATIONS: readonly RegExp[] = [
   /^\/branding$/,
   /^\/competitions$/,
   /^\/dashboard$/,
+  /^\/hosting$/,
   /^\/debug\/map$/,
   new RegExp(`^/host/${UUID}$`),
   new RegExp(`^/join/${PIN}$`),
