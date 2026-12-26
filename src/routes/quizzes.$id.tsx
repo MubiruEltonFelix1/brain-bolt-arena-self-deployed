@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 import {
   Dialog,
   DialogContent,
@@ -2445,7 +2446,7 @@ function QuestionEditor({
                   </p>
                 </div>
                 <p className="font-mono text-[10px] uppercase text-foreground/60">
-                  📍 Correct location — click on the map
+                  <MobileIcon symbol="📍" /> Correct location — click on the map
                 </p>
                 <MapPicker
                   height={300}
@@ -2561,7 +2562,7 @@ function QuestionEditor({
                 return (
                   <div className="border border-border p-3 space-y-3 bg-background/40">
                     <p className="font-mono text-[10px] uppercase text-foreground/60">
-                      🎯 Numeric answer
+                      <MobileIcon symbol="🎯" /> Numeric answer
                     </p>
                     <label className="space-y-1 block">
                       <span className="font-mono text-[10px] uppercase text-foreground/60">
@@ -2680,7 +2681,7 @@ function QuestionEditor({
             {isType && (
               <div className="border border-border p-3 space-y-3 bg-background/40">
                 <p className="font-mono text-[10px] uppercase text-foreground/60">
-                  ⌨️ Accepted answers — case &amp; punctuation insensitive
+                  <MobileIcon symbol="⌨️" /> Accepted answers — case &amp; punctuation insensitive
                 </p>
                 <div className="space-y-2">
                   {(local.accepted_answers ?? [""]).map((ans, i) => (
@@ -2729,7 +2730,7 @@ function QuestionEditor({
             {isFeedback && (
               <div className="rounded-xl border border-dashed border-border p-4 space-y-2 bg-background/40 text-center">
                 <p className="font-mono text-[10px] uppercase text-foreground/60">
-                  💬 Open feedback — no correct answer, no scoring
+                  <MobileIcon symbol="💬" /> Open feedback — no correct answer, no scoring
                 </p>
                 <label className="space-y-1 block">
                   <span className="font-mono text-[10px] uppercase text-foreground/60">
@@ -2756,7 +2757,7 @@ function QuestionEditor({
               local.image_url) && (
               <div className="rounded-xl border border-dashed border-border p-4 space-y-2 bg-background/40 text-center">
                 <p className="font-mono text-[10px] uppercase text-foreground/60">
-                  {isReveal ? "🖼️ Reveal image (required)" : "Image"}
+                  {isReveal ? "Reveal image (required)" : "Image"}
                 </p>
                 {local.image_url && (
                   <div className="relative">
@@ -2792,7 +2793,7 @@ function QuestionEditor({
             {isReveal && (
               <div className="rounded-xl border border-dashed border-border p-4 space-y-2 bg-background/40 text-center">
                 <p className="font-mono text-[10px] uppercase text-foreground/60">
-                  🖼️ Image reveal — image starts blurred and sharpens over the round
+                  <MobileIcon symbol="🖼️" /> Image reveal — image starts blurred and sharpens over the round
                 </p>
                 <label className="space-y-1 block max-w-[220px]">
                   <span className="font-mono text-[10px] uppercase text-foreground/60">
@@ -2821,7 +2822,7 @@ function QuestionEditor({
             {isAudio && (
               <div className="rounded-xl border border-dashed border-border p-4 space-y-2 bg-background/40 text-center">
                 <p className="font-mono text-[10px] uppercase text-foreground/60">
-                  🎧 Audio clip (required) — autoplays once when the round starts, no replay
+                  <MobileIcon symbol="🎧" /> Audio clip (required) — autoplays once when the round starts, no replay
                 </p>
                 {local.audio_url && (
                   <div className="flex items-center gap-2">
@@ -2856,7 +2857,7 @@ function QuestionEditor({
             {isOrdering && (
               <div className="rounded-xl border border-dashed border-border p-4 space-y-2 bg-background/40 text-center">
                 <p className="font-mono text-[10px] uppercase text-foreground/60">
-                  🔀 Ordering — list items top→bottom in the correct order. Players see them
+                  <MobileIcon symbol="🔀" /> Ordering — list items top→bottom in the correct order. Players see them
                   shuffled and drag to reorder.
                 </p>
                 <div className="space-y-2">
@@ -3124,7 +3125,7 @@ function QuestionEditor({
                   onChange({ double_points: e.target.checked });
                 }}
               />
-              ⚡ Double points
+              <MobileIcon symbol="⚡" /> Double points
             </label>
           </div>
         </aside>

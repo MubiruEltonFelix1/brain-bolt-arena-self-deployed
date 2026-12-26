@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 import { useEffect, useState } from "react";
 import { LobbyBot } from "./LobbyBot";
 import { playerCountLabel } from "@/lib/terminology";
@@ -89,7 +90,7 @@ export function PlayerWall({
                 key={r.key}
                 className="inline-flex items-center gap-1 px-2 py-0.5 border border-volt/30 bg-volt/10 font-mono text-[11px] text-foreground motion-safe:animate-join"
               >
-                <span aria-hidden="true">{r.emoji}</span>
+                <span aria-hidden="true"><MobileIcon symbol={r.emoji} /></span>
                 <span className="truncate max-w-[7rem]">{r.nickname}</span>
               </span>
             ))}
@@ -140,7 +141,7 @@ export function PlayerWall({
                       aria-hidden="true"
                       className="absolute top-1 right-1 rounded-full bg-card p-1 text-xl leading-none motion-safe:animate-join"
                     >
-                      {activeEmoji}
+                      <MobileIcon symbol={activeEmoji} />
                     </span>
                   )}
                 </li>

@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 import { Link } from "@tanstack/react-router";
 import type { MyLeague } from "@/lib/leagues/api";
 import { LEAGUE_STATUS_LABEL, finalPlacementLabel } from "@/lib/leagues/season";
@@ -17,7 +18,7 @@ export function MyLeagueRow({ league: l }: { league: MyLeague }) {
           podium ? "text-volt text-lg" : "text-foreground/60 text-base"
         }`}
       >
-        {champion && <span aria-hidden="true">🏆 </span>}
+        {champion && <span aria-hidden="true"><MobileIcon symbol="🏆" /> </span>}
         {finalPlacementLabel(l.standing_position, l.status)}
       </span>
       <div className="min-w-0 flex-1">

@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 // Shared question-review interface used by both AI preparation paths:
 //
 //   * Document-to-quiz (/create/$jobId and /prep/$jobId)
@@ -142,7 +143,7 @@ export function SharedQuestionReview({
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2">
                   <span className={`font-mono text-[10px] uppercase text-${accent}`}>
-                    {getQuestionType(q.type).icon} {getQuestionType(q.type).label}
+                    <MobileIcon symbol={getQuestionType(q.type).icon} /> {getQuestionType(q.type).label}
                   </span>
                   {!kept && (
                     <span className="font-mono text-[9px] uppercase text-foreground/40">

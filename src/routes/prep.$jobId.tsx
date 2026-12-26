@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 // Brain Bolt — AI Quiz Preparation: job page (Stages 2–11).
 //
 // Host watches the pipeline (extract → content map → blueprint → generate →
@@ -773,7 +774,7 @@ function PrepJob() {
                           <span
                             className={`font-mono text-[10px] uppercase text-${accent(q.type)}`}
                           >
-                            {getQuestionType(q.type).icon} {getQuestionType(q.type).label}
+                            <MobileIcon symbol={getQuestionType(q.type).icon} /> {getQuestionType(q.type).label}
                           </span>
                           <div className="flex items-center gap-1">
                             <button

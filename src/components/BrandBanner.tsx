@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 import type { BrandingProfile } from "@/lib/branding";
 
 type Props = {
@@ -57,7 +58,7 @@ export function BrandBanner({ branding, variant = "banner", className = "" }: Pr
         </div>
       </div>
       <p className="font-mono text-[9px] uppercase tracking-widest text-foreground/40 shrink-0">
-        Powered by ⚡ BrainBolt
+        Powered by <MobileIcon symbol="⚡" /> BrainBolt
       </p>
     </div>
   );
