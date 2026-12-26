@@ -241,3 +241,74 @@
     background: var(--volt);
   }
 }
+
+/* BrainBolt Island */
+.island > nav[aria-label="Main"] {
+  background: #001728ed;
+  border-color: #ffffff14;
+}
+.island > nav[aria-label="Main"] > div.ml-auto > a[href="/"] {display:none}
+.island-hero {
+  background:#001c30;
+  position:relative;
+  display:grid;
+  justify-items:center;
+  align-content:center;
+  min-height:calc(100svh - 61px);
+  isolation:isolate;
+  overflow:hidden;
+  color:white;
+}
+.island-scene {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  z-index:-1;
+  mask-image:linear-gradient(black 91%,transparent);
+}
+.island-join {
+  width:min(40vw,400px);
+  text-align:center;
+  padding:2rem 0;
+  text-shadow:0 2px 6px #001421;
+}
+.island-join h1 {
+  font:400 min(8vw,12svh,112px)/.88 "Lilita One",sans-serif;
+  transform:skewX(-9deg);
+  white-space:nowrap;
+  text-transform:uppercase;
+  margin-bottom:clamp(18px,4svh,40px);
+  text-shadow:0 6px 0 #001829,0 10px 24px #0005;
+}
+.island-join h1 span {
+  display:block;
+  color:var(--volt);
+  font-size:1.45em;
+}
+.island-join form:first-of-type > :is(input,button) {
+  height:clamp(54px,8svh,74px);
+  text-shadow:none;
+}
+@media (min-aspect-ratio:2/1) {
+  .island-scene {object-position:center 62%}
+}
+@media (max-aspect-ratio: 3/2) {
+  .island-scene {object-fit:fill}
+}
+@media (max-width: 767px), (max-aspect-ratio: 11/10) {
+  .island-hero {
+    align-content:start;
+    min-height:calc(100svh - 130px);
+    padding-top:min(44vw,29svh);
+  }
+  .island-scene {
+    height:min(56vw,37svh);
+    object-fit:cover;
+    object-position:50% 68%;
+    mask-image:linear-gradient(black 66%,transparent);
+  }
+  .island-join {width:min(86vw,390px);padding:0 0 1rem}
+  .island-join h1 {font-size:min(16vw,8svh,80px);margin-bottom:20px}
+}
