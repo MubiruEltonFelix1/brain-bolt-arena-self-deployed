@@ -411,3 +411,13 @@ test("only the reacting player's bot celebrates", () => {
   expect(cards[1]).toContain("lobby-cheer");
   expect(cards[1]).toContain("🔥");
 });
+
+test("a host with 100 players renders one group and keeps the full count", () => {
+  for (const layout of [PHONE, TABLET, DESKTOP, PROJECTOR]) {
+    const html = renderToStaticMarkup(<PlayerWall host players={players(100)} layout={layout} />);
+    expect(html).toContain("100 players joined");
+    expect(html.match(/<li /g)).toHaveLength(layout.playerCapacity);
+    expect(html).toContain(`Group 1 / ${Math.ceil(100 / layout.playerCapacity)}`);
+    expect(html).toContain("Next group");
+  }
+});

@@ -46,7 +46,7 @@ export function JoinPanel({
         }}
       />
 
-      <div className="relative p-5 sm:p-8 space-y-6">
+      <div className="relative p-4 text-center space-y-2">
         <h2
           id="lobby-join-heading"
           className="font-display text-xl sm:text-2xl italic uppercase tracking-widest text-volt"
@@ -54,12 +54,18 @@ export function JoinPanel({
           Game Pin
         </h2>
 
-        <div className={layout.sideBySide ? "flex flex-wrap items-start gap-8 xl:gap-12" : "space-y-6"}>
+        <div
+          className={
+            layout.sideBySide
+              ? "flex flex-wrap items-center justify-center gap-2 lg:flex-col"
+              : "space-y-3"
+          }
+        >
           {/* PIN + URL take the visual lead; the QR supports them. */}
-          <div className="min-w-0 flex-1 space-y-5">
+          <div className="min-w-0 flex-1 space-y-2 lg:w-full">
             <p
               aria-label={`Game PIN ${code}`}
-              className={`font-display italic leading-none tracking-[0.12em] text-foreground tabular-nums ${layout.pinClass}`}
+              className={`font-display italic leading-none tracking-wide text-foreground tabular-nums ${layout.pinClass} lg:text-[clamp(3rem,4.6vw,4rem)]!`}
             >
               {grouped}
             </p>
@@ -76,40 +82,22 @@ export function JoinPanel({
               </p>
             </div>
 
-            <p className="max-w-md text-sm text-foreground/70">{joinInstruction(code)}</p>
-
-            <div className="flex flex-wrap gap-2 pt-1">
-              {onCopyLink && (
-                <button
-                  type="button"
-                  onClick={onCopyLink}
-                  className="inline-flex min-h-11 items-center border border-volt px-4 font-mono text-xs uppercase tracking-widest text-volt transition-colors hover:bg-volt hover:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
-                >
-                  {copied ? "Link copied" : "Copy join link"}
-                </button>
-              )}
-              {onEnlarge && (
-                <button
-                  type="button"
-                  onClick={onEnlarge}
-                  className="inline-flex min-h-11 items-center border border-border px-4 font-mono text-xs uppercase tracking-widest text-foreground/70 transition-colors hover:border-volt hover:text-volt focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
-                >
-                  Show QR fullscreen
-                </button>
-              )}
-            </div>
+            <p className="max-w-md lg:hidden text-sm text-foreground/70">
+              {joinInstruction(code)}
+            </p>
           </div>
-
           {/* QR plate — white background gives the required quiet zone and keeps
               the contrast well clear of the scannable threshold. */}
-          <div className="shrink-0 space-y-2">
+          <div className="max-w-full shrink-0 space-y-2">
             <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
               Scan to join
             </p>
-            <div className="inline-block bg-white p-4">
+            <div className="inline-block max-w-full bg-white p-4 rounded-xl">
               <QRCodeSVG
                 value={joinUrl}
                 size={layout.qrSize}
+                marginSize={2}
+                className="lg:max-h-[30vh]"
                 level="M"
                 bgColor="#ffffff"
                 fgColor="#0A0A0C"
@@ -119,6 +107,26 @@ export function JoinPanel({
                 style={{ width: "100%", height: "auto", maxWidth: layout.qrSize }}
               />
             </div>
+          </div>{" "}
+          <div className="w-full flex flex-wrap justify-center gap-2">
+            {onCopyLink && (
+              <button
+                type="button"
+                onClick={onCopyLink}
+                className="inline-flex min-h-11 items-center border border-volt px-2 font-mono text-[11px] uppercase text-volt transition-colors hover:bg-volt hover:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
+              >
+                {copied ? "Link copied" : "Copy join link"}
+              </button>
+            )}
+            {onEnlarge && (
+              <button
+                type="button"
+                onClick={onEnlarge}
+                className="inline-flex min-h-11 items-center border border-border px-2 font-mono text-[11px] uppercase text-foreground/70 transition-colors hover:border-volt hover:text-volt focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
+              >
+                Show QR fullscreen
+              </button>
+            )}
           </div>
         </div>
       </div>
