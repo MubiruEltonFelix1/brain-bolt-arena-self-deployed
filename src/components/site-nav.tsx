@@ -5,17 +5,7 @@ import { useAuthState, signOutUser } from "@/lib/auth-state";
 import { useHostStatus } from "@/hooks/use-host-status";
 import { authSearch, currentInternalPath, rememberReturnIntent } from "@/lib/return-intent";
 
-import {
-  CircleUserRound,
-  Compass,
-  House,
-  Library,
-  Menu,
-  Plus,
-  Radio,
-  Trophy,
-  ChevronDown,
-} from "lucide-react";
+import { CircleUserRound, Compass, House, Library, Menu, Plus, Radio, Trophy } from "lucide-react";
 
 export type NavViewer = { signedIn: boolean; canHost: boolean; isAdmin: boolean };
 
@@ -31,16 +21,6 @@ export function accountLinks(v: NavViewer) {
   return links;
 }
 
-export function hostLinks(v: NavViewer) {
-  if (!v.signedIn) return [];
-  return [
-    v.canHost || v.isAdmin
-      ? { to: "/dashboard", label: "Choose a quiz to host" }
-      : { to: "/request-hosting", label: "Request hosting access" },
-    { to: "/leagues", label: "Leagues" },
-  ];
-}
-
 export function showBottomBar(path: string) {
   return !/^\/(host|quizzes)\//.test(path);
 }
@@ -49,12 +29,10 @@ function Disclosure({
   label,
   trigger,
   children,
-  bottom = false,
 }: {
   label: string;
   trigger: React.ReactNode;
   children: React.ReactNode;
-  bottom?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -96,7 +74,7 @@ function Disclosure({
           <div
             className={
               "absolute z-50 w-56 rounded-2xl border border-border bg-card p-2 shadow-2xl max-h-[65dvh] overflow-y-auto " +
-              (bottom ? "bottom-full right-0 mb-3" : "top-full right-0 mt-2")
+              "top-full right-0 mt-2"
             }
             onClick={() => setOpen(false)}
           >
@@ -132,7 +110,7 @@ export function SiteNav({
   const viewer: NavViewer = { signedIn, canHost, isAdmin };
   function signIn(reason: "sign-in" | "host") {
     if (onSignIn) return onSignIn(reason);
-    const path = signInPath ?? (currentInternalPath() || "/");
+    const path = reason === "host" ? "/hosting" : (signInPath ?? (currentInternalPath() || "/"));
     rememberReturnIntent({ path, reason });
     void navigate({ to: "/auth", search: authSearch(path, reason) });
   }
@@ -161,9 +139,7 @@ export function SiteNav({
         Host
       </span>
     ) : (
-      <span className="inline-flex items-center gap-1">
-        Host <ChevronDown size={14} />
-      </span>
+      <span className="inline-flex items-center gap-1">Host</span>
     );
     if (!signedIn)
       return (
@@ -171,18 +147,10 @@ export function SiteNav({
           {trigger}
         </button>
       );
-    return (
-      <Disclosure key={pathname} label="Host" trigger={trigger} bottom={mobile}>
-        {hostLinks(viewer).map((l) => (
-          <Link key={l.to} to={l.to as never} className={row}>
-            {l.label}
-          </Link>
-        ))}
-      </Disclosure>
-    );
+    return link("/hosting", "Host", Radio, mobile);
   };
   const link = (
-    to: "/" | "/arena" | "/leagues" | "/dashboard" | "/create",
+    to: "/" | "/hosting" | "/arena" | "/leagues" | "/dashboard" | "/create",
     label: string,
     Icon: typeof House,
     mobile = false,
@@ -251,6 +219,9 @@ export function SiteNav({
               <div className="md:hidden">
                 <Link to="/arena" className={row}>
                   Arena
+                </Link>
+                <Link to="/hosting" className={row}>
+                  Host
                 </Link>
                 <Link to="/dashboard" className={row}>
                   Library

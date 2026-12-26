@@ -74,7 +74,7 @@ function Landing() {
     // visitor who triggers this would be bounced straight back here.
     if (signedIn) return;
     const clean = code.replace(/\D/g, "");
-    const destination = /^\d{6}$/.test(clean) ? `/join/${clean}` : "/";
+    const destination = /^\d{6}$/.test(clean) ? `/join/${clean}` : reason==="host"?"/hosting":"/";
     rememberReturnIntent({ path: destination, reason });
     void navigate({ to: "/auth", search: authSearch(destination, reason) });
   }
