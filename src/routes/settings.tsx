@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
@@ -377,17 +378,17 @@ function SettingsPage() {
                 >
                   {theme === "system" ? (
                     <>
-                      <span className="text-[10px]">📱</span>
+                      <span className="text-[10px]"><MobileIcon symbol="📱" /></span>
                       <span>System</span>
                     </>
                   ) : theme === "dark" ? (
                     <>
-                      <span className="text-[10px]">🌙</span>
+                      <span className="text-[10px]"><MobileIcon symbol="🌙" /></span>
                       <span>Dark</span>
                     </>
                   ) : (
                     <>
-                      <span className="text-[10px]">☀️</span>
+                      <span className="text-[10px]"><MobileIcon symbol="☀️" /></span>
                       <span>Light</span>
                     </>
                   )}

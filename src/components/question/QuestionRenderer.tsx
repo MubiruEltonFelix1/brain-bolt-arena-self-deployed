@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { OrderingBoard, type OrderingItem } from "@/components/OrderingBoard";
 import { NumberGuess } from "@/components/NumberGuess";
@@ -192,7 +193,7 @@ export function AudioAutoplay({ url }: { url: string }) {
   }, [url]);
   return (
     <div className="p-4 border border-border bg-card flex items-center gap-3">
-      <span className="text-2xl">🎧</span>
+      <span className="text-2xl"><MobileIcon symbol="🎧" /></span>
       <audio ref={ref} src={url} preload="auto" />
       <p className="flex-1 font-mono text-xs uppercase text-foreground/60">
         {needsTap ? "Tap to play" : "Playing…"}

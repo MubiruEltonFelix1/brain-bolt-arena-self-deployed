@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { rankPlayers } from "@/lib/ranking";
@@ -1173,7 +1174,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                   </span>
                   {currentQuestion.double_points && (
                     <span className="font-mono text-xs uppercase text-amber-spark">
-                      ⚡ DOUBLE POINTS
+                      <MobileIcon symbol="⚡" /> DOUBLE POINTS
                     </span>
                   )}
                   <div className="size-16 border-2 border-volt rounded-full grid place-items-center font-display text-3xl text-volt">
@@ -1213,7 +1214,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                         </div>
                         <div className="px-3 py-2 border-t border-border flex items-center justify-between font-mono text-[10px] uppercase text-foreground/60">
                           <span>
-                            🖼️ Reveal stage {stageIdx + 1} / {stages}
+                            <MobileIcon symbol="🖼️" /> Reveal stage {stageIdx + 1} / {stages}
                           </span>
                           <span className="text-volt">
                             {answeredThisRound}/{participants.length} submitted
@@ -1233,7 +1234,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                   })()}
                 {currentQuestion.question_type === "audio" && currentQuestion.audio_url && (
                   <div className="mb-4 border border-border bg-background p-3 flex items-center gap-3">
-                    <span className="text-2xl">🎧</span>
+                    <span className="text-2xl"><MobileIcon symbol="🎧" /></span>
                     <div className="flex-1">
                       <p className="font-mono text-[10px] uppercase text-foreground/60">
                         Audio question — players hear the clip one time
@@ -1607,7 +1608,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                     className="font-mono text-xs uppercase border border-border px-4 py-3 hover:border-volt hover:text-volt min-w-[110px]"
                     title={isPaused ? "Resume — players can answer again (Shortcut: P)" : "Pause — freeze every player (Shortcut: P)"}
                   >
-                    {isPaused ? "▶ RESUME" : "⏸ PAUSE"}
+                    {isPaused ? "RESUME" : "PAUSE"}
                     <span className="hidden md:inline text-foreground/40 ml-1.5">[P]</span>
                   </button>
                   <button
@@ -1636,7 +1637,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                           onClick={() => addTime(15)}
                           className="w-full text-left px-4 py-3 hover:bg-background/60 font-mono text-xs uppercase flex items-center justify-between"
                         >
-                          <span>➕ Add 15 seconds</span>
+                          <span><MobileIcon symbol="➕" /> Add 15 seconds</span>
                           <span className="text-foreground/40">[+]</span>
                         </button>
                         <button
@@ -1644,7 +1645,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                           onClick={() => addTime(30)}
                           className="w-full text-left px-4 py-3 hover:bg-background/60 font-mono text-xs uppercase"
                         >
-                          ➕ Add 30 seconds
+                          <MobileIcon symbol="➕" /> Add 30 seconds
                         </button>
                         <button
                           role="menuitem"
@@ -1654,7 +1655,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                           }}
                           className="w-full text-left px-4 py-3 hover:bg-background/60 font-mono text-xs uppercase text-pink-shock"
                         >
-                          ⏭ Skip question
+                          <MobileIcon symbol="⏭" /> Skip question
                         </button>
                       </div>
                     )}
@@ -1788,7 +1789,7 @@ function WaitingOnPlayersPanel({ question }: { question: Question }) {
     >
       <p className="font-display text-3xl italic" style={{ color: accent }}>
         <span aria-hidden="true" className="mr-2">
-          {def.icon}
+          <MobileIcon symbol={def.icon} />
         </span>
         {def.label}
       </p>
@@ -1836,7 +1837,7 @@ function RoundResultsView({
           ROUND {roundNumber}/{totalRounds}
         </span>
         {question.double_points && (
-          <span className="font-mono text-xs uppercase text-amber-spark">⚡ DOUBLE POINTS</span>
+          <span className="font-mono text-xs uppercase text-amber-spark"><MobileIcon symbol="⚡" /> DOUBLE POINTS</span>
         )}
       </div>
       <h3 className="font-display text-2xl uppercase leading-tight">{question.text}</h3>
@@ -1850,7 +1851,7 @@ function RoundResultsView({
           <p className="font-mono text-[10px] uppercase text-foreground/60">Correct answer</p>
           {isMap ? (
             <p className="font-display text-3xl italic text-volt">
-              🗺️{" "}
+              <MobileIcon symbol="🗺️" />{" "}
               {question.geo_region_label ??
                 (question.correct_lat != null
                   ? `${Number(question.correct_lat).toFixed(3)}, ${Number(question.correct_lng).toFixed(3)}`
@@ -1858,7 +1859,7 @@ function RoundResultsView({
             </p>
           ) : isNum ? (
             <p className="font-display text-4xl italic text-volt">
-              🎯{" "}
+              <MobileIcon symbol="🎯" />{" "}
               {question.correct_number != null
                 ? Number(question.correct_number).toLocaleString()
                 : "—"}
@@ -2000,7 +2001,7 @@ function PodiumCard({
         }}
       >
         <span className="font-display text-4xl md:text-6xl italic" style={{ color: colorVar }}>
-          {medal}
+          <MobileIcon symbol={medal} />
         </span>
       </div>
     </div>
@@ -2105,7 +2106,7 @@ function FinalReview({ questions, orderedIds }: { questions: Question[]; ordered
           </p>
           <p className="font-medium text-sm mb-2">{q.text}</p>
           {q.question_type === "feedback" ? (
-            <p className="font-mono text-xs text-cyan-jolt">💬 Open feedback — no correct answer</p>
+            <p className="font-mono text-xs text-cyan-jolt"><MobileIcon symbol="💬" /> Open feedback — no correct answer</p>
           ) : (
             <p className="font-mono text-xs">
               <span className="text-foreground/40">CORRECT: </span>
@@ -2117,18 +2118,18 @@ function FinalReview({ questions, orderedIds }: { questions: Question[]; ordered
                   : q.question_type === "map_pin"
                     ? (q.geo_region_label ??
                       (q.correct_lat != null
-                        ? `🗺️ ${Number(q.correct_lat).toFixed(3)}, ${Number(q.correct_lng).toFixed(3)}`
+                        ? `${Number(q.correct_lat).toFixed(3)}, ${Number(q.correct_lng).toFixed(3)}`
                         : "—"))
                     : q.question_type === "number"
                       ? q.correct_number != null
-                        ? `🎯 ${Number(q.correct_number).toLocaleString()}`
+                        ? `${Number(q.correct_number).toLocaleString()}`
                         : "—"
                       : q.question_type === "type"
                         ? q.accepted_answers?.[0]
-                          ? `⌨️ ${q.accepted_answers[0]}`
+                          ? `${q.accepted_answers[0]}`
                           : "—"
                         : q.question_type === "ordering"
-                          ? `🔀 ${q.options.join(" → ")}`
+                          ? `${q.options.join(" → ")}`
                           : q.options[q.correct_index]}
               </span>
             </p>
@@ -2216,7 +2217,7 @@ function TextAnswerReveal({
           Player answers · {total} submitted
         </p>
         <p className="font-mono text-[10px] uppercase text-volt">
-          ⌨️ Correct: {acceptedAnswers[0] ?? "—"}
+          <MobileIcon symbol="⌨️" /> Correct: {acceptedAnswers[0] ?? "—"}
         </p>
       </div>
 
@@ -2226,7 +2227,7 @@ function TextAnswerReveal({
 
       {phase !== "loading" && groups.length === 0 && (
         <div className="border-2 border-volt bg-volt/5 rounded-xl p-6 text-center">
-          <p className="font-display text-3xl italic text-volt">⌨️ {acceptedAnswers[0] ?? "—"}</p>
+          <p className="font-display text-3xl italic text-volt"><MobileIcon symbol="⌨️" /> {acceptedAnswers[0] ?? "—"}</p>
           <p className="font-mono text-[10px] uppercase text-foreground/60 mt-2">No submissions</p>
         </div>
       )}
@@ -2331,7 +2332,7 @@ function FeedbackReveal({ questionId }: { questionId: string }) {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <p className="font-mono text-[10px] uppercase text-foreground/60">
-          💬 Open feedback · {total} {total === 1 ? "response" : "responses"}
+          <MobileIcon symbol="💬" /> Open feedback · {total} {total === 1 ? "response" : "responses"}
         </p>
         <p className="font-mono text-[10px] uppercase text-cyan-jolt">No scoring</p>
       </div>
@@ -2406,7 +2407,7 @@ function OrderingReveal({ question }: { question: Question }) {
     <div className="space-y-4">
       <div className="border-2 border-volt bg-volt/5 p-4 space-y-2">
         <p className="font-mono text-[10px] uppercase text-foreground/60 text-center">
-          🔀 Correct order (top → bottom)
+          <MobileIcon symbol="🔀" /> Correct order (top → bottom)
         </p>
         <div className="grid gap-1.5">
           {question.options.map((label, i) => {

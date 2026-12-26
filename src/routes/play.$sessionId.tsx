@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveChannel, type LiveStatus } from "@/hooks/use-live-channel";
@@ -1035,7 +1036,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       )}
       {timing.isPaused && session.status === "active" && (
         <div className="px-6 py-2 border-b border-amber-spark/60 bg-amber-spark/10 text-center font-mono text-[11px] uppercase tracking-widest text-amber-spark">
-          ⏸ Paused by host
+          <MobileIcon symbol="⏸" /> Paused by host
         </div>
       )}
 
@@ -1184,7 +1185,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 function DoublePointsBadge() {
   return (
     <div className="inline-flex items-center gap-2 px-3 py-1 border border-amber-spark bg-amber-spark/10">
-      <span className="font-mono text-[10px] uppercase tracking-widest text-amber-spark">⚡ Double Points</span>
+      <span className="font-mono text-[10px] uppercase tracking-widest text-amber-spark"><MobileIcon symbol="⚡" /> Double Points</span>
     </div>
   );
 }
@@ -1288,7 +1289,7 @@ function QuestionView({
       <div className="flex items-center justify-between">
         <span className="font-mono text-xs uppercase text-foreground/60">ROUND {roundNumber}/{totalRounds}</span>
         {streak >= 2 && (
-          <span className="font-mono text-xs uppercase text-amber-spark">🔥 STREAK x{streak}</span>
+          <span className="font-mono text-xs uppercase text-amber-spark"><MobileIcon symbol="🔥" /> STREAK x{streak}</span>
         )}
       </div>
 
@@ -1305,7 +1306,7 @@ function QuestionView({
             />
           </div>
           <div className="px-3 py-2 border-t border-border flex items-center justify-between font-mono text-[10px] uppercase text-foreground/60">
-            <span>🖼️ Reveal stage {stageIdx + 1} / {revealStages}</span>
+            <span><MobileIcon symbol="🖼️" /> Reveal stage {stageIdx + 1} / {revealStages}</span>
             <span className="text-volt">Answer fast — more points</span>
           </div>
         </div>
@@ -1395,7 +1396,7 @@ function QuestionView({
         </form>
       ) : isOrdering ? (
         <div className="space-y-3 bg-card border border-border p-4">
-          <p className="font-mono text-[10px] uppercase text-foreground/60">🔀 Drag to reorder — top = first</p>
+          <p className="font-mono text-[10px] uppercase text-foreground/60"><MobileIcon symbol="🔀" /> Drag to reorder — top = first</p>
           <OrderingBoard
             items={orderItems.map((it) => ({ id: it.id, label: it.label }))}
             onReorder={(next) => setOrderItems(next.map((n) => {
@@ -1599,10 +1600,10 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
       <div className="space-y-6 animate-float">
         <div className="flex items-center justify-between">
           <span className="font-mono text-xs uppercase text-foreground/60">ROUND {roundNumber}/{totalRounds}</span>
-          <span className="font-mono text-xs uppercase text-cyan-jolt">💬 Feedback</span>
+          <span className="font-mono text-xs uppercase text-cyan-jolt"><MobileIcon symbol="💬" /> Feedback</span>
         </div>
         <div className="border-2 border-cyan-jolt/60 bg-cyan-jolt/5 p-6 text-center space-y-3">
-          <p className="font-display text-4xl italic text-cyan-jolt">💬 THANKS</p>
+          <p className="font-display text-4xl italic text-cyan-jolt"><MobileIcon symbol="💬" /> THANKS</p>
           <p className="font-mono text-xs text-foreground/70">Your response was recorded.</p>
           {result.text_submission && (
             <p className="font-mono text-sm text-foreground/90 border-t border-border/40 pt-3 italic">"{result.text_submission}"</p>
@@ -1648,7 +1649,7 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
     <div className="space-y-6 animate-float">
       <div className="flex items-center justify-between">
         <span className="font-mono text-xs uppercase text-foreground/60">ROUND {roundNumber}/{totalRounds}</span>
-        {question.double_points && <span className="font-mono text-xs uppercase text-amber-spark">⚡ Double pts</span>}
+        {question.double_points && <span className="font-mono text-xs uppercase text-amber-spark"><MobileIcon symbol="⚡" /> Double pts</span>}
       </div>
 
       {/* Result card */}
@@ -1759,7 +1760,7 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
 
         {correct && me && me.streak >= 2 && (
           <p className="font-mono text-[10px] uppercase tracking-widest text-amber-spark pt-2">
-            🔥 ×{(1 + Math.min(me.streak - 1, 5) * 0.1).toFixed(1)} streak bonus
+            <MobileIcon symbol="🔥" /> ×{(1 + Math.min(me.streak - 1, 5) * 0.1).toFixed(1)} streak bonus
           </p>
         )}
       </div>
@@ -1811,7 +1812,7 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
             const medal = p.rank === 1 ? "🥇" : p.rank === 2 ? "🥈" : p.rank === 3 ? "🥉" : `#${p.rank}`;
             return (
               <div key={p.id} className={`border ${PODIUM_ACCENT_BORDER_SOFT[p.rank] ?? "border-border"} ${PODIUM_ACCENT_SURFACE[p.rank] ?? ""} p-3 text-center ${p.id === myId ? "ring-1 ring-volt" : ""}`}>
-                <p className="text-xl">{medal}</p>
+                <p className="text-xl"><MobileIcon symbol={medal} /></p>
                 <PlayerAvatar avatarId={p.avatar_id} seed={p.id} size={40} className="mx-auto my-1" />
                 <p className="font-bold text-sm truncate">{p.nickname}</p>
                 {p.id === myId && (
@@ -1845,9 +1846,9 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
         <div className={`border-2 ${onPodium ? "border-volt bg-volt/5" : "border-border bg-card"} p-4 text-center space-y-2`}>
           {onPodium ? (
             <>
-              <p className="font-mono text-[10px] uppercase tracking-widest text-volt">🏆 On the podium</p>
+              <p className="font-mono text-[10px] uppercase tracking-widest text-volt"><MobileIcon symbol="🏆" /> On the podium</p>
               <p className="font-display text-4xl italic text-volt">
-                {myCurrentRank === 1 ? "🥇 #1" : myCurrentRank === 2 ? "🥈 #2" : "🥉 #3"}
+                {myCurrentRank === 1 ? "#1" : myCurrentRank === 2 ? "#2" : "#3"}
               </p>
             </>
           ) : (
@@ -2257,7 +2258,7 @@ function FinalView({
                     <p className="font-mono text-[10px] text-foreground/40">Q{String(i + 1).padStart(2, "0")}</p>
                     {isFb ? (
                       <span className="font-mono text-[10px] uppercase text-cyan-jolt">
-                        {a ? "💬 SUBMITTED" : "— NO RESPONSE"}
+                        {a ? "SUBMITTED" : "— NO RESPONSE"}
                       </span>
                     ) : (
                       <span className={`font-mono text-[10px] uppercase ${got ? "text-volt" : "text-pink-shock"}`}>
@@ -2273,11 +2274,11 @@ function FinalView({
                         {q.question_type === "true_false"
                           ? (q.correct_index === 0 ? "TRUE" : "FALSE")
                           : q.question_type === "map_pin"
-                          ? "🗺️ (see round reveal)"
+                          ? "(see round reveal)"
                           : q.question_type === "number"
-                          ? "🎯 (see round reveal)"
+                          ? "(see round reveal)"
                           : q.question_type === "ordering"
-                          ? `🔀 ${q.options.join(" → ")}`
+                          ? `${q.options.join(" → ")}`
                           : q.options[q.correct_index]}
                       </span>
                     </p>
@@ -2361,7 +2362,7 @@ function AudioAutoplayer({ url }: { url: string }) {
   return (
     <div className="bg-card border border-border p-4">
       <div className="flex items-center gap-3">
-        <span className="text-2xl">🎧</span>
+        <span className="text-2xl"><MobileIcon symbol="🎧" /></span>
         <div className="flex-1">
           <p className="font-mono text-[10px] uppercase text-foreground/60">Audio question</p>
           <p className="font-mono text-xs uppercase text-volt">

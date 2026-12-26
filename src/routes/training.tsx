@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_QUESTIONS, type DemoQuestion } from "@/lib/demo-questions";
@@ -146,7 +147,7 @@ function IntroCard({ question, onStart }: { question: DemoQuestion; onStart: () 
       className="p-8 border-2 text-center animate-fade-in"
       style={{ borderColor: "var(--volt)" }}
     >
-      <div className="text-6xl mb-3">{meta.icon}</div>
+      <div className="text-6xl mb-3"><MobileIcon symbol={meta.icon} /></div>
       <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/60">
         {meta.label}
       </p>
@@ -155,7 +156,7 @@ function IntroCard({ question, onStart }: { question: DemoQuestion; onStart: () 
       </h2>
       {question.doublePoints && (
         <p className="mt-3 font-mono text-xs uppercase text-pink-shock animate-pulse">
-          ⭐ Double Points
+          <MobileIcon symbol="⭐" /> Double Points
         </p>
       )}
     </div>
@@ -336,7 +337,7 @@ function CompletionCard({
 }) {
   return (
     <div className="space-y-6 animate-fade-in text-center py-8">
-      <div className="text-6xl">🏆</div>
+      <div className="text-6xl"><MobileIcon symbol="🏆" /></div>
       <div>
         <p className="font-mono text-xs uppercase tracking-widest text-foreground/60">
           Training Complete

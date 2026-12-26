@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 import { useEffect } from "react";
 import { getQuestionMeta } from "@/lib/question-meta";
 import { playSound, haptic } from "@/lib/sound";
@@ -75,7 +76,7 @@ export function QuestionIntro({
           className="absolute top-4 right-4 font-mono text-[10px] uppercase px-2 py-1 border animate-pulse"
           style={{ color, borderColor: color, backgroundColor: bgTint }}
         >
-          ⭐ Double Points
+          <MobileIcon symbol="⭐" /> Double Points
         </p>
       )}
 
@@ -84,7 +85,7 @@ export function QuestionIntro({
         className="text-7xl sm:text-8xl mb-6 rounded-full size-28 sm:size-36 grid place-items-center animate-scale-in"
         style={{ backgroundColor: bgTint, animation: "scale-in 300ms ease-out, pulse 2s ease-in-out infinite 300ms" }}
       >
-        <span>{meta.icon}</span>
+        <span><MobileIcon symbol={meta.icon} /></span>
       </div>
 
       <p

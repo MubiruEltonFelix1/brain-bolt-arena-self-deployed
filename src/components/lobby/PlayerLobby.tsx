@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 import type { ReactNode } from "react";
 import { GameStatusBadge } from "@/components/GameStatusBadge";
 import { PlayerWall, type LobbyPlayer } from "@/components/lobby/PlayerWall";
@@ -156,7 +157,7 @@ export function PlayerLobby({
               aria-label={`React ${reaction.label}`}
               className="min-h-11 border border-border bg-background/60 text-xl transition-all hover:border-volt active:scale-90 disabled:opacity-60"
             >
-              {reaction.emoji}
+              <MobileIcon symbol={reaction.emoji} />
             </button>
           ))}
         </div>

@@ -1589,8 +1589,9 @@ export const prepPublish = createServerFn({ method: "POST" })
     const { data: draft, error: draftErr } = await (
       supabaseAdmin.from("prep_drafts" as never) as any
     )
-      .select("*, prep_jobs!inner(owner_principal_id, document_id)")
+      .select("*, prep_jobs!inner(id, owner_principal_id, document_id)")
       .eq("id", data.draftId)
+      .eq("job_id", data.jobId)
       .maybeSingle();
     if (draftErr || !draft) return { error: "not-found" as const, inserted: null };
     const job = (draft as any).prep_jobs;
@@ -1602,7 +1603,16 @@ export const prepPublish = createServerFn({ method: "POST" })
     }
 
     const questions: BrainBoltQuestion[] = draft.questions;
-    const startPosition = 0; // caller appends; editor re-positions if needed
+    // Append to the selected quiz without interleaving its existing questions.
+    const { data: last, error: positionError } = await supabaseAdmin
+      .from("questions")
+      .select("position")
+      .eq("quiz_id", draft.quiz_id)
+      .order("position", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (positionError) return { error: "unknown" as const, inserted: null };
+    const startPosition = (last?.position ?? -1) + 1;
 
     const rows = questions.map((q, i) => ({
       ...questionToDbRow(q, startPosition + i),

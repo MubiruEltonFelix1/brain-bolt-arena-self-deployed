@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 // AI Question Builder panel.
 //
 // Renders inside src/routes/quizzes.$id.tsx — sits next to the existing
@@ -42,6 +43,8 @@ type DraftState = {
 };
 
 type Props = {
+  initialReview?: Pick<DraftState, "questions" | "warnings">;
+  initialInstructions?: string;
   /** Quiz id — passed to serverFn as authorization scope. */
   quizId: string;
   /** Inserted-position helper from the editor (passes the existing next index). */
@@ -59,16 +62,18 @@ type Props = {
 
 export function AiQuestionBuilderPanel({
   quizId,
+  initialReview,
+  initialInstructions,
   startPosition,
   onInsert,
   currentQuestionCount,
 }: Props) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(initialReview));
   const [topic, setTopic] = useState("");
   const [count, setCount] = useState(5);
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [types, setTypes] = useState<SupportedAiType[]>(["mcq", "true_false"]);
-  const [instructions, setInstructions] = useState("");
+  const [instructions, setInstructions] = useState(initialInstructions ?? "");
 
   // In-flight guards. useRef (not state) so the guard is synchronous and
   // survives the React batch — a double-click on "Generate" or "Add to Quiz"
@@ -81,7 +86,9 @@ export function AiQuestionBuilderPanel({
 
   const [generating, setGenerating] = useState(false);
   const [regeneratingIdx, setRegeneratingIdx] = useState<number | null>(null);
-  const [draft, setDraft] = useState<DraftState | null>(null);
+  const [draft, setDraft] = useState<DraftState | null>(
+    initialReview ? { ...initialReview, excluded: new Set<number>() } : null,
+  );
   const [error, setError] = useState<AiErrorCode | null>(null);
 
   function toggleType(t: SupportedAiType) {
@@ -296,141 +303,146 @@ export function AiQuestionBuilderPanel({
 
   return (
     <div className="border border-border bg-card/40">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="w-full flex items-center justify-between px-4 py-3 font-mono text-xs uppercase hover:text-volt"
-      >
-        <span className="flex items-center gap-2">
-          <span className="text-volt">✦</span> AI Generate Questions
-        </span>
-        {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-      </button>
-
+      {!initialReview && (
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="w-full flex items-center justify-between px-4 py-3 font-mono text-xs uppercase hover:text-volt"
+        >
+          <span className="flex items-center gap-2">
+            <span className="text-volt">✦</span> AI Generate Questions
+          </span>
+          {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </button>
+      )}
       {open && (
         <div className="border-t border-border p-4 space-y-4">
           <p className="font-mono text-[10px] uppercase tracking-widest text-volt">
             ✦ AI-generated draft — review before publishing
           </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <label className="space-y-1">
-              <span className="font-mono text-[10px] uppercase text-foreground/60">Topic</span>
-              <input
-                type="text"
-                value={topic}
-                onChange={(e) => setTopic(e.target.value)}
-                placeholder="e.g. Genetics"
-                maxLength={200}
-                className="w-full bg-card border border-border p-2 font-sans text-sm focus:outline-none focus:border-volt"
-              />
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="space-y-1">
-                <span className="font-mono text-[10px] uppercase text-foreground/60">Count</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={count}
-                  onChange={(e) =>
-                    setCount(Math.max(1, Math.min(20, parseInt(e.target.value) || 1)))
-                  }
-                  className="w-full bg-card border border-border p-2 font-mono text-sm text-center focus:outline-none focus:border-volt"
+          {initialReview ? (
+            initialReview.warnings.map((w, i) => <p key={i}>{w}</p>)
+          ) : (
+            <>
+              {" "}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <label className="space-y-1">
+                  <span className="font-mono text-[10px] uppercase text-foreground/60">Topic</span>
+                  <input
+                    type="text"
+                    value={topic}
+                    onChange={(e) => setTopic(e.target.value)}
+                    placeholder="e.g. Genetics"
+                    maxLength={200}
+                    className="w-full bg-card border border-border p-2 font-sans text-sm focus:outline-none focus:border-volt"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="space-y-1">
+                    <span className="font-mono text-[10px] uppercase text-foreground/60">
+                      Count
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={count}
+                      onChange={(e) =>
+                        setCount(Math.max(1, Math.min(20, parseInt(e.target.value) || 1)))
+                      }
+                      className="w-full bg-card border border-border p-2 font-mono text-sm text-center focus:outline-none focus:border-volt"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-mono text-[10px] uppercase text-foreground/60">
+                      Difficulty
+                    </span>
+                    <select
+                      value={difficulty}
+                      onChange={(e) => setDifficulty(e.target.value as Difficulty)}
+                      className="w-full bg-card border border-border p-2 font-sans text-sm focus:outline-none focus:border-volt"
+                    >
+                      <option value="easy">Easy</option>
+                      <option value="medium">Medium</option>
+                      <option value="hard">Hard</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+              <fieldset className="space-y-1">
+                <legend className="font-mono text-[10px] uppercase text-foreground/60">
+                  Question types
+                </legend>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                  {SUPPORTED_AI_TYPES.map((t) => {
+                    const checked = types.includes(t);
+                    return (
+                      <label
+                        key={t}
+                        className={`flex items-center gap-2 px-3 py-2 border cursor-pointer ${
+                          checked
+                            ? "border-volt text-volt"
+                            : "border-border text-foreground/70 hover:border-foreground/40"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleType(t)}
+                          className="accent-volt"
+                        />
+                        <span className="font-mono text-[11px] uppercase">
+                          {getQuestionType(t).label}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              <label className="block space-y-1">
+                <span className="font-mono text-[10px] uppercase text-foreground/60">
+                  Anything else to add? (optional, max 500 chars)
+                </span>
+                <textarea
+                  value={instructions}
+                  onChange={(e) => setInstructions(e.target.value.slice(0, 500))}
+                  rows={2}
+                  placeholder="e.g. Make five harder questions on incomplete dominance and include realistic distractors."
+                  className="w-full bg-card border border-border p-2 font-sans text-sm focus:outline-none focus:border-volt"
                 />
               </label>
-              <label className="space-y-1">
-                <span className="font-mono text-[10px] uppercase text-foreground/60">
-                  Difficulty
-                </span>
-                <select
-                  value={difficulty}
-                  onChange={(e) => setDifficulty(e.target.value as Difficulty)}
-                  className="w-full bg-card border border-border p-2 font-sans text-sm focus:outline-none focus:border-volt"
+              <div className="flex gap-2 flex-wrap items-center">
+                <button
+                  type="button"
+                  onClick={onGenerate}
+                  disabled={generating || !topic.trim() || types.length === 0}
+                  className="bg-volt text-background font-display text-sm uppercase px-5 py-2.5 skew-cta disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
+                  aria-live="polite"
                 >
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
-                </select>
-              </label>
-            </div>
-          </div>
-
-          <fieldset className="space-y-1">
-            <legend className="font-mono text-[10px] uppercase text-foreground/60">
-              Question types
-            </legend>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-              {SUPPORTED_AI_TYPES.map((t) => {
-                const checked = types.includes(t);
-                return (
-                  <label
-                    key={t}
-                    className={`flex items-center gap-2 px-3 py-2 border cursor-pointer ${
-                      checked
-                        ? "border-volt text-volt"
-                        : "border-border text-foreground/70 hover:border-foreground/40"
-                    }`}
+                  {generating && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {generating ? "Generating..." : "Generate"}
+                </button>
+                {draft && (
+                  <button
+                    type="button"
+                    onClick={onDiscard}
+                    className="border border-border px-3 py-2 font-mono text-[11px] uppercase hover:border-pink-shock hover:text-pink-shock"
                   >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleType(t)}
-                      className="accent-volt"
-                    />
-                    <span className="font-mono text-[11px] uppercase">
-                      {getQuestionType(t).label}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-
-          <label className="block space-y-1">
-            <span className="font-mono text-[10px] uppercase text-foreground/60">
-              Anything else to add? (optional, max 500 chars)
-            </span>
-            <textarea
-              value={instructions}
-              onChange={(e) => setInstructions(e.target.value.slice(0, 500))}
-              rows={2}
-              placeholder="e.g. Make five harder questions on incomplete dominance and include realistic distractors."
-              className="w-full bg-card border border-border p-2 font-sans text-sm focus:outline-none focus:border-volt"
-            />
-          </label>
-
-          <div className="flex gap-2 flex-wrap items-center">
-            <button
-              type="button"
-              onClick={onGenerate}
-              disabled={generating || !topic.trim() || types.length === 0}
-              className="bg-volt text-background font-display text-sm uppercase px-5 py-2.5 skew-cta disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
-              aria-live="polite"
-            >
-              {generating && <Loader2 className="w-4 h-4 animate-spin" />}
-              {generating ? "Generating..." : "Generate"}
-            </button>
-            {draft && (
-              <button
-                type="button"
-                onClick={onDiscard}
-                className="border border-border px-3 py-2 font-mono text-[11px] uppercase hover:border-pink-shock hover:text-pink-shock"
-              >
-                Discard draft
-              </button>
-            )}
-          </div>
-
-          {error && !draft && (
-            <div className="border border-pink-shock/40 bg-pink-shock/5 p-3">
-              <p className="font-mono text-[11px] uppercase text-pink-shock">
-                {FRIENDLY_MESSAGES[error]}
-              </p>
-            </div>
+                    Discard draft
+                  </button>
+                )}
+              </div>
+              {error && !draft && (
+                <div className="border border-pink-shock/40 bg-pink-shock/5 p-3">
+                  <p className="font-mono text-[11px] uppercase text-pink-shock">
+                    {FRIENDLY_MESSAGES[error]}
+                  </p>
+                </div>
+              )}
+            </>
           )}
-
           {draft && (
             <div className="space-y-3 pt-2">
               <p className="font-mono text-[11px] uppercase text-foreground/60">
@@ -499,7 +511,8 @@ function DraftCard({
     >
       <div className="flex items-center justify-between gap-2">
         <span className={`font-mono text-[10px] uppercase tracking-widest text-${accent}`}>
-          {getQuestionType(question.type).icon} {getQuestionType(question.type).label}
+          <MobileIcon symbol={getQuestionType(question.type).icon} />{" "}
+          {getQuestionType(question.type).label}
         </span>
         <div className="flex items-center gap-1">
           <button

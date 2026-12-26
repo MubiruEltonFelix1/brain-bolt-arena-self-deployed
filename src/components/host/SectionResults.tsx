@@ -1,3 +1,4 @@
+import { MobileIcon } from "@/components/MobileIcon";
 "use client";
 
 // Phase 13 — Section-based results UI (reporting only).
@@ -37,7 +38,7 @@ function formatPoints(n: number): string {
 /** Renders the correct answer for a question, mirroring FinalReview's answer key. */
 function correctAnswer(q: QuestionReview): React.ReactNode {
   if (q.questionType === "feedback") {
-    return <p className="font-mono text-xs text-cyan-jolt">💬 Open feedback — no correct answer</p>;
+    return <p className="font-mono text-xs text-cyan-jolt"><MobileIcon symbol="💬" /> Open feedback — no correct answer</p>;
   }
   if (q.questionType === "true_false") {
     return (
@@ -52,7 +53,7 @@ function correctAnswer(q: QuestionReview): React.ReactNode {
     return (
       <p className="font-mono text-xs">
         <span className="text-foreground/40">CORRECT: </span>
-        <span className="text-volt">🗺️ {label}</span>
+        <span className="text-volt"><MobileIcon symbol="🗺️" /> {label}</span>
       </p>
     );
   }
@@ -61,7 +62,7 @@ function correctAnswer(q: QuestionReview): React.ReactNode {
       <p className="font-mono text-xs">
         <span className="text-foreground/40">CORRECT: </span>
         <span className="text-volt">
-          🎯 {q.correctNumber != null ? q.correctNumber.toLocaleString() : "—"}
+          <MobileIcon symbol="🎯" /> {q.correctNumber != null ? q.correctNumber.toLocaleString() : "—"}
         </span>
       </p>
     );
@@ -70,7 +71,7 @@ function correctAnswer(q: QuestionReview): React.ReactNode {
     return (
       <p className="font-mono text-xs">
         <span className="text-foreground/40">CORRECT: </span>
-        <span className="text-volt">⌨️ {q.acceptedAnswers?.[0] ?? "—"}</span>
+        <span className="text-volt"><MobileIcon symbol="⌨️" /> {q.acceptedAnswers?.[0] ?? "—"}</span>
       </p>
     );
   }
@@ -78,7 +79,7 @@ function correctAnswer(q: QuestionReview): React.ReactNode {
     return (
       <p className="font-mono text-xs">
         <span className="text-foreground/40">CORRECT: </span>
-        <span className="text-volt">🔀 {q.options.join(" → ")}</span>
+        <span className="text-volt"><MobileIcon symbol="🔀" /> {q.options.join(" → ")}</span>
       </p>
     );
   }
@@ -103,7 +104,7 @@ function QuestionReviewRow({ q }: { q: QuestionReview }): React.ReactNode {
             Q{q.questionType === "feedback" ? "FB" : q.id.slice(-4)}
           </span>
           {q.doublePoints && (
-            <span className="font-mono text-xs uppercase text-amber-spark">⚡ double points</span>
+            <span className="font-mono text-xs uppercase text-amber-spark"><MobileIcon symbol="⚡" /> double points</span>
           )}
         </div>
       </div>
