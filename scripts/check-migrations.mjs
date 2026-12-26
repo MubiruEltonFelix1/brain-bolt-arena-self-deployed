@@ -4,7 +4,7 @@
 // Reads DATABASE_URL from .env / .env.migration / process.env (like
 // migrate.mjs and verify-live.mjs). Never prints credentials.
 //
-// Why this exists: the live project has no supabase_migrations.* ledger
+// Why this exists: the live project has a partial supabase_migrations.* ledger
 // (Lovable applies migrations outside CLI bookkeeping), so "applied or not"
 // is only answerable by probing schema state. Each migration leaves a
 // detectable marker; the marker map lives in scripts/migration-markers.mjs

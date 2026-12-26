@@ -29,7 +29,8 @@ import {
 
 import { PROMPT_VERSIONS, emptyQuizShell, extractJsonObject } from "@/lib/ai/prompts";
 import { validateQuiz, type BrainBoltQuestion, type BrainBoltQuiz } from "@/lib/quiz/validate";
-import { DEFAULT_MODEL_ID, estimateCost } from "@/lib/ai/cost-table";
+import { failureStage } from "./providers/bedrock-config.server";
+import { estimateCost } from "@/lib/ai/cost-table";
 import { BedrockDeepSeekV3Provider } from "@/lib/ai/providers/bedrock-deepseek-v3.server";
 import { BedrockDeepSeekProvider } from "@/lib/ai/providers/bedrock-deepseek.server";
 import { recordUsage } from "@/lib/ai/usage-log.server";
@@ -68,11 +69,13 @@ export class BrainBoltAiService {
     // Pick a model by BRAINBOLT_AI_MODEL env (default: DeepSeek R1).
     //
     // V3.2 is still supported — set BRAINBOLT_AI_PROVIDER=bedrock-deepseek-v3
-    // and BRAINBOLT_AI_MODEL=us.deepseek.v3.2:0 to opt in. V3.2 is cheaper
+    // and BRAINBOLT_AI_MODEL=deepseek.v3.2 to opt in. V3.2 is cheaper
     // and faster, but R1 stays the default because its structured-output
     // quality has been more reliable in production so far.
-    const providerName = process.env.BRAINBOLT_AI_PROVIDER ?? "bedrock-deepseek";
-    const modelId = process.env.BRAINBOLT_AI_MODEL ?? DEFAULT_MODEL_ID;
+    const configured = process.env.BRAINBOLT_AI_MODEL?.trim() || undefined;
+    const modelId = configured === "us.deepseek.v3.2:0" ? "deepseek.v3.2" : configured;
+    const providerName = process.env.BRAINBOLT_AI_PROVIDER?.trim() ||
+      (modelId === "deepseek.v3.2" ? "bedrock-deepseek-v3" : "bedrock-deepseek");
     switch (providerName) {
       case "bedrock-deepseek-v3":
         this.provider = new BedrockDeepSeekV3Provider(modelId);
@@ -222,7 +225,7 @@ export class BrainBoltAiService {
     let inputTokens = 0;
     let outputTokens = 0;
     let latencyMs = 0;
-    let rawText: string | null = null;
+    const generationStart = Date.now();
 
     try {
       let response;
@@ -244,7 +247,6 @@ export class BrainBoltAiService {
       inputTokens = response.inputTokens;
       outputTokens = response.outputTokens;
       latencyMs = response.latencyMs;
-      rawText = response.text;
 
       // Parse JSON.
       const parsed = extractJsonObject(response.text);
@@ -364,12 +366,8 @@ export class BrainBoltAiService {
         typeof eAsRecord.aiCode === "string"
           ? (eAsRecord.aiCode as AiErrorCode)
           : "provider_unavailable";
-      // Log internally but never propagate.
-      console.error("[ai/service] generateQuestions failed", {
-        principalId,
-        rawTextPreview: rawText?.slice(0, 200),
-        cause: e instanceof Error ? { name: e.name, message: e.message } : e,
-      });
+      const stage = failureStage(e);
+      console.error("[ai/service] generateQuestions failed", { stage, errorCode });
       return await this.recordAndReturn(supabaseAdmin, {
         draft: null,
         warnings: [],
@@ -379,7 +377,8 @@ export class BrainBoltAiService {
         promptVersion,
         inputTokens,
         outputTokens,
-        latencyMs,
+        stage,
+        latencyMs: latencyMs || Date.now() - generationStart,
         success: false,
       });
     }
@@ -761,6 +760,7 @@ export class BrainBoltAiService {
       outputTokens: number;
       latencyMs: number;
       success: boolean;
+      stage?: string;
     },
   ): Promise<GenerationResult> {
     await recordUsage(supabaseAdmin, {
@@ -774,6 +774,7 @@ export class BrainBoltAiService {
       estimatedCostUsd: estimateCost(this.provider.modelId, args.inputTokens, args.outputTokens),
       success: args.success,
       errorKind: args.error,
+      stage: args.stage,
     });
     return { draft: args.draft, warnings: args.warnings, error: args.error };
   }

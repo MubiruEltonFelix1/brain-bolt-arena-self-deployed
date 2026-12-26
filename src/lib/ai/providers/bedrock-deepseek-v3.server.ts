@@ -7,6 +7,7 @@
 // Server-only (.server.ts suffix prevents Vite from bundling this into the
 // client). AWS credentials are resolved by the AWS SDK on the server.
 
+import { bedrockRegion } from "./bedrock-config.server";
 import type { AiProvider, AiPrompt, AiRawResponse } from "@/lib/ai/types";
 import { getPricingForModel } from "@/lib/ai/cost-table";
 
@@ -46,10 +47,7 @@ export class BedrockDeepSeekV3Provider implements AiProvider {
   private async getClient(): Promise<any> {
     if (this.client) return this.client;
 
-    const region = process.env.AWS_REGION;
-    if (!region) {
-      throw new Error("BedrockDeepSeekV3Provider: AWS_REGION is not set");
-    }
+    const region = bedrockRegion();
 
     const mod = await import("@aws-sdk/client-bedrock-runtime");
     this.client = new mod.BedrockRuntimeClient({ region });
@@ -90,7 +88,7 @@ export class BedrockDeepSeekV3Provider implements AiProvider {
       if (name === "TimeoutError" || msg.includes("timeout") || msg.includes("aborted")) {
         throw makeProviderError("provider_timeout", e);
       }
-      if (msg.includes("throttl") || msg.includes("rate")) {
+      if (msg.includes("throttl") || msg.includes("rate limit")) {
         throw makeProviderError("provider_rate_limited", e);
       }
       throw makeProviderError("provider_unavailable", e);
@@ -117,10 +115,10 @@ function makeProviderError(
   // Log the provider cause on the server, but return only the public error code.
   console.error(`[ai/bedrock-deepseek-v3] ${code}`, {
     model: DEEPSEEK_V32_MODEL,
-    cause: cause instanceof Error ? { name: cause.name, message: cause.message } : cause,
+    cause: cause instanceof Error ? cause.name : "unknown",
   });
 
-  const error = new Error(code) as Error & { aiCode?: string };
+  const error = new Error(code, { cause }) as Error & { aiCode?: string };
   error.aiCode = code;
   return error;
 }

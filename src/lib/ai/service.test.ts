@@ -304,7 +304,7 @@ describe("ai / cost-table: V3.2 and R1 pricing", () => {
 
   test("V3.2 pricing is ~2.2x cheaper than R1", async () => {
     const { getPricingForModel } = await import("@/lib/ai/cost-table");
-    const v32 = getPricingForModel("us.deepseek.v3.2:0");
+    const v32 = getPricingForModel("deepseek.v3.2");
     const r1 = getPricingForModel("us.deepseek.r1-v1:0");
     // V3.2 input is 0.62, R1 is 1.35 — ratio ~0.46 (V3.2 is ~54% cheaper).
     expect(v32.inputPerMTok).toBeLessThan(r1.inputPerMTok);

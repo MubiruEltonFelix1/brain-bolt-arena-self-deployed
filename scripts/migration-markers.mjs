@@ -2,7 +2,7 @@
 //
 // Single source of truth for "is this migration applied on the live DB?"
 //
-// The live Supabase project has no supabase_migrations.* ledger (Lovable
+// The live Supabase project has a partial supabase_migrations.* ledger (Lovable
 // applies migrations outside CLI bookkeeping), so "applied or not" is only
 // answerable by probing schema state. Each migration leaves a detectable
 // marker; createMarkers() maps every file in supabase/migrations/ to a probe
@@ -165,7 +165,7 @@ export function createMarkers({ q, yes }) {
   // removed it — so the fallback's ABSENCE is the distinctive 7L-1 marker
   // (the presence of principal_for_user alone is true from 7K onward).
   const canPrincipalOnly = () => {
-    const body = q(`SELECT prosrc FROM pg_proc WHERE proname = 'can' AND pronargs = 3`);
+    const body = q(`SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.can(uuid,text,uuid)')`);
     return body.includes("principal_for_user") && !body.includes("owner_id = v_user");
   };
   return [
@@ -341,8 +341,13 @@ export function createMarkers({ q, yes }) {
     },
     {
       file: "20260723061840_db66b11d-6690-4138-a182-34cf2c7f67f4.sql",
-      marker: "quizzes.is_arena column exists",
-      applied: () => colExists("quizzes", "is_arena"),
+      marker: "Arena foundation columns, including the later publication-state replacement for is_arena",
+      applied: () => colExists("quizzes", "difficulty") &&
+        colExists("quizzes", "estimated_duration_minutes") &&
+        colExists("quizzes", "play_count") &&
+        (colExists("quizzes", "is_arena") || colExists("quizzes","arena_publication_status")),
+      guard: () => !colExists("quizzes","arena_publication_status"),
+      guardNote: "Never overwrite the current Arena publication policy with the original policy.",
     },
     {
       file: "20260724054750_c26f061d-2cff-444a-a088-72899710ae75.sql",
@@ -576,7 +581,7 @@ export function createMarkers({ q, yes }) {
     {
       file: "20260822120000_phase_8e_ai_question_builder.sql",
       marker: "ai_usage_log table exists + ai.* branch in public.can() (Phase 8E AI Builder)",
-      applied: () => tableExists("ai_usage_log") && fnBodyLike("can", "Phase 8E AI Builder"),
+      applied: () => tableExists("ai_usage_log") && fnBodyLike("can", "ai.generate_questions"),
     },
     {
       // Phase 21 replaced three functions rather than creating anything new, so
@@ -658,14 +663,13 @@ export function createMarkers({ q, yes }) {
       // high-frequency tables are OUT of the WAL publication, and the private
       // session topic has exactly one receive policy and no client publish path.
       file: "20260926150000_phase_9d2_broadcast_transport.sql",
+      guard: () => false,
+      guardNote: "Realtime transport changes require a separate rollout with browser delivery checks.",
       marker:
-        "gameplay broadcast triggers + publication diet (sessions only) + realtime.messages session read policy (Phase 9D.2 P0-A)",
+        "gameplay broadcast triggers + realtime.messages session read policy (Phase 9D.2 P0-A)",
       applied: () =>
         yes(
           `SELECT count(*) = 3 FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('participants_broadcast_game_event','answers_broadcast_game_event','teams_broadcast_game_event')`,
-        ) &&
-        yes(
-          `SELECT count(*) = 0 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename IN ('participants','answers','teams')`,
         ) &&
         yes(
           `SELECT count(*) = 1 FROM pg_policies WHERE schemaname = 'realtime' AND tablename = 'messages' AND cmd = 'SELECT'`,
@@ -687,6 +691,9 @@ export function createMarkers({ q, yes }) {
       // Phase 9D.2b transitional fallback: the WAL publication is restored
       // while browser-side broadcast decoding is unverified.
       file: "20260926170000_phase_9d2_transitional_fallback.sql",
+      chain: true,
+      guard: () => false,
+      guardNote: "Realtime transport changes require a separate rollout with browser delivery checks.",
       marker:
         "supabase_realtime publication restored to answers+participants+sessions+teams (Phase 9D.2b transitional fallback)",
       applied: () =>
@@ -773,6 +780,8 @@ export function createMarkers({ q, yes }) {
     },
     {
       file: "20261006000000_phase_9d2c_client_broadcast_optimization.sql",
+      guard: () => false,
+      guardNote: "Realtime transport changes require a separate rollout with browser delivery checks.",
       marker:
         "game:join broadcast enriched; answers/participants/teams removed from supabase_realtime (Phase 9D.2c)",
       applied: () =>
@@ -805,7 +814,9 @@ export function createMarkers({ q, yes }) {
       applied: () => fnBodyLike("prepare_competition_session_internal", "section_snapshot"),
     },
     {
-      file: "20261010000000_phase_12_atomic_session_creation.sql",
+      file: "20261010000001_phase_12_atomic_session_creation.sql",
+      guard: () => false,
+      guardNote: "Unrecorded historical session RPC. Confirm compatibility before adopting.",
       marker:
         "public.create_categorized_session RPC exists (Phase 12 atomic session creation)",
       applied: () => fnExists("create_categorized_session"),
@@ -813,7 +824,7 @@ export function createMarkers({ q, yes }) {
     {
       // Phase 9B reconciliation. Marker: is_arena column and quizzes_is_arena_idx
       // are gone, and the public read policy uses the 9B effective formula.
-      file: "20261011000000_phase_9b_arena_is_arena_reconciliation.sql",
+      file: "20261011000001_phase_9b_arena_is_arena_reconciliation.sql",
       marker:
         "quizzes.is_arena and quizzes_is_arena_idx removed; public read policy uses arena_publication_status formula (Phase 9B reconciliation)",
       applied: () =>
@@ -825,10 +836,10 @@ export function createMarkers({ q, yes }) {
               AND c.relname = 'quizzes_is_arena_idx'`,
         ) &&
         yes(
-          `SELECT pg_get_expr(polqual, polrelid) NOT LIKE '%is_arena%'
+          `SELECT pg_get_expr(polqual, polrelid) NOT LIKE '%is_arena%' AND pg_get_expr(polqual, polrelid) LIKE '%arena_publication_status%'
              FROM pg_policy p
              JOIN pg_class c ON c.oid = p.polrelid
-            WHERE p.polname = 'Arena quizzes are publicly readable'`,
+            WHERE p.polrelid='public.quizzes'::regclass AND p.polname = 'Arena quizzes are publicly readable'`,
         ),
     },
     {
@@ -952,5 +963,39 @@ export function createMarkers({ q, yes }) {
         fnExists("accept_question_share") &&
         fnExists("decline_question_share"),
     },
-  ];
+    {
+      file: "20261225000000_arena_search.sql",
+      marker: "search_arena_quizzes(text,jsonb,integer,integer) with ranked search",
+      applied: () => yes("SELECT to_regprocedure('public.search_arena_quizzes(text,jsonb,integer,integer)') IS NOT NULL") &&
+        fnBodyLike("search_arena_quizzes", "v_sort"),
+    },
+    {
+      file: "20261226230905_restore_ai_prep_permissions.sql",
+      marker: "Explicit AI prep actions and destination quiz ownership",
+      applied: () => fnBodyLike("can", "elsif p_action in ('ai.prep_document', 'ai.prep_job'") &&
+        fnBodyLike("can", "q.owner_principal_id = j.owner_principal_id"),
+    },
+    {
+      file: "20261226230912_admin_access_repair.sql",
+      marker: "Caller-bound can wrapper, restricted resolver and health reports",
+      applied: () => yes(`SELECT
+        (SELECT prosecdef AND prosrc LIKE '%public.can(auth.uid(), p_action, p_resource)%'
+           FROM pg_proc WHERE oid=to_regprocedure('public.can(text,uuid)'))
+        AND NOT EXISTS (
+          SELECT 1 FROM (VALUES
+            ('public.can(text,uuid)',true),
+            ('public.can(uuid,text,uuid)',false),
+            ('public.admin_health_overview()',true),
+            ('public.admin_health_answer_gaps(integer,integer)',false),
+            ('public.admin_health_slow_questions(integer,integer)',false),
+            ('public.admin_health_frozen_active_sessions(integer)',false),
+            ('public.admin_health_stuck_lobby_sessions(integer)',false)
+          ) AS targets(sig,client)
+          WHERE to_regprocedure(sig) IS NULL
+            OR has_function_privilege('anon',to_regprocedure(sig),'execute')
+            OR has_function_privilege('authenticated',to_regprocedure(sig),'execute') IS DISTINCT FROM client
+            OR (NOT client AND NOT has_function_privilege('service_role',to_regprocedure(sig),'execute'))
+        )`),
+    },
+  ].sort((a, b) => a.file.localeCompare(b.file));
 }

@@ -15,7 +15,7 @@ import { CampaignListSection } from "@/components/admin/campaigns/CampaignListSe
 import { CampaignDetailSection } from "@/components/admin/campaigns/CampaignDetailSection";
 import { FeaturedQuizzesSection } from "@/components/admin/featured-quizzes/FeaturedQuizzesSection";
 import { ArenaStatsSection } from "@/components/admin/ArenaStatsSection";
-import { PlaceholderSection } from "@/components/admin/PlaceholderSection";
+import { AuditSection } from "@/components/admin/AuditSection";
 
 export const Route = createFileRoute("/admin")({
   // The active section lives in the URL (`/admin?section=users`) so it is
@@ -29,7 +29,7 @@ function AdminPage() {
   // restores, offer a retry when it cannot be checked, redirect guests to
   // sign-in (returning here afterwards).
   const gate = useAuthGate({ reason: "host" });
-  const { isAdmin, loading } = useHostStatus();
+  const { isAdmin, loading, roleError, refresh } = useHostStatus();
   const navigate = useNavigate();
   const search = Route.useSearch();
   const activeSection: SectionKey = search.section ?? "overview";
@@ -39,10 +39,10 @@ function AdminPage() {
   // Signed-in non-admins go back to the normal app. Authorization is still
   // enforced server-side by every admin RPC; this only avoids a dead page.
   useEffect(() => {
-    if (signedIn && !loading && !isAdmin) {
+    if (signedIn && !loading && !roleError && !isAdmin) {
       void navigate({ to: "/dashboard", replace: true });
     }
-  }, [signedIn, loading, isAdmin, navigate]);
+  }, [signedIn, loading, roleError, isAdmin, navigate]);
 
   const openCampaign = useCallback(
     (campaignId: string) =>
@@ -67,6 +67,17 @@ function AdminPage() {
 
   if (!signedIn || loading) {
     return <LiveScreenState title="Loading Mission Control" />;
+  }
+
+  if (roleError) {
+    return (
+      <LiveScreenState
+        spinner={false}
+        title="Couldn’t check admin access"
+        message="Check your connection and try again."
+        action={{ label: "TRY AGAIN", onClick: () => void refresh() }}
+      />
+    );
   }
 
   if (!isAdmin) return null;
@@ -108,6 +119,6 @@ function renderSection(
     case "arena-stats":
       return <ArenaStatsSection />;
     case "audit":
-      return <PlaceholderSection sectionKey={key} />;
+      return <AuditSection />;
   }
 }

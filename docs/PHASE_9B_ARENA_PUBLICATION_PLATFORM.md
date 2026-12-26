@@ -106,7 +106,7 @@ psql $DATABASE_URL -At -c "SELECT pg_get_expr(polqual, polrelid) FROM pg_policy 
 - `20260822120000_phase_8e_ai_question_builder.sql`
 - `20260926150000_phase_9d2_broadcast_transport.sql`
 - `20261006000000_phase_9d2c_client_broadcast_optimization.sql`
-- `20261010000000_phase_12_atomic_session_creation.sql`
+- `20261010000001_phase_12_atomic_session_creation.sql`
 
 9B itself is applied and will not be re-run. Do not re-apply the 9B file: it redefines `get_arena_quizzes()` with `CREATE OR REPLACE` after `DROP FUNCTION IF EXISTS` (repaired at line 191), but `DROP COLUMN IF EXISTS is_arena` / `featured_rank` behavior on an already-partially-applied DB is the open question above.
 

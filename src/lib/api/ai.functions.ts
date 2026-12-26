@@ -179,10 +179,14 @@ type AdminContext = {
 };
 
 async function requireAdmin(context: AdminContext): Promise<boolean> {
-  const { data: allowed } = await context.supabase.rpc("can", {
+  const { data: allowed, error } = await context.supabase.rpc("can", {
     p_action: "admin.ai.stats",
     p_resource: null,
   });
+  if (error) {
+    console.error("[admin] Permission check failed", error.code);
+    throw new Error("Admin access could not be checked. Try again.");
+  }
   return allowed === true;
 }
 
@@ -647,10 +651,14 @@ type AnswerGapRow = {
 };
 
 async function requireHealthAdmin(context: HealthContext): Promise<boolean> {
-  const { data: allowed } = await context.supabase.rpc("can", {
+  const { data: allowed, error } = await context.supabase.rpc("can", {
     p_action: "admin.health.stats",
     p_resource: null,
   });
+  if (error) {
+    console.error("[admin] Permission check failed", error.code);
+    throw new Error("Admin access could not be checked. Try again.");
+  }
   return allowed === true;
 }
 
@@ -661,29 +669,26 @@ export const adminHealthOverview = createServerFn({ method: "POST" })
     if (!(await requireHealthAdmin(ctx))) {
       return { error: "not_authorized" as const, overview: null };
     }
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // is_admin() checks auth.uid(), so retain the incoming user's JWT.
+    const { data: row, error } = await ctx.supabase
+      .rpc("admin_health_overview")
+      .maybeSingle<HealthOverviewRow>();
 
-    const { data, error } = await (supabaseAdmin.rpc as any)("admin_health_overview");
-
-    if (error) {
-      console.error("[admin/health/overview] failed", error);
+    if (error || !row) {
+      console.error("[admin/health/overview]", error?.code ?? "Missing overview");
       return { error: "unknown" as const, overview: null };
     }
 
-    const row = (data as HealthOverviewRow | null) ?? null;
-
     return {
       error: null,
-      overview: row
-        ? {
-            totalSessions7d: Number(row.total_sessions_7d ?? 0),
-            stuckLobbySessions: Number(row.stuck_lobby_sessions ?? 0),
-            frozenActiveSessions: Number(row.frozen_active_sessions ?? 0),
-            avgResponseMs7d: row.avg_response_ms_7d != null ? Number(row.avg_response_ms_7d) : null,
-            slowQuestionSessions: Number(row.slow_question_sessions ?? 0),
-            completionRate7d: row.completion_rate_7d != null ? Number(row.completion_rate_7d) : null,
-          }
-        : null,
+      overview: {
+        totalSessions7d: Number(row.total_sessions_7d ?? 0),
+        stuckLobbySessions: Number(row.stuck_lobby_sessions ?? 0),
+        frozenActiveSessions: Number(row.frozen_active_sessions ?? 0),
+        avgResponseMs7d: row.avg_response_ms_7d != null ? Number(row.avg_response_ms_7d) : null,
+        slowQuestionSessions: Number(row.slow_question_sessions ?? 0),
+        completionRate7d: row.completion_rate_7d != null ? Number(row.completion_rate_7d) : null,
+      },
     };
   });
 

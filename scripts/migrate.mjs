@@ -12,8 +12,8 @@
 // psql is discovered via PSQL_PATH or the usual install locations (see
 // migration-markers.mjs). Credentials are never printed — only the host.
 //
-// Why marker-based: the live Supabase project has no supabase_migrations.*
-// ledger (Lovable applies migrations outside CLI bookkeeping), so
+// The live project has a partial migration ledger. Older changes were
+// applied outside CLI bookkeeping, so
 // applied/pending is only answerable by probing schema state — see
 // scripts/migration-markers.mjs, the single source of truth.
 //
@@ -101,6 +101,10 @@ try {
 const files = readdirSync(MIGRATIONS_DIR)
   .filter((f) => f.endsWith(".sql"))
   .sort();
+const versions = files.map((file) => file.split("_")[0]);
+if (new Set(versions).size !== files.length) {
+  throw new Error("Duplicate migration version. Resolve collisions before migrating.");
+}
 const markers = createMarkers({ q, yes });
 const byFile = new Map(markers.map((m) => [m.file, m]));
 

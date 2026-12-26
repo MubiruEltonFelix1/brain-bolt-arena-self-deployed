@@ -118,7 +118,7 @@ export const SECTIONS: Record<SectionKey, SectionDef> = {
     label: "Audit Log",
     description: "Privileged administrative action trail.",
     group: "operations",
-    implemented: false,
+    implemented: true,
     icon: FileText,
   },
 };
