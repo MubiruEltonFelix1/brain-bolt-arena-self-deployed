@@ -115,8 +115,10 @@ export function HealthSection() {
       ]);
 
       const failed: string[] = [];
-      if (overviewRes.error) failed.push("overview");
-      else if (overviewRes.overview) setOverview(overviewRes.overview);
+      if (overviewRes.error || !overviewRes.overview) {
+        setOverview(null);
+        failed.push("overview");
+      } else setOverview(overviewRes.overview);
       if (stuckRes.error) failed.push("stuck lobbies");
       else setStuckLobby((stuckRes.rows ?? []) as StuckLobbyRow[]);
       if (frozenRes.error) failed.push("frozen games");
@@ -179,7 +181,7 @@ export function HealthSection() {
 
       {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
 
-      {!loading && (
+      {!loading && !refreshing && !error && overview && (
         <div
           className={
             urgent > 0

@@ -59,7 +59,7 @@ A deterministic JSON array of section objects, one per quiz section, in canonica
 **IMPLEMENTED (hardening phase)** — dashboard categorized creation is now a single atomic RPC:
 
 **`public.create_categorized_session(p_quiz_id, p_team_mode, p_league_id, p_branding_profile_id)`**
-(`supabase/migrations/20261010000000_phase_12_atomic_session_creation.sql`):
+(`supabase/migrations/20261010000001_phase_12_atomic_session_creation.sql`):
 
 1. Locks the quiz row (`SELECT ... FOR UPDATE`) so no concurrent edit can change
    sections/questions between read and insert.

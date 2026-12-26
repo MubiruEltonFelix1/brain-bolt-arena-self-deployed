@@ -23,9 +23,9 @@ describe("parseAdminSearch (untrusted URL params)", () => {
     });
   });
 
-  test("drops unknown, unimplemented and non-string sections", () => {
+  test("drops unknown and non-string sections", () => {
     expect(parseAdminSearch({ section: "nope" })).toEqual({});
-    expect(parseAdminSearch({ section: "audit" })).toEqual({});
+    expect(parseAdminSearch({ section: "audit" })).toEqual({section:"audit"});
     expect(parseAdminSearch({ section: 42 })).toEqual({});
     expect(parseAdminSearch({ section: "__proto__" })).toEqual({});
     expect(parseAdminSearch({ section: "toString" })).toEqual({});
