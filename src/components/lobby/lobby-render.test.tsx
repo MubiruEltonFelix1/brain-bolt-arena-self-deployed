@@ -399,3 +399,15 @@ describe("PlayerLobby — player-side lobby", () => {
     expect(html.indexOf("Friday League")).toBeLessThan(html.indexOf("About this game"));
   });
 });
+
+test("only the reacting player's bot celebrates", () => {
+  const seats = players(2);
+  const html = renderToStaticMarkup(
+    <PlayerWall players={seats} layout={PHONE} reactions={{ [seats[1].id]: "🔥" }} />,
+  );
+  const cards = html.split("<li ").slice(1);
+  expect(cards[0]).toContain("lobby-idle");
+  expect(cards[0]).not.toContain("lobby-cheer");
+  expect(cards[1]).toContain("lobby-cheer");
+  expect(cards[1]).toContain("🔥");
+});
