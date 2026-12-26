@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,What is the capital of this country? — Japan,Santiago,Tokyo,Lisbon,Buenos Aires,B,Japan → Tokyo,20,1000
+multiple_choice,What is the capital of this country? — France,Wellington,Buenos Aires,Paris,Santiago,C,France → Paris,20,1000
+multiple_choice,What is the capital of this country? — Canada,Tokyo,Ottawa,Lisbon,Oslo,B,Canada → Ottawa,20,1000
+multiple_choice,What is the capital of this country? — Sweden,Lisbon,Rome,Stockholm,Seoul,C,Sweden → Stockholm,20,1000
+multiple_choice,What is the capital of this country? — Italy,Rome,Canberra,Paris,Ottawa,A,Italy → Rome,20,1000
+true_false,What is the capital of this country? — Chile. Proposed answer: Santiago.,,,,,TRUE,Chile → Santiago,20,1000
+multiple_choice,What is the capital of this country? — Portugal,Paris,Seoul,Tokyo,Lisbon,D,Portugal → Lisbon,30,1000
+multiple_choice,What is the capital of this country? — South Korea,Tokyo,Santiago,Seoul,Canberra,C,South Korea → Seoul,30,1000
+multiple_choice,What is the capital of this country? — New Zealand,Canberra,Seoul,Ottawa,Wellington,D,New Zealand → Wellington,30,1000
+multiple_choice,What is the capital of this country? — Argentina,Wellington,Buenos Aires,Ottawa,Stockholm,B,Argentina → Buenos Aires,30,1000
+true_false,What is the capital of this country? — Australia. Proposed answer: Santiago.,,,,,FALSE,Australia → Canberra,30,1000
+multiple_choice,What is the capital of this country? — Norway,Seoul,Oslo,Wellington,Canberra,B,Norway → Oslo,30,1000

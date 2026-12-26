@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Which body part fits? — pumps blood,Heart,Liver,Ear,Pancreas,A,pumps blood → Heart,20,1000
+multiple_choice,Which body part fits? — exchanges gases in alveoli,Lungs,Diaphragm,Heart,Ear,A,exchanges gases in alveoli → Lungs,20,1000
+multiple_choice,Which body part fits? — filters blood to make urine,Gallbladder,Esophagus,Kidneys,Heart,C,filters blood to make urine → Kidneys,20,1000
+multiple_choice,Which body part fits? — produces bile,Liver,Gallbladder,Eye,Ear,A,produces bile → Liver,20,1000
+multiple_choice,Which body part fits? — stores bile,Diaphragm,Gallbladder,Ear,Lungs,B,stores bile → Gallbladder,20,1000
+true_false,Which body part fits? — produces insulin. Proposed answer: Gallbladder.,,,,,FALSE,produces insulin → Pancreas,20,1000
+multiple_choice,Which body part fits? — contains the retina,Esophagus,Eye,Lungs,Skull,B,contains the retina → Eye,30,1000
+multiple_choice,Which body part fits? — houses the cochlea,Kidneys,Liver,Ear,Gallbladder,C,houses the cochlea → Ear,30,1000
+multiple_choice,Which body part fits? — connects mouth region to stomach,Gallbladder,Esophagus,Bladder,Skull,B,connects mouth region to stomach → Esophagus,30,1000
+multiple_choice,Which body part fits? — protects the brain with bone,Gallbladder,Esophagus,Diaphragm,Skull,D,protects the brain with bone → Skull,30,1000
+true_false,Which body part fits? — muscular sheet below the lungs. Proposed answer: Diaphragm.,,,,,TRUE,muscular sheet below the lungs → Diaphragm,30,1000
+multiple_choice,Which body part fits? — stores urine,Bladder,Liver,Pancreas,Lungs,A,stores urine → Bladder,30,1000

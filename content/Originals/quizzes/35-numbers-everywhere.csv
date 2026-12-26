@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,How many are there? — sides of a hexagon,60,12,6,3,C,sides of a hexagon → 6,20,1000
+multiple_choice,How many are there? — legs on a spider,12,60,3,8,D,legs on a spider → 8,20,1000
+multiple_choice,How many are there? — minutes in an hour,3,6,4,60,D,minutes in an hour → 60,20,1000
+multiple_choice,How many are there? — players per team on court in standard basketball,366,12,8,5,D,players per team on court in standard basketball → 5,20,1000
+multiple_choice,How many are there? — months in a year,12,48,26,6,A,months in a year → 12,20,1000
+true_false,How many are there? — days in a leap year. Proposed answer: 60.,,,,,FALSE,days in a leap year → 366,20,1000
+multiple_choice,How many are there? — strings on a standard violin,8,12,4,3,C,strings on a standard violin → 4,30,1000
+multiple_choice,How many are there? — degrees in a right angle,90,366,3,48,A,degrees in a right angle → 90,30,1000
+multiple_choice,How many are there? — letters in the English alphabet,5,48,6,26,D,letters in the English alphabet → 26,30,1000
+multiple_choice,How many are there? — wheels on a tricycle,5,48,3,366,C,wheels on a tricycle → 3,30,1000
+true_false,How many are there? — hours in two days. Proposed answer: 48.,,,,,TRUE,hours in two days → 48,30,1000
+multiple_choice,How many are there? — pieces per player at the start of chess,4,6,16,5,C,pieces per player at the start of chess → 16,30,1000

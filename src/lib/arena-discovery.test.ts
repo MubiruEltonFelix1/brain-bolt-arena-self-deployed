@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { cover, uniqueRows, groupTopics, collectionItems } from "./arena-discovery";
+import {
+  catalogueSearch,
+  cover,
+  uniqueRows,
+  groupTopics,
+  collectionItems,
+} from "./arena-discovery";
 import type { ArenaListItem } from "./arena";
 
 test("a specific title takes priority over a broad category", () => {
@@ -38,4 +44,21 @@ test("sorting and filtering preserve catalogue order", () => {
   expect(collectionItems(items, "", "popular")[0].difficulty).toBe("hard");
   expect(collectionItems(items, "easy", "")).toEqual([items[0]]);
   expect(items[0].difficulty).toBe("easy");
+});
+test("catalogue search filters published Politics by duration, excludes empty quizzes and paginates", () => {
+  const items = [0, 10, 12, 30].map((question_count, i) => ({
+    id: String(i),
+    question_count,
+    arena_category: " Politics ",
+    title: "World",
+    play_count: i,
+    time_per_question: 30,
+  })) as ArenaListItem[];
+  const result = catalogueSearch(items, {
+    query: "WORLD",
+    filters: { category: "politics", duration_max: 6, sort: "most_played" },
+    limit: 1,
+  });
+  expect(result).toHaveLength(1);
+  expect(result[0]).toMatchObject({ id: "2", total_count: 2 });
 });

@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Identify the Ugandan reference — bird on the flag,Marabou stork,Grey crowned crane,Crowned eagle,Shoebill,B,bird on the flag → Grey crowned crane,20,1000
+multiple_choice,Identify the Ugandan reference — currency,Ugandan shilling,Ugandan franc,Ugandan pound,East African dollar,A,currency → Ugandan shilling,20,1000
+multiple_choice,Identify the Ugandan reference — independence year,1962,1960,1963,1965,A,independence year → 1962,20,1000
+multiple_choice,Identify the Ugandan reference — men’s national football team nickname,The Cranes,The Stars,The Eagles,The Lions,A,men’s national football team nickname → The Cranes,20,1000
+multiple_choice,Identify the Ugandan reference — title of Buganda’s king,Emorimor,Kabaka,Kyabazinga,Omukama,B,title of Buganda’s king → Kabaka,20,1000
+true_false,Identify the Ugandan reference — banana dish often steamed in leaves. Proposed answer: Matooke.,,,,,TRUE,banana dish often steamed in leaves → Matooke,20,1000
+multiple_choice,Identify the Ugandan reference — chapati rolled with eggs,Rolex,Kikomando,Samosa,Kabalagala,A,chapati rolled with eggs → Rolex,30,1000
+multiple_choice,Identify the Ugandan reference — white water rafting hub on the Nile,Entebbe,Gulu,Jinja,Mbarara,C,white water rafting hub on the Nile → Jinja,30,1000
+multiple_choice,Identify the Ugandan reference — author of Song of Lawino,Wole Soyinka,Chinua Achebe,Okot p’Bitek,Ngũgĩ wa Thiong’o,C,author of Song of Lawino → Okot p’Bitek,30,1000
+multiple_choice,Identify the Ugandan reference — 1972 Olympic 400 m hurdles champion,Stephen Kiprotich,Davis Kamoga,Joshua Cheptegei,John Akii-Bua,D,1972 Olympic 400 m hurdles champion → John Akii-Bua,30,1000
+true_false,Identify the Ugandan reference — Uganda’s first prime minister in 1962 before independence. Proposed answer: Milton Obote.,,,,,FALSE,Uganda’s first prime minister in 1962 before independence → Benedicto Kiwanuka,30,1000
+multiple_choice,Identify the Ugandan reference — language traditionally spoken by the Baganda,Lusoga,Luganda,Ateso,Runyoro,B,language traditionally spoken by the Baganda → Luganda,30,1000

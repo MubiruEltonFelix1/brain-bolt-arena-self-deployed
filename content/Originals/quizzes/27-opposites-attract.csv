@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Choose the antonym — expand,contract,reject,shout,exclude,A,expand → contract,20,1000
+multiple_choice,Choose the antonym — arrive,contract,depart,decrease,shout,B,arrive → depart,20,1000
+multiple_choice,Choose the antonym — include,exclude,reject,contract,sink,A,include → exclude,20,1000
+multiple_choice,Choose the antonym — buy,reveal,exclude,sell,retreat,C,buy → sell,20,1000
+multiple_choice,Choose the antonym — borrow,depart,reveal,lend,sell,C,borrow → lend,20,1000
+true_false,Choose the antonym — advance. Proposed answer: lend.,,,,,FALSE,advance → retreat,20,1000
+multiple_choice,Choose the antonym — accept,sell,forget,decrease,reject,D,accept → reject,30,1000
+multiple_choice,Choose the antonym — increase,sell,reveal,decrease,retreat,C,increase → decrease,30,1000
+multiple_choice,Choose the antonym — hide,decrease,retreat,reveal,exclude,C,hide → reveal,30,1000
+multiple_choice,Choose the antonym — remember,forget,exclude,shout,sell,A,remember → forget,30,1000
+true_false,Choose the antonym — float. Proposed answer: sink.,,,,,TRUE,float → sink,30,1000
+multiple_choice,Choose the antonym — whisper,shout,contract,exclude,decrease,A,whisper → shout,30,1000

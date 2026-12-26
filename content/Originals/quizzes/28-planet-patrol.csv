@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Which planet fits this clue? — closest to the Sun,Jupiter,Earth,Mercury,Mars,C,closest to the Sun → Mercury,20,1000
+multiple_choice,Which planet fits this clue? — hottest average surface,Earth,Venus,Saturn,Mars,B,hottest average surface → Venus,20,1000
+multiple_choice,Which planet fits this clue? — our home,Earth,Mercury,Neptune,Venus,A,our home → Earth,20,1000
+multiple_choice,Which planet fits this clue? — home of Olympus Mons,Mercury,Venus,Mars,Uranus,C,home of Olympus Mons → Mars,20,1000
+multiple_choice,Which planet fits this clue? — Great Red Spot,Neptune,Saturn,Uranus,Jupiter,D,Great Red Spot → Jupiter,20,1000
+true_false,Which planet fits this clue? — home planet of the moon Titan. Proposed answer: Saturn.,,,,,TRUE,home planet of the moon Titan → Saturn,20,1000
+multiple_choice,Which planet fits this clue? — rotates almost on its side,Neptune,Uranus,Mars,Mercury,B,rotates almost on its side → Uranus,30,1000
+multiple_choice,Which planet fits this clue? — most distant of the eight planets,Venus,Mars,Neptune,Saturn,C,most distant of the eight planets → Neptune,30,1000
+multiple_choice,Which planet fits this clue? — two moons called Phobos and Deimos,Mars,Jupiter,Saturn,Earth,A,two moons called Phobos and Deimos → Mars,30,1000
+multiple_choice,Which planet fits this clue? — smallest of the eight planets,Earth,Jupiter,Neptune,Mercury,D,smallest of the eight planets → Mercury,30,1000
+true_false,Which planet fits this clue? — largest planet. Proposed answer: Neptune.,,,,,FALSE,largest planet → Jupiter,30,1000
+multiple_choice,Which planet fits this clue? — planet orbited by Triton,Jupiter,Neptune,Saturn,Mars,B,planet orbited by Triton → Neptune,30,1000

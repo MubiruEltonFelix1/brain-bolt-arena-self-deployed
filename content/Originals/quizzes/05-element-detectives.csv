@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Which element has this chemical symbol? — H,Silver,Sodium,Hydrogen,Gold,C,H → Hydrogen,20,1000
+multiple_choice,Which element has this chemical symbol? — O,Hydrogen,Oxygen,Gold,Helium,B,O → Oxygen,20,1000
+multiple_choice,Which element has this chemical symbol? — Na,Gold,Hydrogen,Sodium,Chlorine,C,Na → Sodium,20,1000
+multiple_choice,Which element has this chemical symbol? — K,Copper,Silver,Potassium,Helium,C,K → Potassium,20,1000
+multiple_choice,Which element has this chemical symbol? — Fe,Gold,Iron,Chlorine,Hydrogen,B,Fe → Iron,20,1000
+true_false,Which element has this chemical symbol? — Ag. Proposed answer: Potassium.,,,,,FALSE,Ag → Silver,20,1000
+multiple_choice,Which element has this chemical symbol? — Au,Potassium,Helium,Sodium,Gold,D,Au → Gold,30,1000
+multiple_choice,Which element has this chemical symbol? — C,Sodium,Carbon,Iron,Calcium,B,C → Carbon,30,1000
+multiple_choice,Which element has this chemical symbol? — He,Iron,Helium,Carbon,Calcium,B,He → Helium,30,1000
+multiple_choice,Which element has this chemical symbol? — Cu,Hydrogen,Copper,Oxygen,Potassium,B,Cu → Copper,30,1000
+true_false,Which element has this chemical symbol? — Cl. Proposed answer: Chlorine.,,,,,TRUE,Cl → Chlorine,30,1000
+multiple_choice,Which element has this chemical symbol? — Ca,Carbon,Oxygen,Sodium,Calcium,D,Ca → Calcium,30,1000

@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Find the sea creature — eight arms and three hearts,Whale shark,Clownfish,Blue whale,Octopus,D,eight arms and three hearts → Octopus,20,1000
+multiple_choice,Find the sea creature — largest living animal,Manta ray,Blue whale,Sea turtle,Jellyfish,B,largest living animal → Blue whale,20,1000
+multiple_choice,Find the sea creature — largest living fish,Sea urchin,Manta ray,Blue whale,Whale shark,D,largest living fish → Whale shark,20,1000
+multiple_choice,Find the sea creature — male carries embryos in a brood pouch and has a horse-shaped head,Orca,Seahorse,Manta ray,Whale shark,B,male carries embryos in a brood pouch and has a horse-shaped head → Seahorse,20,1000
+multiple_choice,Find the sea creature — orange fish often living among anemones,Seahorse,Blue whale,Clownfish,Sea turtle,C,orange fish often living among anemones → Clownfish,20,1000
+true_false,Find the sea creature — flat ray with wing-like fins and two head lobes. Proposed answer: Manta ray.,,,,,TRUE,flat ray with wing-like fins and two head lobes → Manta ray,20,1000
+multiple_choice,Find the sea creature — long tusk on a male Arctic whale,Sea turtle,Whale shark,Narwhal,Octopus,C,long tusk on a male Arctic whale → Narwhal,30,1000
+multiple_choice,Find the sea creature — spiny echinoderm shaped like a ball,Clownfish,Narwhal,Manta ray,Sea urchin,D,spiny echinoderm shaped like a ball → Sea urchin,30,1000
+multiple_choice,Find the sea creature — marine reptile with flippers and a shell,Octopus,Sea turtle,Hermit crab,Seahorse,B,marine reptile with flippers and a shell → Sea turtle,30,1000
+multiple_choice,Find the sea creature — soft drifting bell with stinging tentacles,Seahorse,Clownfish,Jellyfish,Blue whale,C,soft drifting bell with stinging tentacles → Jellyfish,30,1000
+true_false,Find the sea creature — black and white dolphin called a killer whale. Proposed answer: Narwhal.,,,,,FALSE,black and white dolphin called a killer whale → Orca,30,1000
+multiple_choice,Find the sea creature — crustacean famous for borrowing shells,Manta ray,Seahorse,Clownfish,Hermit crab,D,crustacean famous for borrowing shells → Hermit crab,30,1000

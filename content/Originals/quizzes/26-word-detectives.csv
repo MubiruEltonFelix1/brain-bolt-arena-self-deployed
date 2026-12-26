@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Choose the closest synonym — brief,correct,huge,fast,short,D,brief → short,20,1000
+multiple_choice,Choose the closest synonym — scarce,quiet,angry,rare,correct,C,scarce → rare,20,1000
+multiple_choice,Choose the closest synonym — ancient,empty,hard,old,angry,C,ancient → old,20,1000
+multiple_choice,Choose the closest synonym — swift,delicate,short,old,fast,D,swift → fast,20,1000
+multiple_choice,Choose the closest synonym — silent,correct,empty,quiet,old,C,silent → quiet,20,1000
+true_false,Choose the closest synonym — enormous. Proposed answer: huge.,,,,,TRUE,enormous → huge,20,1000
+multiple_choice,Choose the closest synonym — fragile,happy,rare,old,delicate,D,fragile → delicate,30,1000
+multiple_choice,Choose the closest synonym — joyful,fast,quiet,happy,rare,C,joyful → happy,30,1000
+multiple_choice,Choose the closest synonym — furious,fast,happy,delicate,angry,D,furious → angry,30,1000
+multiple_choice,Choose the closest synonym — accurate,angry,quiet,correct,delicate,C,accurate → correct,30,1000
+true_false,Choose the closest synonym — difficult. Proposed answer: angry.,,,,,FALSE,difficult → hard,30,1000
+multiple_choice,Choose the closest synonym — vacant,empty,rare,angry,quiet,A,vacant → empty,30,1000

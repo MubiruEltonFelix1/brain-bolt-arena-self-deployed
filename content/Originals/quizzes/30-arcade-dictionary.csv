@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Decode this game abbreviation — NPC,Role-playing game,Player versus environment,Player versus player,Non-player character,D,NPC → Non-player character,20,1000
+multiple_choice,Decode this game abbreviation — RPG,Role-playing game,Non-player character,Good game,Heads-up display,A,RPG → Role-playing game,20,1000
+multiple_choice,Decode this game abbreviation — XP,Non-player character,Hit points,Experience points,Player versus environment,C,XP → Experience points,20,1000
+multiple_choice,Decode this game abbreviation — HP in a hit counter,Heads-up display,Massively multiplayer online,Hit points,Non-player character,C,HP in a hit counter → Hit points,20,1000
+multiple_choice,Decode this game abbreviation — PvP,Player versus environment,Downloadable content,Player versus player,Massively multiplayer online,C,PvP → Player versus player,20,1000
+true_false,Decode this game abbreviation — PvE. Proposed answer: Player versus environment.,,,,,TRUE,PvE → Player versus environment,20,1000
+multiple_choice,Decode this game abbreviation — DLC,Downloadable content,Good game,Non-player character,Role-playing game,A,DLC → Downloadable content,30,1000
+multiple_choice,Decode this game abbreviation — HUD,Player versus player,Heads-up display,Hit points,Good game,B,HUD → Heads-up display,30,1000
+multiple_choice,Decode this game abbreviation — FPS as a performance measure,Massively multiplayer online,Player versus environment,Hit points,Frames per second,D,FPS as a performance measure → Frames per second,30,1000
+multiple_choice,Decode this game abbreviation — RTS,Real-time strategy,Player versus player,Heads-up display,Good game,A,RTS → Real-time strategy,30,1000
+true_false,Decode this game abbreviation — MMO. Proposed answer: Real-time strategy.,,,,,FALSE,MMO → Massively multiplayer online,30,1000
+multiple_choice,Decode this game abbreviation — GG,Downloadable content,Player versus player,Good game,Real-time strategy,C,GG → Good game,30,1000

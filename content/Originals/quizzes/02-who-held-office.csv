@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Which country did this leader govern? — Nelson Mandela,Liberia,Kenya,South Africa,Ghana,C,Nelson Mandela → South Africa,20,1000
+multiple_choice,Which country did this leader govern? — Golda Meir,United States,India,Ghana,Israel,D,Golda Meir → Israel,20,1000
+multiple_choice,Which country did this leader govern? — Indira Gandhi,Pakistan,Ghana,India,United States,C,Indira Gandhi → India,20,1000
+multiple_choice,Which country did this leader govern? — Winston Churchill,India,Tanzania,United Kingdom,Germany,C,Winston Churchill → United Kingdom,20,1000
+multiple_choice,Which country did this leader govern? — Julius Nyerere,Pakistan,France,Kenya,Tanzania,D,Julius Nyerere → Tanzania,20,1000
+true_false,Which country did this leader govern? — Angela Merkel. Proposed answer: Germany.,,,,,TRUE,Angela Merkel → Germany,20,1000
+multiple_choice,Which country did this leader govern? — Kwame Nkrumah,United States,Germany,Ghana,France,C,Kwame Nkrumah → Ghana,30,1000
+multiple_choice,Which country did this leader govern? — Benazir Bhutto,Ghana,India,South Africa,Pakistan,D,Benazir Bhutto → Pakistan,30,1000
+multiple_choice,Which country did this leader govern? — Ellen Johnson Sirleaf,Tanzania,Israel,Liberia,Pakistan,C,Ellen Johnson Sirleaf → Liberia,30,1000
+multiple_choice,Which country did this leader govern? — Charles de Gaulle,Israel,Kenya,Pakistan,France,D,Charles de Gaulle → France,30,1000
+true_false,Which country did this leader govern? — Jomo Kenyatta. Proposed answer: United States.,,,,,FALSE,Jomo Kenyatta → Kenya,30,1000
+multiple_choice,Which country did this leader govern? — Abraham Lincoln,United States,Pakistan,Israel,South Africa,A,Abraham Lincoln → United States,30,1000

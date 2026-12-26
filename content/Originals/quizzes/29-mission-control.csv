@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Name this space milestone — first artificial Earth satellite,Yuri Gagarin,Sojourner,Sputnik 1,Rosetta,C,first artificial Earth satellite → Sputnik 1,20,1000
+multiple_choice,Name this space milestone — first human in space,Yuri Gagarin,Apollo 11,Ingenuity,Sputnik 1,A,first human in space → Yuri Gagarin,20,1000
+multiple_choice,Name this space milestone — first woman in space,Valentina Tereshkova,Hubble,Voyager 1,Neil Armstrong,A,first woman in space → Valentina Tereshkova,20,1000
+multiple_choice,Name this space milestone — first crewed lunar landing mission,Sputnik 1,Apollo 11,Columbia,Voyager 1,B,first crewed lunar landing mission → Apollo 11,20,1000
+multiple_choice,Name this space milestone — first person to walk on the Moon,Columbia,Apollo 11,Neil Armstrong,Rosetta,C,first person to walk on the Moon → Neil Armstrong,20,1000
+true_false,Name this space milestone — first US space shuttle to reach orbit. Proposed answer: Sojourner.,,,,,FALSE,first US space shuttle to reach orbit → Columbia,20,1000
+multiple_choice,Name this space milestone — first spacecraft to enter interstellar space,Curiosity,Voyager 1,Hubble,Sputnik 1,B,first spacecraft to enter interstellar space → Voyager 1,30,1000
+multiple_choice,Name this space milestone — first Mars rover,Rosetta,Curiosity,Voyager 1,Sojourner,D,first Mars rover → Sojourner,30,1000
+multiple_choice,Name this space milestone — Mars rover that landed in Gale Crater in 2012,Rosetta,Sputnik 1,Voyager 1,Curiosity,D,Mars rover that landed in Gale Crater in 2012 → Curiosity,30,1000
+multiple_choice,Name this space milestone — first powered aircraft to fly on Mars,Ingenuity,Apollo 11,Sputnik 1,Neil Armstrong,A,first powered aircraft to fly on Mars → Ingenuity,30,1000
+true_false,Name this space milestone — space telescope launched in 1990 named for Edwin. Proposed answer: Hubble.,,,,,TRUE,space telescope launched in 1990 named for Edwin → Hubble,30,1000
+multiple_choice,Name this space milestone — European mission that carried the Philae comet lander,Voyager 1,Rosetta,Valentina Tereshkova,Hubble,B,European mission that carried the Philae comet lander → Rosetta,30,1000

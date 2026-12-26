@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Name the film production term — written dialogue and scene directions,Take,Storyboard,Trailer,Screenplay,D,written dialogue and scene directions → Screenplay,20,1000
+multiple_choice,Name the film production term — sketched sequence of shots,Storyboard,Cinematographer,Screenplay,Credits,A,sketched sequence of shots → Storyboard,20,1000
+multiple_choice,Name the film production term — list of names at the end,Credits,Cinematographer,Screenplay,Dubbing,A,list of names at the end → Credits,20,1000
+multiple_choice,Name the film production term — short promotional preview,Trailer,Cinematographer,Screenplay,Dubbing,A,short promotional preview → Trailer,20,1000
+multiple_choice,Name the film production term — person who assembles footage,Dubbing,Editor,Storyboard,Trailer,B,person who assembles footage → Editor,20,1000
+true_false,Name the film production term — performer replacing an actor in dangerous scenes. Proposed answer: Stunt double.,,,,,TRUE,performer replacing an actor in dangerous scenes → Stunt double,20,1000
+multiple_choice,Name the film production term — person overseeing camera and lighting,Stunt double,Cinematographer,Prequel,Storyboard,B,person overseeing camera and lighting → Cinematographer,30,1000
+multiple_choice,Name the film production term — on-screen translation of speech,Take,Editor,Subtitles,Cinematographer,C,on-screen translation of speech → Subtitles,30,1000
+multiple_choice,Name the film production term — replacing spoken dialogue with another recording,Subtitles,Editor,Screenplay,Dubbing,D,replacing spoken dialogue with another recording → Dubbing,30,1000
+multiple_choice,Name the film production term — single recording attempt,Take,Editor,Dubbing,Score,A,single recording attempt → Take,30,1000
+true_false,Name the film production term — film set before an earlier film’s events. Proposed answer: Dubbing.,,,,,FALSE,film set before an earlier film’s events → Prequel,30,1000
+multiple_choice,Name the film production term — music written for a film,Score,Trailer,Editor,Subtitles,A,music written for a film → Score,30,1000

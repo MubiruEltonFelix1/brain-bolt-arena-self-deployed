@@ -76,3 +76,39 @@ export function collectionItems(items: ArenaListItem[], difficulty: string, orde
     list.sort((a, b) => Date.parse(b.last_updated) - Date.parse(a.last_updated));
   return list;
 }
+
+// Older deployments can still have a broken search RPC. Search only the
+// published catalogue already available to this viewer.
+export function catalogueSearch(
+  items: ArenaListItem[],
+  args: {
+    query?: string;
+    filters?: import("./arena").ArenaSearchFilters;
+    limit?: number;
+    offset?: number;
+  },
+) {
+  const f = args.filters ?? {};
+  const rows = items.filter(
+    (q) =>
+      q.question_count > 0 &&
+      (!f.category || topicKey(q.arena_category ?? "") === topicKey(f.category)) &&
+      (!f.difficulty || q.difficulty?.toLowerCase() === f.difficulty) &&
+      (f.duration_max == null ||
+        (q.estimated_duration_minutes ??
+          Math.max(1, Math.round((q.question_count * q.time_per_question) / 60))) <=
+          f.duration_max) &&
+      [q.title, q.description, q.arena_category, q.tags]
+        .join(" ")
+        .toLowerCase()
+        .includes(args.query?.trim().toLowerCase() ?? ""),
+  );
+  if (f.sort === "newest")
+    rows.sort((a, b) => Date.parse(b.last_updated) - Date.parse(a.last_updated));
+  if (f.sort === "most_played") rows.sort((a, b) => b.play_count - a.play_count);
+  if (f.sort === "trending") rows.sort((a, b) => b.trend_score - a.trend_score);
+  const start = Math.max(0, args.offset ?? 0);
+  return rows
+    .slice(start, start + Math.min(60, Math.max(1, args.limit ?? 24)))
+    .map((q) => ({ ...q, total_count: rows.length }));
+}

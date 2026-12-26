@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Name the game — checkmate ends it,Snakes and ladders,Chess,Pictionary,Jenga,B,checkmate ends it → Chess,20,1000
+multiple_choice,Name the game — traditionally played with black and white stones on a 19 by 19 grid,Go,Dominoes,Pictionary,Blackjack,A,traditionally played with black and white stones on a 19 by 19 grid → Go,20,1000
+multiple_choice,Name the game — dealers aim for 21,Backgammon,Scrabble,Snakes and ladders,Blackjack,D,dealers aim for 21 → Blackjack,20,1000
+multiple_choice,Name the game — crossword board with premium letter squares,Dominoes,Tic-tac-toe,Backgammon,Scrabble,D,crossword board with premium letter squares → Scrabble,20,1000
+multiple_choice,Name the game — matching numbered tiles with two halves,Blackjack,Dominoes,Chess,Charades,B,matching numbered tiles with two halves → Dominoes,20,1000
+true_false,Name the game — climbing rungs and sliding down reptiles. Proposed answer: Tic-tac-toe.,,,,,FALSE,climbing rungs and sliding down reptiles → Snakes and ladders,20,1000
+multiple_choice,Name the game — kinging pieces by reaching the opposite side in English draughts,Pictionary,Go,Chess,Checkers,D,kinging pieces by reaching the opposite side in English draughts → Checkers,30,1000
+multiple_choice,Name the game — triangular points and a doubling cube,Tic-tac-toe,Checkers,Backgammon,Go,C,triangular points and a doubling cube → Backgammon,30,1000
+multiple_choice,Name the game — draw pictures while teammates guess,Chess,Blackjack,Tic-tac-toe,Pictionary,D,draw pictures while teammates guess → Pictionary,30,1000
+multiple_choice,Name the game — acting out clues without words,Jenga,Checkers,Snakes and ladders,Charades,D,acting out clues without words → Charades,30,1000
+true_false,Name the game — remove blocks from a wooden tower. Proposed answer: Jenga.,,,,,TRUE,remove blocks from a wooden tower → Jenga,30,1000
+multiple_choice,Name the game — three marks in a row on a 3 by 3 grid,Tic-tac-toe,Checkers,Go,Charades,A,three marks in a row on a 3 by 3 grid → Tic-tac-toe,30,1000

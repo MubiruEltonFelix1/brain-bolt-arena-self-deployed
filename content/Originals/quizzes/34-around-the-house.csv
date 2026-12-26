@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Which object solves this riddle? — I have teeth but I style hair,Piano,Comb,Clock,Book,B,I have teeth but I style hair → Comb,20,1000
+multiple_choice,Which object solves this riddle? — I have hands that tell time,Kettle,Clock,Mirror,Umbrella,B,I have hands that tell time → Clock,20,1000
+multiple_choice,Which object solves this riddle? — I have keys you play at a recital,Iron,Broom,Piano,Book,C,I have keys you play at a recital → Piano,20,1000
+multiple_choice,Which object solves this riddle? — I reflect your face,Piano,Needle,Mirror,Book,C,I reflect your face → Mirror,20,1000
+multiple_choice,Which object solves this riddle? — I keep milk cold,Mirror,Book,Clock,Refrigerator,D,I keep milk cold → Refrigerator,20,1000
+true_false,Which object solves this riddle? — I boil water for tea. Proposed answer: Kettle.,,,,,TRUE,I boil water for tea → Kettle,20,1000
+multiple_choice,Which object solves this riddle? — I smooth wrinkles with heat,Umbrella,Broom,Comb,Iron,D,I smooth wrinkles with heat → Iron,30,1000
+multiple_choice,Which object solves this riddle? — I sweep the floor,Refrigerator,Broom,Book,Umbrella,B,I sweep the floor → Broom,30,1000
+multiple_choice,Which object solves this riddle? — I have a thread through my eye,Clock,Book,Iron,Needle,D,I have a thread through my eye → Needle,30,1000
+multiple_choice,Which object solves this riddle? — I have pages and a spine,Mirror,Comb,Book,Piano,C,I have pages and a spine → Book,30,1000
+true_false,Which object solves this riddle? — I open above you in the rain. Proposed answer: Piano.,,,,,FALSE,I open above you in the rain → Umbrella,30,1000
+multiple_choice,Which object solves this riddle? — I catch crumbs while browning bread,Toaster,Umbrella,Needle,Iron,A,I catch crumbs while browning bread → Toaster,30,1000

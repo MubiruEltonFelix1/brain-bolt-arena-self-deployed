@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Name the adult animal from its young — joey with a powerful hopping tail,Goat,Deer,Kangaroo,Cat,C,joey with a powerful hopping tail → Kangaroo,20,1000
+multiple_choice,Name the adult animal from its young — cygnet,Cat,Deer,Pig,Swan,D,cygnet → Swan,20,1000
+multiple_choice,Name the adult animal from its young — gosling,Goose,Kangaroo,Sheep,Dog,A,gosling → Goose,20,1000
+multiple_choice,Name the adult animal from its young — kitten that purrs,Dog,Sheep,Cat,Goat,C,kitten that purrs → Cat,20,1000
+multiple_choice,Name the adult animal from its young — foal that neighs,Goat,Deer,Horse,Pig,C,foal that neighs → Horse,20,1000
+true_false,Name the adult animal from its young — fawn with a white tail. Proposed answer: Goat.,,,,,FALSE,fawn with a white tail → Deer,20,1000
+multiple_choice,Name the adult animal from its young — piglet,Kangaroo,Pig,Goose,Owl,B,piglet → Pig,30,1000
+multiple_choice,Name the adult animal from its young — tadpole that grows into a croaking amphibian,Dog,Horse,Goat,Frog,D,tadpole that grows into a croaking amphibian → Frog,30,1000
+multiple_choice,Name the adult animal from its young — lamb,Owl,Dog,Sheep,Horse,C,lamb → Sheep,30,1000
+multiple_choice,Name the adult animal from its young — kid on a dairy farm,Pig,Deer,Goose,Goat,D,kid on a dairy farm → Goat,30,1000
+true_false,Name the adult animal from its young — puppy that barks. Proposed answer: Dog.,,,,,TRUE,puppy that barks → Dog,30,1000
+multiple_choice,Name the adult animal from its young — owlet,Owl,Goat,Kangaroo,Horse,A,owlet → Owl,30,1000

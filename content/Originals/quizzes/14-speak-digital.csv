@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Expand this abbreviation — AI,Universal Serial Bus,Artificial intelligence,Virtual reality,Global Positioning System,B,AI → Artificial intelligence,20,1000
+multiple_choice,Expand this abbreviation — ML,Machine learning,Universal Serial Bus,Global Positioning System,Cascading Style Sheets,A,ML → Machine learning,20,1000
+multiple_choice,Expand this abbreviation — VR,Universal Serial Bus,Global Positioning System,Artificial intelligence,Virtual reality,D,VR → Virtual reality,20,1000
+multiple_choice,Expand this abbreviation — AR,Portable Document Format,Augmented reality,Uniform Resource Locator,Artificial intelligence,B,AR → Augmented reality,20,1000
+multiple_choice,Expand this abbreviation — USB,HyperText Markup Language,Uniform Resource Locator,Global Positioning System,Universal Serial Bus,D,USB → Universal Serial Bus,20,1000
+true_false,Expand this abbreviation — PDF. Proposed answer: Portable Document Format.,,,,,TRUE,PDF → Portable Document Format,20,1000
+multiple_choice,Expand this abbreviation — HTML,HyperText Markup Language,Universal Serial Bus,Global Positioning System,Cascading Style Sheets,A,HTML → HyperText Markup Language,30,1000
+multiple_choice,Expand this abbreviation — CSS,Portable Document Format,Cascading Style Sheets,HyperText Markup Language,Global Positioning System,B,CSS → Cascading Style Sheets,30,1000
+multiple_choice,Expand this abbreviation — URL,Cascading Style Sheets,Hypertext Transfer Protocol,Portable Document Format,Uniform Resource Locator,D,URL → Uniform Resource Locator,30,1000
+multiple_choice,Expand this abbreviation — HTTP,Uniform Resource Locator,Machine learning,Hypertext Transfer Protocol,Cascading Style Sheets,C,HTTP → Hypertext Transfer Protocol,30,1000
+true_false,Expand this abbreviation — DNS. Proposed answer: Artificial intelligence.,,,,,FALSE,DNS → Domain Name System,30,1000
+multiple_choice,Expand this abbreviation — GPS,Virtual reality,Global Positioning System,Machine learning,Uniform Resource Locator,B,GPS → Global Positioning System,30,1000

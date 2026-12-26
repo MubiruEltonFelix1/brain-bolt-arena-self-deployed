@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,What color fits the clue? — ripe lemon peel,Pink,Gold,Yellow,Silver,C,ripe lemon peel → Yellow,20,1000
+multiple_choice,What color fits the clue? — US stop sign background,Yellow,Silver,Amber,Red,D,US stop sign background → Red,20,1000
+multiple_choice,What color fits the clue? — clear daytime sky in fair weather,White,Green,Pink,Blue,D,clear daytime sky in fair weather → Blue,20,1000
+multiple_choice,What color fits the clue? — chlorophyll,Orange,Pink,Green,Bronze,C,chlorophyll → Green,20,1000
+multiple_choice,What color fits the clue? — fresh snow,Pink,White,Blue,Silver,B,fresh snow → White,20,1000
+true_false,What color fits the clue? — charcoal in a pencil sketch at its darkest. Proposed answer: Black.,,,,,TRUE,charcoal in a pencil sketch at its darkest → Black,20,1000
+multiple_choice,What color fits the clue? — ripe pumpkin in a Halloween carving,Amber,Bronze,Pink,Orange,D,ripe pumpkin in a Halloween carving → Orange,30,1000
+multiple_choice,What color fits the clue? — traditional middle light in a red-amber-green traffic signal,Yellow,Green,Amber,Gold,C,traditional middle light in a red-amber-green traffic signal → Amber,30,1000
+multiple_choice,What color fits the clue? — metal awarded for second place at the Olympics,White,Blue,Orange,Silver,D,metal awarded for second place at the Olympics → Silver,30,1000
+multiple_choice,What color fits the clue? — traditional third place medal,Silver,Yellow,Bronze,Blue,C,traditional third place medal → Bronze,30,1000
+true_false,What color fits the clue? — traditional first place medal. Proposed answer: Black.,,,,,FALSE,traditional first place medal → Gold,30,1000
+multiple_choice,What color fits the clue? — red and white paint mixed,Gold,Green,Pink,Silver,C,red and white paint mixed → Pink,30,1000

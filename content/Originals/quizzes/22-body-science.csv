@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Name this part of human biology — oxygen-carrying protein in red cells,Patella,Iris,Cerebellum,Hemoglobin,D,oxygen-carrying protein in red cells → Hemoglobin,20,1000
+multiple_choice,Name this part of human biology — hard outer covering of a tooth,Enamel,Humerus,Larynx,Skin,A,hard outer covering of a tooth → Enamel,20,1000
+multiple_choice,Name this part of human biology — cells that send nerve impulses,Cerebellum,Larynx,Skin,Neurons,D,cells that send nerve impulses → Neurons,20,1000
+multiple_choice,Name this part of human biology — fragments that help blood clot,Enamel,Skin,Neurons,Platelets,D,fragments that help blood clot → Platelets,20,1000
+multiple_choice,Name this part of human biology — largest human organ by surface area,Cerebellum,Skin,Iris,Enamel,B,largest human organ by surface area → Skin,20,1000
+true_false,Name this part of human biology — bone of the upper arm. Proposed answer: Humerus.,,,,,TRUE,bone of the upper arm → Humerus,20,1000
+multiple_choice,Name this part of human biology — thigh bone,Larynx,Platelets,Femur,Iris,C,thigh bone → Femur,30,1000
+multiple_choice,Name this part of human biology — kneecap,Iris,Hemoglobin,Humerus,Patella,D,kneecap → Patella,30,1000
+multiple_choice,Name this part of human biology — windpipe,Cerebellum,Trachea,Hemoglobin,Platelets,B,windpipe → Trachea,30,1000
+multiple_choice,Name this part of human biology — voice box,Platelets,Larynx,Neurons,Cerebellum,B,voice box → Larynx,30,1000
+true_false,Name this part of human biology — colored ring around the pupil. Proposed answer: Hemoglobin.,,,,,FALSE,colored ring around the pupil → Iris,30,1000
+multiple_choice,Name this part of human biology — region important for balance at the back of the brain,Platelets,Cerebellum,Skin,Patella,B,region important for balance at the back of the brain → Cerebellum,30,1000

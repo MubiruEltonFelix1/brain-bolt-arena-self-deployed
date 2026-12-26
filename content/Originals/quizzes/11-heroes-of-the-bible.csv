@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Who fits this biblical account? — built an ark before the flood,Mary,Judas Iscariot,Noah,Jonah,C,built an ark before the flood → Noah,20,1000
+multiple_choice,Who fits this biblical account? — faced Goliath,Jonah,Esther,Peter,David,D,faced Goliath → David,20,1000
+multiple_choice,Who fits this biblical account? — led the Exodus from Egypt,Daniel,Moses,Judas Iscariot,Mary,B,led the Exodus from Egypt → Moses,20,1000
+multiple_choice,Who fits this biblical account? — spent a night in a lions’ den,Solomon,Noah,Daniel,Joseph,C,spent a night in a lions’ den → Daniel,20,1000
+multiple_choice,Who fits this biblical account? — swallowed by a great fish,Jonah,Samson,Esther,Peter,A,swallowed by a great fish → Jonah,20,1000
+true_false,Who fits this biblical account? — queen who appealed for her people in Persia. Proposed answer: Peter.,,,,,FALSE,queen who appealed for her people in Persia → Esther,20,1000
+multiple_choice,Who fits this biblical account? — asked God for wisdom as king,Samson,Peter,Solomon,Moses,C,asked God for wisdom as king → Solomon,30,1000
+multiple_choice,Who fits this biblical account? — betrayed Jesus for silver,Judas Iscariot,David,Solomon,Esther,A,betrayed Jesus for silver → Judas Iscariot,30,1000
+multiple_choice,Who fits this biblical account? — denied Jesus three times,Peter,Solomon,Mary,Samson,A,denied Jesus three times → Peter,30,1000
+multiple_choice,Who fits this biblical account? — mother of Jesus,Samson,Judas Iscariot,Solomon,Mary,D,mother of Jesus → Mary,30,1000
+true_false,Who fits this biblical account? — strong judge whose hair was cut. Proposed answer: Samson.,,,,,TRUE,strong judge whose hair was cut → Samson,30,1000
+multiple_choice,Who fits this biblical account? — interpreted Pharaoh’s dreams in Genesis,Peter,Joseph,David,Samson,B,interpreted Pharaoh’s dreams in Genesis → Joseph,30,1000

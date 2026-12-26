@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Which sport fits the clue? — love and deuce at Wimbledon,Judo,Cycling,Tennis,Basketball,C,love and deuce at Wimbledon → Tennis,20,1000
+multiple_choice,Which sport fits the clue? — slam dunk,Swimming,Gymnastics,Basketball,Tennis,C,slam dunk → Basketball,20,1000
+multiple_choice,Which sport fits the clue? — wicket and over,Cycling,Cricket,Fencing,Gymnastics,B,wicket and over → Cricket,20,1000
+multiple_choice,Which sport fits the clue? — shuttlecock,Badminton,Cycling,Tennis,Golf,A,shuttlecock → Badminton,20,1000
+multiple_choice,Which sport fits the clue? — pommel horse,Baseball,Rugby union,Gymnastics,Badminton,C,pommel horse → Gymnastics,20,1000
+true_false,Which sport fits the clue? — birdie at Augusta. Proposed answer: Golf.,,,,,TRUE,birdie at Augusta → Golf,20,1000
+multiple_choice,Which sport fits the clue? — yellow jersey in the Tour de France,Cycling,Baseball,Gymnastics,Badminton,A,yellow jersey in the Tour de France → Cycling,30,1000
+multiple_choice,Which sport fits the clue? — foil and épée,Cricket,Golf,Badminton,Fencing,D,foil and épée → Fencing,30,1000
+multiple_choice,Which sport fits the clue? — ippon on the tatami at the Olympics,Badminton,Gymnastics,Cricket,Judo,D,ippon on the tatami at the Olympics → Judo,30,1000
+multiple_choice,Which sport fits the clue? — home run at the World Series,Rugby union,Baseball,Gymnastics,Judo,B,home run at the World Series → Baseball,30,1000
+true_false,Which sport fits the clue? — scrum at the Six Nations. Proposed answer: Badminton.,,,,,FALSE,scrum at the Six Nations → Rugby union,30,1000
+multiple_choice,Which sport fits the clue? — butterfly stroke,Cricket,Swimming,Baseball,Badminton,B,butterfly stroke → Swimming,30,1000

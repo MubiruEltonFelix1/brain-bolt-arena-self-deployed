@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Name the financial concept — money borrowed that must be repaid,Rent,Dividend,Loan,Inflation,C,money borrowed that must be repaid → Loan,20,1000
+multiple_choice,Name the financial concept — price of borrowing expressed as a rate,Loan,Budget,Collateral,Interest rate,D,price of borrowing expressed as a rate → Interest rate,20,1000
+multiple_choice,Name the financial concept — shortfall when spending exceeds income,Net profit,Deficit,Interest rate,Collateral,B,shortfall when spending exceeds income → Deficit,20,1000
+multiple_choice,Name the financial concept — plan for income and spending,Budget,Equity,Revenue,Dividend,A,plan for income and spending → Budget,20,1000
+multiple_choice,Name the financial concept — general rise in prices,Net profit,Depreciation,Loan,Inflation,D,general rise in prices → Inflation,20,1000
+true_false,Name the financial concept — share of profits distributed to shareholders. Proposed answer: Net profit.,,,,,FALSE,share of profits distributed to shareholders → Dividend,20,1000
+multiple_choice,Name the financial concept — ownership stake represented by stock,Rent,Deficit,Loan,Equity,D,ownership stake represented by stock → Equity,30,1000
+multiple_choice,Name the financial concept — asset pledged to secure a loan,Rent,Dividend,Collateral,Inflation,C,asset pledged to secure a loan → Collateral,30,1000
+multiple_choice,Name the financial concept — payment for renting property,Net profit,Interest rate,Rent,Depreciation,C,payment for renting property → Rent,30,1000
+multiple_choice,Name the financial concept — money earned from sales before costs,Depreciation,Revenue,Collateral,Inflation,B,money earned from sales before costs → Revenue,30,1000
+true_false,Name the financial concept — loss of value of equipment over time. Proposed answer: Depreciation.,,,,,TRUE,loss of value of equipment over time → Depreciation,30,1000
+multiple_choice,Name the financial concept — income remaining after all business expenses,Budget,Interest rate,Net profit,Revenue,C,income remaining after all business expenses → Net profit,30,1000
