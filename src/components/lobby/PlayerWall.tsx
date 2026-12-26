@@ -1,4 +1,4 @@
-import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { LobbyBot } from "./LobbyBot";
 import { playerCountLabel } from "@/lib/terminology";
 import { playerWallSlice, type LobbyLayout } from "@/lib/lobby-layout";
 import type { LobbyReactionEvent } from "@/lib/lobby-reactions";
@@ -87,7 +87,7 @@ export function PlayerWall({
               return (
                 <li
                   key={p.id}
-                  className={`flex min-w-0 items-center gap-2 border bg-background/60 px-2.5 py-2 motion-safe:animate-join transition-colors ${
+                  className={`relative flex min-w-0 flex-col items-center gap-1 border bg-linear-to-t from-foreground/5 to-transparent px-2 pt-4 pb-2 motion-safe:animate-join transition-colors ${
                     isCurrentPlayer
                       ? "border-volt bg-volt/10"
                       : activeEmoji
@@ -95,22 +95,29 @@ export function PlayerWall({
                         : "border-border"
                   }`}
                 >
-                  {p.teamColor && (
+                  <LobbyBot player={p} cheering={Boolean(activeEmoji)} />
+                  <div className="flex w-full items-center justify-center gap-1">
+                    {p.teamColor && (
+                      <span
+                        aria-hidden="true"
+                        className="size-2.5 shrink-0"
+                        style={{ background: p.teamColor }}
+                      />
+                    )}
+                    <span className="truncate text-sm font-bold" title={p.nickname}>
+                      {p.nickname}
+                    </span>
+                    {isCurrentPlayer && (
+                      <span className="font-mono text-[9px] uppercase tracking-widest text-volt">
+                        You
+                      </span>
+                    )}
+                  </div>
+                  {activeEmoji && (
                     <span
                       aria-hidden="true"
-                      className="size-2.5 shrink-0"
-                      style={{ background: p.teamColor }}
-                    />
-                  )}
-                  <PlayerAvatar avatarId={p.avatarId ?? null} seed={p.id} size={24} />
-                  <span className="truncate text-sm font-medium flex-1">{p.nickname}</span>
-                  {isCurrentPlayer && (
-                    <span className="font-mono text-[8px] uppercase tracking-widest text-volt">
-                      You
-                    </span>
-                  )}
-                  {activeEmoji && (
-                    <span aria-hidden="true" className="text-base leading-none shrink-0">
+                      className="absolute top-1 right-1 rounded-full bg-card p-1 text-xl leading-none motion-safe:animate-join"
+                    >
                       {activeEmoji}
                     </span>
                   )}

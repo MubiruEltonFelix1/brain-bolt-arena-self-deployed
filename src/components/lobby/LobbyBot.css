@@ -1,0 +1,35 @@
+@media (prefers-reduced-motion: no-preference) {
+  .lobby-idle {
+    animation: lobby-bob 2.4s ease-in-out infinite;
+  }
+  .lobby-wave {
+    transform-origin: 27px 54px;
+    animation: lobby-wave 3.6s ease-in-out infinite;
+  }
+  .lobby-cheer {
+    animation: lobby-hop 600ms ease-in-out infinite;
+  }
+}
+@keyframes lobby-bob {
+  50% {
+    transform: translateY(-4px) rotate(3deg);
+  }
+}
+@keyframes lobby-wave {
+  12%,
+  36% {
+    transform: rotate(55deg);
+  }
+  24%,
+  48% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes lobby-hop {
+  45% {
+    transform: translateY(-13px) rotate(-9deg);
+  }
+  85% {
+    transform: translateY(1px) scaleY(0.96);
+  }
+}

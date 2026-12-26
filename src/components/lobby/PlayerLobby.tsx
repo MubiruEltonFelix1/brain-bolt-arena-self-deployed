@@ -54,7 +54,7 @@ export function PlayerLobby({
   const timeLabel = secondsPerRound && secondsPerRound > 0 ? "each round" : "timed rounds";
 
   return (
-    <div className="space-y-5 motion-safe:animate-float">
+    <div className="space-y-5">
       <section
         aria-labelledby="player-lobby-heading"
         className="relative overflow-hidden border-2 border-volt bg-card p-6 text-center"
