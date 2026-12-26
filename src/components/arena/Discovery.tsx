@@ -1,0 +1,173 @@
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { ArrowUpRight, Play } from "lucide-react";
+import type { ArenaListItem } from "@/lib/arena";
+import { cover } from "@/lib/arena-discovery";
+
+const tints = ["#703cf3", "#008681", "#c34221", "#224cc6", "#b52768", "#007199", "#8a5300"];
+
+export function Topics({
+  categories,
+  onPick,
+}: {
+  categories: string[];
+  onPick: (category: string) => void;
+}) {
+  if (!categories.length) return null;
+  return (
+    <section aria-label="Browse by category" className="space-y-3">
+      <h2 className="text-xl font-bold">Explore topics</h2>
+      <div className="flex overflow-x-auto gap-3 pb-2 snap-x">
+        {categories.map((category, i) => (
+          <button
+            key={category}
+            onClick={() => onPick(category)}
+            className="group relative isolate overflow-hidden rounded-2xl text-left shrink-0 w-36 sm:w-44 h-28 sm:h-36 snap-start p-4 flex items-end text-white focus-visible:outline-volt focus-visible:-outline-offset-4"
+            style={{ backgroundColor: tints[i % tints.length] }}
+          >
+            <img
+              src={cover(category, category)}
+              alt=""
+              loading="lazy"
+              className="absolute inset-0 -z-20 size-full object-cover mix-blend-luminosity opacity-75 motion-safe:transition-transform group-hover:scale-110"
+            />
+            <span className="absolute inset-0 -z-10 bg-linear-to-t from-black/85 via-black/10 to-transparent" />
+            <ArrowUpRight
+              aria-hidden
+              className="absolute right-3 top-3 size-5 rounded-full bg-black/40"
+            />
+            <span className="font-bold leading-tight line-clamp-2 break-words">{category}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function QuizGrid({
+  items,
+  personalBests,
+  title,
+  spotlight = false,
+}: {
+  items: ArenaListItem[];
+  personalBests: Map<string, number>;
+  title?: string;
+  spotlight?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const limit = spotlight ? 3 : 4;
+  const visible = expanded || !title ? items : items.slice(0, limit);
+  const images = visible.reduce<string[]>((list, item) => {
+    list.push(cover(item.id, item.title, item.arena_category ?? "", list.at(-1)));
+    return list;
+  }, []);
+  return (
+    <section className="space-y-4">
+      {title && (
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-xl font-bold">{title}</h2>
+          {items.length > limit && (
+            <button
+              className="min-h-10 text-volt text-sm font-semibold"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? "Show less" : "See all (" + items.length + ")"}
+            </button>
+          )}
+        </div>
+      )}
+      <div
+        className={
+          spotlight
+            ? "grid gap-4 " +
+              (visible.length > 1 && !expanded
+                ? "max-md:grid-flow-col max-md:auto-cols-[87%] max-md:overflow-x-auto max-md:snap-x max-md:pb-2 "
+                : "") +
+              (visible.length === 1
+                ? ""
+                : visible.length === 2
+                  ? "sm:grid-cols-2"
+                  : "md:grid-cols-3")
+            : "grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3 lg:grid-cols-4"
+        }
+      >
+        {visible.map((item, i) => {
+          const best = personalBests.get(item.id);
+          return (
+            <Link
+              key={item.id}
+              to="/arena/$quizId"
+              params={{ quizId: item.id }}
+              className="group min-w-0 snap-start rounded-2xl focus-visible:outline-volt"
+              aria-label={"Play Bolt: " + item.title}
+            >
+              <article
+                className={
+                  spotlight
+                    ? "relative isolate flex flex-col justify-end overflow-hidden rounded-2xl p-5 h-52 lg:h-60 text-white"
+                    : "space-y-2"
+                }
+              >
+                <div
+                  className={
+                    spotlight
+                      ? "absolute inset-0 -z-10"
+                      : "relative overflow-hidden rounded-xl aspect-video"
+                  }
+                >
+                  <img
+                    src={images[i]}
+                    alt=""
+                    loading={spotlight && i < 3 ? "eager" : "lazy"}
+                    className="size-full object-cover motion-safe:transition-transform duration-300 group-hover:scale-105"
+                  />
+                  {spotlight ? (
+                    <div className="absolute inset-0 bg-linear-to-t from-black/95 via-black/45 to-transparent" />
+                  ) : (
+                    <span className="absolute bottom-2 right-2 bg-black/80 rounded-md px-2 py-1 text-xs text-white">
+                      {item.question_count} Qs
+                    </span>
+                  )}
+                </div>
+                {spotlight && (
+                  <span className="absolute top-4 right-4 bg-volt text-black p-3 rounded-full">
+                    <Play className="size-4" fill="currentColor" />
+                  </span>
+                )}
+                {spotlight && (
+                  <span className="text-xs font-bold text-volt mb-1 truncate">
+                    {item.arena_category || "BrainBolt"} · {item.question_count} questions
+                  </span>
+                )}
+                <h3
+                  className={
+                    "line-clamp-2 break-words leading-tight group-hover:text-volt " +
+                    (spotlight ? "font-display text-3xl italic uppercase" : "font-bold")
+                  }
+                >
+                  {item.title}
+                </h3>
+                <p
+                  className={
+                    "text-xs capitalize " +
+                    (spotlight ? "mt-2 text-white/80" : "text-foreground/65")
+                  }
+                >
+                  {[
+                    item.difficulty,
+                    item.play_count.toLocaleString() + " plays",
+                    best != null ? "Best " + best.toLocaleString() : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </article>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
