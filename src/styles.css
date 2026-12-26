@@ -297,18 +297,45 @@
 @media (max-aspect-ratio: 3/2) {
   .island-scene {object-fit:fill}
 }
-@media (max-width: 767px), (max-aspect-ratio: 11/10) {
+@media (max-width: 767px) {
   .island-hero {
-    align-content:start;
-    min-height:calc(100svh - 130px);
-    padding-top:min(44vw,29svh);
+    min-height: calc(100svh - 126px - env(safe-area-inset-bottom));
   }
-  .island-scene {
-    height:min(56vw,37svh);
-    object-fit:cover;
-    object-position:50% 68%;
-    mask-image:linear-gradient(black 66%,transparent);
+}
+@media (orientation: portrait) {
+  .island-scene {mask-image: none}
+  .island-hero {padding-top: min(33vw, 17svh)}
+  .island-join {
+    width: min(84vw, 390px);
+    padding: 0 0 5svh;
   }
-  .island-join {width:min(86vw,390px);padding:0 0 1rem}
-  .island-join h1 {font-size:min(16vw,8svh,80px);margin-bottom:20px}
+  .island-join h1 {
+    font-size: min(14vw, 7.6svh, 78px);
+    margin-bottom: clamp(12px, 3svh, 28px);
+  }
+  .island-join > p {margin-top: 0}
+}
+@media (max-height: 700px) {
+  .island-join form:first-of-type > :is(input,button) {height: 48px}
+  .island-join form:first-of-type {margin-bottom: 4px}
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .island-scene {object-fit: fill; mask-image: none}
+  .island-join {
+    width: clamp(222px, 42vw, 340px);
+    padding: 6px 0;
+  }
+  .island-join h1 {
+    font-size: min(7vw, 8svh);
+    margin-bottom: 10px;
+  }
+  .island-join form:first-of-type > :is(input,button) {
+    height: 44px;
+    font-size: 18px;
+    border-radius: 12px;
+    margin-bottom: 0;
+  }
+  .island-join form:first-of-type > button {margin-top: 8px}
+  .island-join > button {min-height: 44px; font-size: 15px}
+  .island-join > p {margin: 0; font-size: 14px}
 }
