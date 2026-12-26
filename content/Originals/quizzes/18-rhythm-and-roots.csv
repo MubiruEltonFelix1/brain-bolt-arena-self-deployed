@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Which country is associated with this artist or group? — Bob Marley,Ethiopia,Kenya,South Africa,Jamaica,D,Bob Marley → Jamaica,20,1000
+multiple_choice,Which country is associated with this artist or group? — Miriam Makeba,Uganda,South Africa,Tanzania,Benin,B,Miriam Makeba → South Africa,20,1000
+multiple_choice,Which country is associated with this artist or group? — Fela Kuti,Uganda,Nigeria,Ghana,Benin,B,Fela Kuti → Nigeria,20,1000
+multiple_choice,Which country is associated with this artist or group? — Angélique Kidjo,Benin,Uganda,Ghana,South Africa,A,Angélique Kidjo → Benin,20,1000
+multiple_choice,Which country is associated with this artist or group? — Youssou N’Dour,Ghana,Uganda,Senegal,Nigeria,C,Youssou N’Dour → Senegal,20,1000
+true_false,Which country is associated with this artist or group? — Burna Boy. Proposed answer: Nigeria.,,,,,TRUE,Burna Boy → Nigeria,20,1000
+multiple_choice,Which country is associated with this artist or group? — Eddy Kenzo,Jamaica,Uganda,South Africa,Ghana,B,Eddy Kenzo → Uganda,30,1000
+multiple_choice,Which country is associated with this artist or group? — Diamond Platnumz,Jamaica,Ethiopia,Kenya,Tanzania,D,Diamond Platnumz → Tanzania,30,1000
+multiple_choice,Which country is associated with this artist or group? — Sauti Sol,Tanzania,South Africa,Jamaica,Kenya,D,Sauti Sol → Kenya,30,1000
+multiple_choice,Which country is associated with this artist or group? — Sarkodie,Uganda,Ghana,Cabo Verde,Jamaica,B,Sarkodie → Ghana,30,1000
+true_false,Which country is associated with this artist or group? — Cesária Évora. Proposed answer: Tanzania.,,,,,FALSE,Cesária Évora → Cabo Verde,30,1000
+multiple_choice,Which country is associated with this artist or group? — Teddy Afro,Ethiopia,Tanzania,Nigeria,Kenya,A,Teddy Afro → Ethiopia,30,1000

@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Name the capital — Ghana,Dodoma,Accra,Gaborone,Algiers,B,Ghana → Accra,20,1000
+multiple_choice,Name the capital — Senegal,Nairobi,Dakar,Luanda,Dodoma,B,Senegal → Dakar,20,1000
+multiple_choice,Name the capital — Kenya,Kigali,Lusaka,Nairobi,Accra,C,Kenya → Nairobi,20,1000
+multiple_choice,Name the capital — Uganda,Algiers,Luanda,Dakar,Kampala,D,Uganda → Kampala,20,1000
+multiple_choice,Name the capital — Tanzania,Addis Ababa,Dakar,Dodoma,Algiers,C,Tanzania → Dodoma,20,1000
+true_false,Name the capital — Ethiopia. Proposed answer: Addis Ababa.,,,,,TRUE,Ethiopia → Addis Ababa,20,1000
+multiple_choice,Name the capital — Rwanda,Nairobi,Lusaka,Dakar,Kigali,D,Rwanda → Kigali,30,1000
+multiple_choice,Name the capital — Zambia,Nairobi,Gaborone,Lusaka,Addis Ababa,C,Zambia → Lusaka,30,1000
+multiple_choice,Name the capital — Namibia,Kampala,Dakar,Windhoek,Lusaka,C,Namibia → Windhoek,30,1000
+multiple_choice,Name the capital — Botswana,Gaborone,Dodoma,Lusaka,Nairobi,A,Botswana → Gaborone,30,1000
+true_false,Name the capital — Angola. Proposed answer: Accra.,,,,,FALSE,Angola → Luanda,30,1000
+multiple_choice,Name the capital — Algeria,Dodoma,Accra,Algiers,Gaborone,C,Algeria → Algiers,30,1000

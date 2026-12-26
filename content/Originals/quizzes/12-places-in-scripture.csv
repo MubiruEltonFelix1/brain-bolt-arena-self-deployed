@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Name the place in the biblical account — Jesus born according to Luke,Bethlehem,Jerusalem,Sinai,Bethany,A,Jesus born according to Luke → Bethlehem,20,1000
+multiple_choice,Name the place in the biblical account — Jesus raised in this Galilean town,Sinai,Damascus,Nineveh,Nazareth,D,Jesus raised in this Galilean town → Nazareth,20,1000
+multiple_choice,Name the place in the biblical account — water turned to wine,Cana,Sinai,Nineveh,Eden,A,water turned to wine → Cana,20,1000
+multiple_choice,Name the place in the biblical account — river of Jesus’ baptism,Damascus,Nineveh,Jordan,Bethany,C,river of Jesus’ baptism → Jordan,20,1000
+multiple_choice,Name the place in the biblical account — city whose walls fell in Joshua,Cana,Jericho,Jerusalem,Nineveh,B,city whose walls fell in Joshua → Jericho,20,1000
+true_false,Name the place in the biblical account — garden of Adam and Eve. Proposed answer: Eden.,,,,,TRUE,garden of Adam and Eve → Eden,20,1000
+multiple_choice,Name the place in the biblical account — mountain of the covenant in Exodus 19,Nazareth,Patmos,Eden,Sinai,D,mountain of the covenant in Exodus 19 → Sinai,30,1000
+multiple_choice,Name the place in the biblical account — city Jonah was sent to,Nineveh,Bethlehem,Cana,Jerusalem,A,city Jonah was sent to → Nineveh,30,1000
+multiple_choice,Name the place in the biblical account — Saul’s destination at his conversion,Jericho,Bethlehem,Damascus,Bethany,C,Saul’s destination at his conversion → Damascus,30,1000
+multiple_choice,Name the place in the biblical account — island of John in Revelation 1,Jericho,Damascus,Sinai,Patmos,D,island of John in Revelation 1 → Patmos,30,1000
+true_false,Name the place in the biblical account — village of Lazarus in John 11. Proposed answer: Jericho.,,,,,FALSE,village of Lazarus in John 11 → Bethany,30,1000
+multiple_choice,Name the place in the biblical account — city of the temple built by Solomon,Jerusalem,Bethany,Eden,Patmos,A,city of the temple built by Solomon → Jerusalem,30,1000

@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,When did this happen? — first human Moon landing,1912,1969,1989,1947,B,first human Moon landing → 1969,20,1000
+multiple_choice,When did this happen? — fall of the Berlin Wall,1945,1912,1989,1066,C,fall of the Berlin Wall → 1989,20,1000
+multiple_choice,When did this happen? — start of World War I,1945,1989,1914,1215,C,start of World War I → 1914,20,1000
+multiple_choice,When did this happen? — end of World War II,1947,1945,1896,1969,B,end of World War II → 1945,20,1000
+multiple_choice,When did this happen? — US Declaration of Independence,1969,1896,1776,1215,C,US Declaration of Independence → 1776,20,1000
+true_false,When did this happen? — Battle of Hastings. Proposed answer: 1789.,,,,,FALSE,Battle of Hastings → 1066,20,1000
+multiple_choice,When did this happen? — French Revolution begins,1776,1789,1896,1969,B,French Revolution begins → 1789,30,1000
+multiple_choice,When did this happen? — Titanic sinks,1914,1912,1896,1989,B,Titanic sinks → 1912,30,1000
+multiple_choice,When did this happen? — India gains independence,1947,1989,1896,1776,A,India gains independence → 1947,30,1000
+multiple_choice,When did this happen? — United Nations founded,1945,1066,1776,1215,A,United Nations founded → 1945,30,1000
+true_false,When did this happen? — first modern Olympics in Athens. Proposed answer: 1896.,,,,,TRUE,first modern Olympics in Athens → 1896,30,1000
+multiple_choice,When did this happen? — Magna Carta first sealed,1789,1215,1989,1896,B,Magna Carta first sealed → 1215,30,1000

@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Find x — 2x + 1  =  9,7,2,6,4,D,2x + 1  =  9 → 4,20,1000
+multiple_choice,Find x — 3x + 2  =  23,7,6,10,9,A,3x + 2  =  23 → 7,20,1000
+multiple_choice,Find x — 4x + 3  =  23,6,7,5,4,C,4x + 3  =  23 → 5,20,1000
+multiple_choice,Find x — 5x + 4  =  44,6,8,7,9,B,5x + 4  =  44 → 8,20,1000
+multiple_choice,Find x — 6x + 5  =  23,6,3,1,4,B,6x + 5  =  23 → 3,20,1000
+true_false,Find x — 7x + 6  =  90. Proposed answer: 12.,,,,,TRUE,7x + 6  =  90 → 12,20,1000
+multiple_choice,Find x — 8x + 7  =  79,8,12,7,9,D,8x + 7  =  79 → 9,30,1000
+multiple_choice,Find x — 9x + 8  =  62,7,6,9,5,B,9x + 8  =  62 → 6,30,1000
+multiple_choice,Find x — 10x + 9  =  139,14,13,15,16,B,10x + 9  =  139 → 13,30,1000
+multiple_choice,Find x — 11x + 10  =  131,11,13,14,9,A,11x + 10  =  131 → 11,30,1000
+true_false,Find x — 12x + 11  =  191. Proposed answer: 17.,,,,,FALSE,12x + 11  =  191 → 15,30,1000
+multiple_choice,Find x — 13x + 12  =  142,8,9,11,10,D,13x + 12  =  142 → 10,30,1000

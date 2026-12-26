@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Which currency is used here? — Uganda,Japanese yen,Ugandan shilling,Brazilian real,United States dollar,B,Uganda → Ugandan shilling,20,1000
+multiple_choice,Which currency is used here? — Japan,South African rand,South Korean won,Japanese yen,Mexican peso,C,Japan → Japanese yen,20,1000
+multiple_choice,Which currency is used here? — United States,Nigerian naira,Japanese yen,United States dollar,South Korean won,C,United States → United States dollar,20,1000
+multiple_choice,Which currency is used here? — India,Indian rupee,South Korean won,Brazilian real,Japanese yen,A,India → Indian rupee,20,1000
+multiple_choice,Which currency is used here? — Thailand,Ugandan shilling,Thai baht,Mexican peso,South African rand,B,Thailand → Thai baht,20,1000
+true_false,Which currency is used here? — Brazil. Proposed answer: Brazilian real.,,,,,TRUE,Brazil → Brazilian real,20,1000
+multiple_choice,Which currency is used here? — Mexico,Nigerian naira,Thai baht,Swiss franc,Mexican peso,D,Mexico → Mexican peso,30,1000
+multiple_choice,Which currency is used here? — South Africa,South Korean won,Japanese yen,Nigerian naira,South African rand,D,South Africa → South African rand,30,1000
+multiple_choice,Which currency is used here? — United Kingdom,British pound,Mexican peso,United States dollar,South African rand,A,United Kingdom → British pound,30,1000
+multiple_choice,Which currency is used here? — Switzerland,Swiss franc,Nigerian naira,Indian rupee,South Korean won,A,Switzerland → Swiss franc,30,1000
+true_false,Which currency is used here? — Nigeria. Proposed answer: South Korean won.,,,,,FALSE,Nigeria → Nigerian naira,30,1000
+multiple_choice,Which currency is used here? — South Korea,Nigerian naira,Japanese yen,South Korean won,Thai baht,C,South Korea → South Korean won,30,1000

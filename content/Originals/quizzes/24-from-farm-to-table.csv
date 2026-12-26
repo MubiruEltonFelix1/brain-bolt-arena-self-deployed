@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,What crop provides this product? — cocoa powder,Soybean,Coffee,Wheat,Cacao,D,cocoa powder → Cacao,20,1000
+multiple_choice,What crop provides this product? — popcorn,Cacao,Maize,Cassava,Tea,B,popcorn → Maize,20,1000
+multiple_choice,What crop provides this product? — tofu,Cassava,Soybean,Rice,Flax,B,tofu → Soybean,20,1000
+multiple_choice,What crop provides this product? — tapioca,Tea,Cabbage,Cassava,Flax,C,tapioca → Cassava,20,1000
+multiple_choice,What crop provides this product? — linen fibre,Flax,Cabbage,Wheat,Avocado,A,linen fibre → Flax,20,1000
+true_false,What crop provides this product? — traditional espresso beans. Proposed answer: Coffee.,,,,,TRUE,traditional espresso beans → Coffee,20,1000
+multiple_choice,What crop provides this product? — traditional Japanese sake,Coffee,Cassava,Rice,Cacao,C,traditional Japanese sake → Rice,30,1000
+multiple_choice,What crop provides this product? — classic durum pasta,Wheat,Tea,Maize,Coffee,A,classic durum pasta → Wheat,30,1000
+multiple_choice,What crop provides this product? — traditional sauerkraut,Cabbage,Tea,Soybean,Cacao,A,traditional sauerkraut → Cabbage,30,1000
+multiple_choice,What crop provides this product? — white granulated sugar from a tropical grass,Soybean,Coffee,Cacao,Sugarcane,D,white granulated sugar from a tropical grass → Sugarcane,30,1000
+true_false,What crop provides this product? — traditional guacamole. Proposed answer: Flax.,,,,,FALSE,traditional guacamole → Avocado,30,1000
+multiple_choice,What crop provides this product? — matcha powder,Tea,Soybean,Cassava,Coffee,A,matcha powder → Tea,30,1000

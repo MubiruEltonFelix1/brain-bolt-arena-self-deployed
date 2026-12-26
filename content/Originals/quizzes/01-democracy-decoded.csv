@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Name the civic term — paper used to cast a vote,constitution,democracy,legislature,ballot,D,paper used to cast a vote → ballot,20,1000
+multiple_choice,Name the civic term — people eligible to vote,veto,electorate,judiciary,referendum,B,people eligible to vote → electorate,20,1000
+multiple_choice,Name the civic term — direct vote on a proposal,referendum,constitution,ballot,democracy,A,direct vote on a proposal → referendum,20,1000
+multiple_choice,Name the civic term — right to vote,suffrage,electorate,turnout,legislature,A,right to vote → suffrage,20,1000
+multiple_choice,Name the civic term — government by the people,democracy,coalition,suffrage,census,A,government by the people → democracy,20,1000
+true_false,Name the civic term — law-making body. Proposed answer: census.,,,,,FALSE,law-making body → legislature,20,1000
+multiple_choice,Name the civic term — branch interpreting laws,judiciary,veto,electorate,legislature,A,branch interpreting laws → judiciary,30,1000
+multiple_choice,Name the civic term — fundamental framework of government,coalition,constitution,turnout,referendum,B,fundamental framework of government → constitution,30,1000
+multiple_choice,Name the civic term — alliance of parties,ballot,coalition,legislature,referendum,B,alliance of parties → coalition,30,1000
+multiple_choice,Name the civic term — proportion of voters participating,turnout,referendum,ballot,constitution,A,proportion of voters participating → turnout,30,1000
+true_false,Name the civic term — power to reject a bill. Proposed answer: veto.,,,,,TRUE,power to reject a bill → veto,30,1000
+multiple_choice,Name the civic term — process of counting a population,census,turnout,judiciary,constitution,A,process of counting a population → census,30,1000

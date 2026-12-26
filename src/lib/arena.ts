@@ -6,6 +6,7 @@
 // at runtime (the RPC 404s); the cast keeps the wrapper surface narrow.
 
 import { supabase } from "@/integrations/supabase/client";
+import { catalogueSearch } from "./arena-discovery";
 import type { GeoRegion } from "@/lib/question-registry";
 import type { ShareResultData } from "@/components/ShareResultCard";
 
@@ -232,7 +233,7 @@ export type ArenaListItem = {
 export async function fetchArenaList(): Promise<ArenaListItem[]> {
   const { data, error } = await (supabase as any).rpc("get_arena_quizzes");
   if (error) throw error;
-  return (data as ArenaListItem[] | null) ?? [];
+  return ((data as ArenaListItem[] | null) ?? []).filter(q=>q.question_count>0);
 }
 
 /**
@@ -380,7 +381,7 @@ export async function fetchArenaSection(
     p_profile_id: profileId ?? null,
   });
   if (error) throw error;
-  return (data as ArenaListItem[] | null) ?? [];
+  return ((data as ArenaListItem[] | null) ?? []).filter(q=>q.question_count>0);
 }
 
 /* ---------------- Search + filter ---------------- */
@@ -406,6 +407,7 @@ export async function searchArenaQuizzes(args: {
     p_limit: args.limit ?? 24,
     p_offset: args.offset ?? 0,
   });
+  if(error?.code==="42703") return catalogueSearch(await fetchArenaList(),args);
   if (error) throw error;
   return (data as ArenaSearchResult[] | null) ?? [];
 }

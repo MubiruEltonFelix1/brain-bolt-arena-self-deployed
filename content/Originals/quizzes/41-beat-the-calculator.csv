@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Solve mentally — 2 × 6 + 3,17,15,18,16,B,2 × 6 + 3 → 15,20,1000
+multiple_choice,Solve mentally — 7 × 8 + 4,62,60,63,58,B,7 × 8 + 4 → 60,20,1000
+multiple_choice,Solve mentally — 6 × 9 + 2,56,54,57,55,A,6 × 9 + 2 → 56,20,1000
+multiple_choice,Solve mentally — 3 × 11 + 5,39,37,38,40,C,3 × 11 + 5 → 38,20,1000
+multiple_choice,Solve mentally — 8 × 4 + 6,36,38,40,39,B,8 × 4 + 6 → 38,20,1000
+true_false,Solve mentally — 6 × 6 + 5. Proposed answer: 39.,,,,,FALSE,6 × 6 + 5 → 41,20,1000
+multiple_choice,Solve mentally — 3 × 9 + 3,30,29,31,28,A,3 × 9 + 3 → 30,30,1000
+multiple_choice,Solve mentally — 5 × 8 + 9,52,51,49,48,C,5 × 8 + 9 → 49,30,1000
+multiple_choice,Solve mentally — 9 × 7 + 4,67,69,65,66,A,9 × 7 + 4 → 67,30,1000
+multiple_choice,Solve mentally — 12 × 7 + 5,89,90,91,87,A,12 × 7 + 5 → 89,30,1000
+true_false,Solve mentally — 13 × 6 + 3. Proposed answer: 81.,,,,,TRUE,13 × 6 + 3 → 81,30,1000
+multiple_choice,Solve mentally — 11 × 9 + 2,101,103,104,99,A,11 × 9 + 2 → 101,30,1000

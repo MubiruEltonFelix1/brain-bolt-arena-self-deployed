@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Name the farming practice — supplying water to fields,Hydroponics,Irrigation,Agroforestry,Grafting,B,supplying water to fields → Irrigation,20,1000
+multiple_choice,Name the farming practice — removing surplus water,Drainage,Composting,Irrigation,Grafting,A,removing surplus water → Drainage,20,1000
+multiple_choice,Name the farming practice — changing crops between seasons on the same plot,Mulching,Apiculture,Crop rotation,Irrigation,C,changing crops between seasons on the same plot → Crop rotation,20,1000
+multiple_choice,Name the farming practice — covering soil with straw,Drainage,Apiculture,Mulching,Grafting,C,covering soil with straw → Mulching,20,1000
+multiple_choice,Name the farming practice — growing crops with trees,Agroforestry,Mulching,Terracing,Apiculture,A,growing crops with trees → Agroforestry,20,1000
+true_false,Name the farming practice — cutting unwanted branches. Proposed answer: Hydroponics.,,,,,FALSE,cutting unwanted branches → Pruning,20,1000
+multiple_choice,Name the farming practice — joining a shoot to a different rootstock,Pisciculture,Crop rotation,Grafting,Hydroponics,C,joining a shoot to a different rootstock → Grafting,30,1000
+multiple_choice,Name the farming practice — growing crops without soil in nutrient solution,Hydroponics,Irrigation,Mulching,Apiculture,A,growing crops without soil in nutrient solution → Hydroponics,30,1000
+multiple_choice,Name the farming practice — keeping bees,Apiculture,Agroforestry,Terracing,Pisciculture,A,keeping bees → Apiculture,30,1000
+multiple_choice,Name the farming practice — raising fish,Hydroponics,Terracing,Pisciculture,Agroforestry,C,raising fish → Pisciculture,30,1000
+true_false,Name the farming practice — creating steps on hillsides. Proposed answer: Terracing.,,,,,TRUE,creating steps on hillsides → Terracing,30,1000
+multiple_choice,Name the farming practice — turning organic waste into soil conditioner,Irrigation,Terracing,Pruning,Composting,D,turning organic waste into soil conditioner → Composting,30,1000

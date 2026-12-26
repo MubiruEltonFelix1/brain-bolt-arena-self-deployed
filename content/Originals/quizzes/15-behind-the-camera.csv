@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Who directed this film? — Jurassic Park (1993),Francis Ford Coppola,James Cameron,Bong Joon Ho,Steven Spielberg,D,Jurassic Park (1993) → Steven Spielberg,20,1000
+multiple_choice,Who directed this film? — Titanic (1997),Francis Ford Coppola,James Cameron,Ryan Coogler,Bong Joon Ho,B,Titanic (1997) → James Cameron,20,1000
+multiple_choice,Who directed this film? — Inception,Bong Joon Ho,Quentin Tarantino,Wes Anderson,Christopher Nolan,D,Inception → Christopher Nolan,20,1000
+multiple_choice,Who directed this film? — Selma,Ava DuVernay,Jordan Peele,Ryan Coogler,Bong Joon Ho,A,Selma → Ava DuVernay,20,1000
+multiple_choice,Who directed this film? — Spirited Away,Steven Spielberg,Bong Joon Ho,Hayao Miyazaki,Ava DuVernay,C,Spirited Away → Hayao Miyazaki,20,1000
+true_false,Who directed this film? — Get Out. Proposed answer: Hayao Miyazaki.,,,,,FALSE,Get Out → Jordan Peele,20,1000
+multiple_choice,Who directed this film? — Barbie (2023),Ryan Coogler,Greta Gerwig,Quentin Tarantino,Francis Ford Coppola,B,Barbie (2023) → Greta Gerwig,30,1000
+multiple_choice,Who directed this film? — Black Panther (2018),Wes Anderson,Ryan Coogler,Christopher Nolan,James Cameron,B,Black Panther (2018) → Ryan Coogler,30,1000
+multiple_choice,Who directed this film? — Parasite (2019),Christopher Nolan,Jordan Peele,James Cameron,Bong Joon Ho,D,Parasite (2019) → Bong Joon Ho,30,1000
+multiple_choice,Who directed this film? — The Godfather,Ava DuVernay,James Cameron,Francis Ford Coppola,Quentin Tarantino,C,The Godfather → Francis Ford Coppola,30,1000
+true_false,Who directed this film? — The Grand Budapest Hotel. Proposed answer: Wes Anderson.,,,,,TRUE,The Grand Budapest Hotel → Wes Anderson,30,1000
+multiple_choice,Who directed this film? — Pulp Fiction,Hayao Miyazaki,James Cameron,Quentin Tarantino,Jordan Peele,C,Pulp Fiction → Quentin Tarantino,30,1000

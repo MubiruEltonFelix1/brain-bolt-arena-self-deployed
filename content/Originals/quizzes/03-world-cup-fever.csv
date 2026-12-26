@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Who won this men's FIFA World Cup? — 2022,Spain,Argentina,Uruguay,England,B,2022 → Argentina,20,1000
+multiple_choice,Who won this men's FIFA World Cup? — 2018,Brazil,Uruguay,Germany,France,D,2018 → France,20,1000
+multiple_choice,Who won this men's FIFA World Cup? — 2014,Italy,Spain,England,Germany,D,2014 → Germany,20,1000
+multiple_choice,Who won this men's FIFA World Cup? — 2010,Brazil,France,Spain,Argentina,C,2010 → Spain,20,1000
+multiple_choice,Who won this men's FIFA World Cup? — 2006,Germany,Brazil,Uruguay,Italy,D,2006 → Italy,20,1000
+true_false,Who won this men's FIFA World Cup? — 2002. Proposed answer: Spain.,,,,,FALSE,2002 → Brazil,20,1000
+multiple_choice,Who won this men's FIFA World Cup? — 1998,England,France,Spain,Germany,B,1998 → France,30,1000
+multiple_choice,Who won this men's FIFA World Cup? — 1994,Germany,Brazil,Spain,Italy,B,1994 → Brazil,30,1000
+multiple_choice,Who won this men's FIFA World Cup? — 1986,France,Italy,Argentina,England,C,1986 → Argentina,30,1000
+multiple_choice,Who won this men's FIFA World Cup? — 1970,Brazil,France,Argentina,Spain,A,1970 → Brazil,30,1000
+true_false,Who won this men's FIFA World Cup? — 1966. Proposed answer: England.,,,,,TRUE,1966 → England,30,1000
+multiple_choice,Who won this men's FIFA World Cup? — 1930,Argentina,Uruguay,Germany,Spain,B,1930 → Uruguay,30,1000

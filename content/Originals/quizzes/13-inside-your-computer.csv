@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Match the computing term — temporary working memory,GPU,Motherboard,Monitor,RAM,D,temporary working memory → RAM,20,1000
+multiple_choice,Match the computing term — main instruction processor,Microphone,Power supply,CPU,SSD,C,main instruction processor → CPU,20,1000
+multiple_choice,Match the computing term — processor specialized for graphics,SSD,Monitor,GPU,HDMI,C,processor specialized for graphics → GPU,20,1000
+multiple_choice,Match the computing term — flash storage drive,Power supply,SSD,Microphone,HDMI,B,flash storage drive → SSD,20,1000
+multiple_choice,Match the computing term — main circuit board,Monitor,Keyboard,Motherboard,RAM,C,main circuit board → Motherboard,20,1000
+true_false,Match the computing term — visible output screen. Proposed answer: Keyboard.,,,,,FALSE,visible output screen → Monitor,20,1000
+multiple_choice,Match the computing term — device for entering typed text,Scanner,Keyboard,SSD,RAM,B,device for entering typed text → Keyboard,30,1000
+multiple_choice,Match the computing term — device that routes network packets,Router,Keyboard,Monitor,SSD,A,device that routes network packets → Router,30,1000
+multiple_choice,Match the computing term — converts mains electricity for a PC,Router,Power supply,RAM,Motherboard,B,converts mains electricity for a PC → Power supply,30,1000
+multiple_choice,Match the computing term — translates paper images to digital form,HDMI,Scanner,CPU,Microphone,B,translates paper images to digital form → Scanner,30,1000
+true_false,Match the computing term — device that captures sound. Proposed answer: Microphone.,,,,,TRUE,device that captures sound → Microphone,30,1000
+multiple_choice,Match the computing term — common digital video and audio cable interface,HDMI,Microphone,Power supply,Motherboard,A,common digital video and audio cable interface → HDMI,30,1000

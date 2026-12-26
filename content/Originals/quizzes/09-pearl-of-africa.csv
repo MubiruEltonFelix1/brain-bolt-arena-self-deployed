@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Name the Ugandan place — national capital,Mount Elgon,Jinja,Kampala,Bwindi,C,national capital → Kampala,20,1000
+multiple_choice,Name the Ugandan place — international airport by Lake Victoria,Entebbe,Kampala,Rwenzori,Jinja,A,international airport by Lake Victoria → Entebbe,20,1000
+multiple_choice,Name the Ugandan place — city at the Nile outlet,Kampala,Entebbe,Kidepo Valley,Jinja,D,city at the Nile outlet → Jinja,20,1000
+multiple_choice,Name the Ugandan place — mountain range called Mountains of the Moon,Rwenzori,Kasese,Kidepo Valley,Kampala,A,mountain range called Mountains of the Moon → Rwenzori,20,1000
+multiple_choice,Name the Ugandan place — lake shared with Kenya and Tanzania,Bwindi,Kalangala,Lake Albert,Lake Victoria,D,lake shared with Kenya and Tanzania → Lake Victoria,20,1000
+true_false,Name the Ugandan place — impenetrable forest with gorillas. Proposed answer: Kidepo Valley.,,,,,FALSE,impenetrable forest with gorillas → Bwindi,20,1000
+multiple_choice,Name the Ugandan place — waterfall where the Nile squeezes through a narrow gorge,Mount Elgon,Rwenzori,Murchison Falls,Kidepo Valley,C,waterfall where the Nile squeezes through a narrow gorge → Murchison Falls,30,1000
+multiple_choice,Name the Ugandan place — mountain with Sipi Falls on its slopes,Mount Elgon,Jinja,Entebbe,Kalangala,A,mountain with Sipi Falls on its slopes → Mount Elgon,30,1000
+multiple_choice,Name the Ugandan place — island district containing much of the Ssese group,Bwindi,Kalangala,Kasese,Jinja,B,island district containing much of the Ssese group → Kalangala,30,1000
+multiple_choice,Name the Ugandan place — lake named after Prince Albert,Lake Albert,Entebbe,Mount Elgon,Kasese,A,lake named after Prince Albert → Lake Albert,30,1000
+true_false,Name the Ugandan place — town near Kilembe and the Rwenzori foothills. Proposed answer: Kasese.,,,,,TRUE,town near Kilembe and the Rwenzori foothills → Kasese,30,1000
+multiple_choice,Name the Ugandan place — northeastern national park bordering South Sudan,Kalangala,Kidepo Valley,Lake Victoria,Kasese,B,northeastern national park bordering South Sudan → Kidepo Valley,30,1000

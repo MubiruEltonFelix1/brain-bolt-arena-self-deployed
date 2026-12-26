@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Where is this historic site today? — Machu Picchu,Jordan,Mexico,Peru,Zimbabwe,C,Machu Picchu → Peru,20,1000
+multiple_choice,Where is this historic site today? — Petra,Zimbabwe,Jordan,Greece,Italy,B,Petra → Jordan,20,1000
+multiple_choice,Where is this historic site today? — Giza pyramids,Mali,China,Egypt,Jordan,C,Giza pyramids → Egypt,20,1000
+multiple_choice,Where is this historic site today? — Colosseum,Zimbabwe,Italy,Mexico,Egypt,B,Colosseum → Italy,20,1000
+multiple_choice,Where is this historic site today? — Angkor Wat,Jordan,Egypt,Cambodia,Greece,C,Angkor Wat → Cambodia,20,1000
+true_false,Where is this historic site today? — Chichén Itzá. Proposed answer: Mexico.,,,,,TRUE,Chichén Itzá → Mexico,20,1000
+multiple_choice,Where is this historic site today? — Great Zimbabwe,Mexico,Zimbabwe,Jordan,Mali,B,Great Zimbabwe → Zimbabwe,30,1000
+multiple_choice,Where is this historic site today? — Taj Mahal,Mexico,Türkiye,China,India,D,Taj Mahal → India,30,1000
+multiple_choice,Where is this historic site today? — Forbidden City,China,Cambodia,Mexico,India,A,Forbidden City → China,30,1000
+multiple_choice,Where is this historic site today? — Parthenon,Italy,Jordan,Greece,Egypt,C,Parthenon → Greece,30,1000
+true_false,Where is this historic site today? — Hagia Sophia. Proposed answer: Mexico.,,,,,FALSE,Hagia Sophia → Türkiye,30,1000
+multiple_choice,Where is this historic site today? — Timbuktu,Zimbabwe,Cambodia,India,Mali,D,Timbuktu → Mali,30,1000

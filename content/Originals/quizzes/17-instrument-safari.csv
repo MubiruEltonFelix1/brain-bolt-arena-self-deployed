@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Name the instrument — 88 keys on a standard modern model,Trumpet,Trombone,Piano,Guitar,C,88 keys on a standard modern model → Piano,20,1000
+multiple_choice,Name the instrument — four strings tucked under the chin,Violin,Guitar,Piano,Djembe,A,four strings tucked under the chin → Violin,20,1000
+multiple_choice,Name the instrument — bowed instrument played seated between the knees,Mbira,Cello,Violin,Guitar,B,bowed instrument played seated between the knees → Cello,20,1000
+multiple_choice,Name the instrument — six strings on its standard acoustic version,Trumpet,Djembe,Guitar,Cello,C,six strings on its standard acoustic version → Guitar,20,1000
+multiple_choice,Name the instrument — brass instrument with a long slide,Trombone,Violin,Trumpet,Piano,A,brass instrument with a long slide → Trombone,20,1000
+true_false,Name the instrument — three valves on the standard B-flat brass soprano instrument. Proposed answer: Piano.,,,,,FALSE,three valves on the standard B-flat brass soprano instrument → Trumpet,20,1000
+multiple_choice,Name the instrument — West African goblet drum,Trombone,Piano,Djembe,Cello,C,West African goblet drum → Djembe,30,1000
+multiple_choice,Name the instrument — thumb piano of the Shona,Piano,Trumpet,Saxophone,Mbira,D,thumb piano of the Shona → Mbira,30,1000
+multiple_choice,Name the instrument — triangular frame with many plucked strings,Harp,Guitar,Violin,Saxophone,A,triangular frame with many plucked strings → Harp,30,1000
+multiple_choice,Name the instrument — single reed woodwind invented by Adolphe Sax,Accordion,Saxophone,Mbira,Harp,B,single reed woodwind invented by Adolphe Sax → Saxophone,30,1000
+true_false,Name the instrument — wooden bars struck with mallets. Proposed answer: Xylophone.,,,,,TRUE,wooden bars struck with mallets → Xylophone,30,1000
+multiple_choice,Name the instrument — bellows with keys or buttons,Piano,Accordion,Djembe,Trumpet,B,bellows with keys or buttons → Accordion,30,1000

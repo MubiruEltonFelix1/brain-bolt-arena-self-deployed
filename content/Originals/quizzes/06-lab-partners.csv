@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Which instrument would you use? — measure temperature,Thermometer,Rain gauge,Seismograph,Stopwatch,A,measure temperature → Thermometer,20,1000
+multiple_choice,Which instrument would you use? — see individual bacteria,Thermometer,Hygrometer,Stopwatch,Microscope,D,see individual bacteria → Microscope,20,1000
+multiple_choice,Which instrument would you use? — measure atmospheric pressure,Anemometer,Voltmeter,Microscope,Barometer,D,measure atmospheric pressure → Barometer,20,1000
+multiple_choice,Which instrument would you use? — measure electric current,Rain gauge,Hygrometer,Ammeter,Telescope,C,measure electric current → Ammeter,20,1000
+multiple_choice,Which instrument would you use? — measure voltage,Telescope,Voltmeter,Thermometer,Stopwatch,B,measure voltage → Voltmeter,20,1000
+true_false,Which instrument would you use? — measure humidity. Proposed answer: Hygrometer.,,,,,TRUE,measure humidity → Hygrometer,20,1000
+multiple_choice,Which instrument would you use? — measure wind speed,Barometer,Seismograph,Rain gauge,Anemometer,D,measure wind speed → Anemometer,30,1000
+multiple_choice,Which instrument would you use? — view distant galaxies,Voltmeter,Seismograph,Telescope,Hygrometer,C,view distant galaxies → Telescope,30,1000
+multiple_choice,Which instrument would you use? — compare masses,Hygrometer,Voltmeter,Microscope,Balance,D,compare masses → Balance,30,1000
+multiple_choice,Which instrument would you use? — measure tiny time intervals in a race,Stopwatch,Rain gauge,Telescope,Microscope,A,measure tiny time intervals in a race → Stopwatch,30,1000
+true_false,Which instrument would you use? — measure rainfall. Proposed answer: Seismograph.,,,,,FALSE,measure rainfall → Rain gauge,30,1000
+multiple_choice,Which instrument would you use? — record ground tremors,Balance,Anemometer,Rain gauge,Seismograph,D,record ground tremors → Seismograph,30,1000

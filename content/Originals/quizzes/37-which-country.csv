@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Which country has this capital? — Kathmandu,Finland,China,Spain,Nepal,D,Kathmandu → Nepal,20,1000
+multiple_choice,Which country has this capital? — Brasília,Spain,Poland,Brazil,Egypt,C,Brasília → Brazil,20,1000
+multiple_choice,Which country has this capital? — Beijing,Morocco,Nepal,China,Brazil,C,Beijing → China,20,1000
+multiple_choice,Which country has this capital? — Brussels,Nepal,Belgium,Mexico,Austria,B,Brussels → Belgium,20,1000
+multiple_choice,Which country has this capital? — Helsinki,Belgium,China,Finland,Spain,C,Helsinki → Finland,20,1000
+true_false,Which country has this capital? — Mexico City. Proposed answer: Austria.,,,,,FALSE,Mexico City → Mexico,20,1000
+multiple_choice,Which country has this capital? — Madrid,Finland,Spain,Brazil,Poland,B,Madrid → Spain,30,1000
+multiple_choice,Which country has this capital? — Cairo,Thailand,Morocco,Egypt,Mexico,C,Cairo → Egypt,30,1000
+multiple_choice,Which country has this capital? — Rabat,Brazil,Spain,Austria,Morocco,D,Rabat → Morocco,30,1000
+multiple_choice,Which country has this capital? — Vienna,China,Poland,Austria,Morocco,C,Vienna → Austria,30,1000
+true_false,Which country has this capital? — Warsaw. Proposed answer: Poland.,,,,,TRUE,Warsaw → Poland,30,1000
+multiple_choice,Which country has this capital? — Bangkok,Morocco,Spain,Thailand,Belgium,C,Bangkok → Thailand,30,1000

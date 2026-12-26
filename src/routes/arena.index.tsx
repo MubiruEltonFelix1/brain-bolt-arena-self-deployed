@@ -219,6 +219,7 @@ function ArenaPage() {
             setFilters={setFilters}
             result={search.data ?? null}
             loading={search.isLoading}
+            retry={search.isError ? () => void search.refetch() : undefined}
             onClose={() => {
               setSearchOpen(false);
               setFilters({});
@@ -237,7 +238,13 @@ function ArenaPage() {
                 spotlight
               />
             )}
-            <Topics categories={groups} />
+            {sections.catalogue.isError ? (
+              <button onClick={() => void sections.catalogue.refetch()} className="text-volt">
+                Topics failed to load. Retry
+              </button>
+            ) : (
+              <Topics categories={groups} />
+            )}
             {rest.map((row) => (
               <QuizGrid
                 key={row.name}
@@ -247,6 +254,7 @@ function ArenaPage() {
               />
             ))}
             {!first &&
+              !sections.catalogue.isError &&
               (sections.loading ? (
                 <p role="status">{LOADING.loadingArena}</p>
               ) : (
@@ -397,6 +405,7 @@ function ClosedBanner({ message }: { message: string }) {
 /* ------------------------------------------------------------------ */
 
 function SearchPanel({
+  retry,
   query,
   setQuery,
   filters,
@@ -412,6 +421,7 @@ function SearchPanel({
   setFilters: (f: ArenaSearchFilters) => void;
   result: ArenaSearchResult[] | null;
   loading: boolean;
+  retry?: () => void;
   onClose: () => void;
   personalBests: Map<string, number>;
 }) {
@@ -517,19 +527,25 @@ function SearchPanel({
         </div>
       </fieldset>
 
-      <p
-        className="font-mono text-[10px] uppercase tracking-widest text-foreground/50"
-        role="status"
-        aria-live="polite"
-      >
-        {loading
-          ? LOADING.searching
-          : result == null
-            ? "Type to search"
-            : result.length === 0
-              ? `No matches for "${query}"`
-              : `Showing ${result.length} of ${total} match${total === 1 ? "" : "es"}`}
-      </p>
+      {retry ? (
+        <button onClick={retry} className="text-volt">
+          Search failed. Retry
+        </button>
+      ) : (
+        <p
+          className="font-mono text-[10px] uppercase tracking-widest text-foreground/50"
+          role="status"
+          aria-live="polite"
+        >
+          {loading
+            ? LOADING.searching
+            : result == null
+              ? "Type to search"
+              : result.length === 0
+                ? `No matches for "${query}"`
+                : `Showing ${result.length} of ${total} match${total === 1 ? "" : "es"}`}
+        </p>
+      )}
 
       {result && result.length > 0 && <QuizGrid items={result} personalBests={personalBests} />}
 

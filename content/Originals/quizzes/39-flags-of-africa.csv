@@ -1,0 +1,13 @@
+question_type,question,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit,points
+multiple_choice,Which African country flies this flag? — 🇺🇬,Zimbabwe,Uganda,Tunisia,Nigeria,B,🇺🇬 → Uganda,20,1000
+multiple_choice,Which African country flies this flag? — 🇰🇪,Uganda,Egypt,Ghana,Kenya,D,🇰🇪 → Kenya,20,1000
+multiple_choice,Which African country flies this flag? — 🇿🇦,Cameroon,Tunisia,South Africa,Ghana,C,🇿🇦 → South Africa,20,1000
+multiple_choice,Which African country flies this flag? — 🇨🇲,Cameroon,Morocco,Egypt,Ghana,A,🇨🇲 → Cameroon,20,1000
+multiple_choice,Which African country flies this flag? — 🇲🇦,Senegal,Morocco,Zimbabwe,Ghana,B,🇲🇦 → Morocco,20,1000
+true_false,Which African country flies this flag? — 🇬🇭. Proposed answer: Zimbabwe.,,,,,FALSE,🇬🇭 → Ghana,20,1000
+multiple_choice,Which African country flies this flag? — 🇳🇬,South Africa,Ethiopia,Uganda,Nigeria,D,🇳🇬 → Nigeria,30,1000
+multiple_choice,Which African country flies this flag? — 🇪🇬,Uganda,Zimbabwe,Egypt,Morocco,C,🇪🇬 → Egypt,30,1000
+multiple_choice,Which African country flies this flag? — 🇸🇳,Cameroon,Senegal,Ghana,Uganda,B,🇸🇳 → Senegal,30,1000
+multiple_choice,Which African country flies this flag? — 🇪🇹,Zimbabwe,Nigeria,Egypt,Ethiopia,D,🇪🇹 → Ethiopia,30,1000
+true_false,Which African country flies this flag? — 🇹🇳. Proposed answer: Tunisia.,,,,,TRUE,🇹🇳 → Tunisia,30,1000
+multiple_choice,Which African country flies this flag? — 🇿🇼,Zimbabwe,South Africa,Uganda,Cameroon,A,🇿🇼 → Zimbabwe,30,1000
