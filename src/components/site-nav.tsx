@@ -5,46 +5,107 @@ import { useAuthState, signOutUser } from "@/lib/auth-state";
 import { useHostStatus } from "@/hooks/use-host-status";
 import { authSearch, currentInternalPath, rememberReturnIntent } from "@/lib/return-intent";
 
-/**
- * The one navigation bar for every page outside a live game (join, play and
- * the host control room keep their focused screens). The logo and "Play"
- * always lead to the Game PIN page.
- *
- * Mobile shows exactly one link plus a Menu button, so the bar never wraps or
- * squeezes on a 320px phone. Desktop shows everything inline.
- */
+import {
+  CircleUserRound,
+  Compass,
+  House,
+  Library,
+  Menu,
+  Plus,
+  Radio,
+  Trophy,
+  ChevronDown,
+} from "lucide-react";
 
 export type NavViewer = { signedIn: boolean; canHost: boolean; isAdmin: boolean };
-export type NavLinkItem = { to: string; label: string; tone?: "admin" };
 
-/** Links in display order for this viewer. Pure, so it can be tested. */
-export function navLinks(v: NavViewer): NavLinkItem[] {
-  // Player destinations first (Play = Game PIN, Arena = solo games, Leagues),
-  // then the host's own workspace, named "My quizzes" so it never reads as
-  // "quizzes you can play".
-  const links: NavLinkItem[] = [
-    { to: "/", label: "Play" },
-    { to: "/arena", label: "Arena" },
+export function accountLinks(v: NavViewer) {
+  const links = [
+    { to: "/", label: "Join game" },
     { to: "/leagues", label: "Leagues" },
   ];
-  if (v.signedIn) links.push({ to: "/dashboard", label: v.canHost || v.isAdmin ? "My quizzes" : "Host" });
   if (v.signedIn) {
-    links.push({ to: "/profile", label: "Profile" });
-    links.push({ to: "/settings", label: "Settings" });
+    links.push({ to: "/profile", label: "Profile" }, { to: "/settings", label: "Settings" });
+    if (v.isAdmin) links.push({ to: "/admin", label: "Admin" });
   }
-  if (v.signedIn && v.isAdmin) links.push({ to: "/admin", label: "Admin", tone: "admin" });
   return links;
 }
 
-/**
- * The single link shown beside the Menu button on phones: "Play" anywhere but
- * the Play page itself, where it is the viewer's next most likely place.
- * `null` means show the Sign in button instead.
- */
-export function mobilePrimary(v: NavViewer, pathname: string): NavLinkItem | null {
-  if (pathname !== "/") return { to: "/", label: "Play" };
-  if (!v.signedIn) return null;
-  return { to: "/arena", label: "Arena" };
+export function hostLinks(v: NavViewer) {
+  if (!v.signedIn) return [];
+  return [
+    v.canHost || v.isAdmin
+      ? { to: "/dashboard", label: "Choose a quiz to host" }
+      : { to: "/request-hosting", label: "Request hosting access" },
+    { to: "/leagues", label: "Leagues" },
+  ];
+}
+
+export function showBottomBar(path: string) {
+  return !/^\/(host|quizzes)\//.test(path);
+}
+
+function Disclosure({
+  label,
+  trigger,
+  children,
+  bottom = false,
+}: {
+  label: string;
+  trigger: React.ReactNode;
+  children: React.ReactNode;
+  bottom?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function outside(event: Event) {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  return (
+    <div className="relative">
+      <div ref={root}>
+        <button
+          type="button"
+          ref={button}
+          aria-label={label}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="min-h-11 min-w-11 w-full flex items-center justify-center hover:text-volt aria-expanded:text-volt"
+        >
+          {trigger}
+        </button>
+        {open && (
+          <div
+            className={
+              "absolute z-50 w-56 rounded-2xl border border-border bg-card p-2 shadow-2xl max-h-[65dvh] overflow-y-auto " +
+              (bottom ? "bottom-full right-0 mb-3" : "top-full right-0 mt-2")
+            }
+            onClick={() => setOpen(false)}
+          >
+            {children}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function isActive(to: string, pathname: string) {
@@ -56,7 +117,7 @@ export function SiteNav({
   signInPath,
   onSignIn,
 }: {
-  /** Page name shown after the wordmark on wide screens. */
+  /** Page name shown in the account menu. */
   title?: string;
   /** Where sign-in returns to. Defaults to the current page. */
   signInPath?: string;
@@ -69,29 +130,7 @@ export function SiteNav({
   const signedIn = status === "authenticated" && user != null;
   const { canHost, isAdmin } = useHostStatus();
   const viewer: NavViewer = { signedIn, canHost, isAdmin };
-  const links = navLinks(viewer);
-  const primary = mobilePrimary(viewer, pathname);
-
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => setMenuOpen(false), [pathname]);
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
-
   function signIn(reason: "sign-in" | "host") {
-    setMenuOpen(false);
     if (onSignIn) return onSignIn(reason);
     const path = signInPath ?? (currentInternalPath() || "/");
     rememberReturnIntent({ path, reason });
@@ -99,7 +138,6 @@ export function SiteNav({
   }
 
   async function signOut() {
-    setMenuOpen(false);
     try {
       await signOutUser();
       toast.success("Signed out");
@@ -109,111 +147,161 @@ export function SiteNav({
     }
   }
 
-  const item = (active: boolean, tone?: "admin") =>
-    `inline-flex min-h-11 items-center px-2 font-mono text-xs uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt ${
-      tone === "admin" ? "text-pink-shock hover:text-pink-shock/80" : active ? "text-volt" : "text-foreground/70 hover:text-volt"
-    }`;
-  const menuItem = (active: boolean, tone?: "admin") =>
-    `block px-3 py-3 font-mono text-xs uppercase focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-volt ${
-      tone === "admin"
-        ? "text-pink-shock hover:bg-pink-shock hover:text-background"
-        : active
-          ? "text-volt hover:bg-volt hover:text-background"
-          : "text-foreground/80 hover:bg-volt hover:text-background"
-    }`;
   const authPending = status === "loading";
-
-  return (
-    <nav
-      aria-label="Main"
-      className="sticky top-0 z-50 flex items-center justify-between gap-2 px-4 sm:px-6 py-2 bg-background/85 backdrop-blur-md border-b border-border"
-    >
-      <Link to="/" aria-label="BrainBolt home" className="flex min-w-0 items-center gap-2 py-1.5">
-        <div className="size-7 shrink-0 bg-volt grid place-items-center skew-x-[-12deg]">
-          <span className="font-display text-background text-base italic">B</span>
-        </div>
-        <span className="hidden min-[340px]:inline font-display text-xl italic tracking-tight">BRAINBOLT</span>
-        {title && (
-          <span className="hidden lg:inline font-mono text-xs uppercase text-foreground/40 ml-2 truncate">/ {title}</span>
-        )}
-      </Link>
-
-      {/* Desktop */}
-      <div className="hidden md:flex items-center gap-2">
-        {links.map((l) => (
-          <Link key={l.to} to={l.to as never} className={item(isActive(l.to, pathname), l.tone)} aria-current={isActive(l.to, pathname) ? "page" : undefined}>
+  const bottom = showBottomBar(pathname);
+  const action =
+    "min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-bold text-sm bg-volt text-background hover:brightness-90";
+  const cell = "flex flex-col items-center justify-center gap-1 text-[11px] font-semibold min-h-14";
+  const row =
+    "block rounded-lg px-3 py-3 text-sm font-medium hover:bg-foreground/10 aria-[current=page]:text-volt";
+  const host = (mobile: boolean) => {
+    const trigger = mobile ? (
+      <span className={cell}>
+        <Radio size={20} />
+        Host
+      </span>
+    ) : (
+      <span className="inline-flex items-center gap-1">
+        Host <ChevronDown size={14} />
+      </span>
+    );
+    if (!signedIn)
+      return (
+        <button type="button" disabled={authPending} onClick={() => signIn("host")}>
+          {trigger}
+        </button>
+      );
+    return (
+      <Disclosure key={pathname} label="Host" trigger={trigger} bottom={mobile}>
+        {hostLinks(viewer).map((l) => (
+          <Link key={l.to} to={l.to as never} className={row}>
             {l.label}
           </Link>
         ))}
-        {signedIn ? (
-          <button type="button" onClick={() => void signOut()} className={`${item(false)} text-foreground/50 hover:text-pink-shock`}>
-            Sign out
-          </button>
-        ) : (
-          <>
-            <button type="button" disabled={authPending} onClick={() => signIn("sign-in")} className={item(false)}>
-              Sign in
-            </button>
-            <button
-              type="button"
-              disabled={authPending}
-              onClick={() => signIn("host")}
-              className="ml-1 min-h-10 px-4 border border-volt text-volt font-mono text-xs uppercase hover:bg-volt hover:text-background transition-colors"
-            >
-              Host
-            </button>
-          </>
-        )}
-      </div>
-
-      {/* Mobile: one link + Menu */}
-      <div className="flex md:hidden items-center gap-1 shrink-0" ref={menuRef}>
-        {primary ? (
-          <Link to={primary.to as never} className={item(false)}>
-            {primary.label}
-          </Link>
-        ) : (
-          <button type="button" disabled={authPending} onClick={() => signIn("sign-in")} className={item(false)}>
-            Sign in
-          </button>
-        )}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setMenuOpen((v) => !v)}
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            aria-label="Open menu"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center border border-border px-3 font-mono text-xs uppercase text-foreground/70 hover:border-volt hover:text-volt focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
-          >
-            Menu
-          </button>
-          {menuOpen && (
-            <div role="menu" className="absolute right-0 top-[calc(100%+0.5rem)] w-56 bg-card border-2 border-border shadow-xl p-1">
-              {links.map((l) => (
-                <Link key={l.to} to={l.to as never} role="menuitem" onClick={() => setMenuOpen(false)} className={menuItem(isActive(l.to, pathname), l.tone)}>
-                  {l.label}
-                </Link>
-              ))}
-              <div className="my-1 border-t border-border" />
-              {signedIn ? (
-                <button type="button" role="menuitem" onClick={() => void signOut()} className="block w-full text-left px-3 py-3 font-mono text-xs uppercase text-foreground/60 hover:bg-border">
-                  Sign out
-                </button>
-              ) : (
-                <>
-                  <button type="button" role="menuitem" onClick={() => signIn("sign-in")} className={`w-full text-left ${menuItem(false)}`}>
-                    Sign in
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => signIn("host")} className={`w-full text-left ${menuItem(false)} text-volt`}>
-                    Host a game
-                  </button>
-                </>
-              )}
-            </div>
-          )}
+      </Disclosure>
+    );
+  };
+  const link = (
+    to: "/" | "/arena" | "/leagues" | "/dashboard" | "/create",
+    label: string,
+    Icon: typeof House,
+    mobile = false,
+  ) => {
+    const active = isActive(to, pathname);
+    return (
+      <Link
+        to={to}
+        aria-current={active ? "page" : undefined}
+        className={
+          (mobile ? cell : "inline-flex min-h-11 items-center gap-2") +
+          " hover:text-volt " +
+          (active ? "text-volt" : "text-foreground/75")
+        }
+      >
+        <Icon size={mobile ? 20 : 17} aria-hidden />
+        {label}
+      </Link>
+    );
+  };
+  return (
+    <>
+      <nav
+        aria-label="Main"
+        className="sticky top-0 z-50 flex items-center gap-4 md:gap-7 px-4 sm:px-6 py-2 bg-background/95 backdrop-blur-md border-b border-border text-sm font-semibold"
+      >
+        <Link to="/" aria-label="BrainBolt home" className="flex items-center gap-2 min-h-11">
+          <span className="size-7 bg-volt text-background grid place-items-center -skew-x-12 font-display italic">
+            B
+          </span>
+          <span className="font-display text-xl italic tracking-tight">BRAINBOLT</span>
+        </Link>
+        <div className="hidden md:flex items-center gap-6">
+          {link("/arena", "Arena", Compass)}
+          {host(false)}
+          {signedIn && link("/dashboard", "Library", Library)}
         </div>
-      </div>
-    </nav>
+        <div className="ml-auto flex items-center gap-2">
+          {signedIn ? (
+            <Link to="/create" className={action + " hidden md:inline-flex"}>
+              <Plus size={18} />
+              Create
+            </Link>
+          ) : (
+            <>
+              <Link to="/" className={action + " hidden md:inline-flex"}>
+                Join game
+              </Link>
+              <button
+                type="button"
+                disabled={authPending}
+                onClick={() => signIn("sign-in")}
+                className="min-h-11 px-2 hover:text-volt"
+              >
+                Sign in
+              </button>
+            </>
+          )}
+          <Disclosure
+            key={pathname}
+            label={signedIn ? "Account and more" : "More destinations"}
+            trigger={signedIn ? <CircleUserRound size={26} /> : <Menu size={22} />}
+          >
+            {title && <p className="truncate px-3 py-2 text-xs text-foreground/60">{title}</p>}
+            {!bottom && (
+              <div className="md:hidden">
+                <Link to="/arena" className={row}>
+                  Arena
+                </Link>
+                <Link to="/dashboard" className={row}>
+                  Library
+                </Link>
+                <Link to="/create" className={row}>
+                  Create
+                </Link>
+              </div>
+            )}
+            {accountLinks(viewer).map((l) => (
+              <Link
+                key={l.to}
+                className={row}
+                to={l.to as never}
+                aria-current={isActive(l.to, pathname) ? "page" : undefined}
+              >
+                {l.label}
+              </Link>
+            ))}
+            {signedIn && (
+              <button className={row + " w-full text-left text-pink-shock"} onClick={signOut}>
+                Sign out
+              </button>
+            )}
+          </Disclosure>
+        </div>
+      </nav>
+      {bottom && (
+        <nav
+          aria-label="Quick navigation"
+          className={
+            "bolt-mobile-nav fixed inset-x-0 bottom-0 z-40 grid items-center border-t border-border bg-background/95 backdrop-blur-md pt-1 pb-[calc(4px+env(safe-area-inset-bottom))] md:hidden " +
+            (signedIn ? "grid-cols-5" : "grid-cols-4")
+          }
+        >
+          {link("/", signedIn ? "Home" : "Join game", House, true)}
+          {link("/arena", "Arena", Compass, true)}
+          {signedIn ? (
+            <Link to="/create" className={cell + " text-volt"}>
+              <span className="rounded-full p-1 bg-volt text-background">
+                <Plus size={20} />
+              </span>
+              Create
+            </Link>
+          ) : (
+            link("/leagues", "Leagues", Trophy, true)
+          )}
+          {host(true)}
+          {signedIn && link("/dashboard", "Library", Library, true)}
+        </nav>
+      )}
+    </>
   );
 }
