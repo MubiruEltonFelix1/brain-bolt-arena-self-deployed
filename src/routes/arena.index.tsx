@@ -10,7 +10,6 @@ import {
   fetchPersonalBests,
   searchArenaQuizzes,
   fetchArenaList,
-  type ArenaListItem,
   type ArenaSearchFilters,
   type ArenaSearchResult,
   type ArenaSection,
@@ -19,12 +18,19 @@ import { ArenaEmptyState } from "@/components/arena/ArenaVisuals";
 import { ARENA_LENGTH_FILTERS, LOADING, arenaSortLabel } from "@/lib/terminology";
 import { z } from "zod";
 import { Topics, QuizGrid } from "@/components/arena/Discovery";
-import { uniqueRows } from "@/lib/arena-discovery";
+import { Bookmarks, useBookmarks } from "@/components/arena/Bookmarks";
+import { Collection } from "@/components/arena/Collection";
+import { groupTopics, topicKey, uniqueRows } from "@/lib/arena-discovery";
 import { Search } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 export const Route = createFileRoute("/arena/")({
+  validateSearch: (input: Record<string, unknown>): { topic?: string; tab?: "live" | "saved" } => {
+    if (typeof input.topic === "string" && input.topic.trim())
+      return { topic: topicKey(input.topic) };
+    return input.tab === "live" || input.tab === "saved" ? { tab: input.tab } : {};
+  },
   head: () => ({
     meta: [
       { title: "Brain Bolt Arena — Test your knowledge. Beat your best." },
@@ -59,8 +65,23 @@ type JoinGameValues = z.infer<typeof joinGameSchema>;
 /* Hero / shell                                                       */
 /* ------------------------------------------------------------------ */
 
+const tabStyle =
+  "inline-flex items-center min-h-11 border-b-2 border-transparent hover:text-volt aria-[current=page]:border-volt aria-[current=page]:text-volt";
 function Arena() {
   const { user } = useAuthUser();
+  const owner = user?.id ?? "guest";
+  const { topic, tab } = Route.useSearch();
+  return (
+    <Bookmarks key={owner} owner={owner}>
+      <ArenaPage key={JSON.stringify([topic, tab])} />
+    </Bookmarks>
+  );
+}
+function ArenaPage() {
+  const { user } = useAuthUser();
+  const { topic, tab } = Route.useSearch();
+  const discover = !topic && !tab;
+  const { ids } = useBookmarks();
   const navigate = useNavigate();
 
   const platform = useQuery({
@@ -89,6 +110,11 @@ function Arena() {
     enabled: searchOpen,
   });
 
+  const all = sections.catalogue.data ?? [];
+  const groups = groupTopics(all);
+  const category = groups.find((group) => topicKey(group.label) === topic);
+  const byId = new Map(all.map((item) => [item.id, item]));
+  const saved = ids.flatMap((id) => byId.get(id) ?? []);
   const rows = uniqueRows([
     ["Featured quizzes", sections.featured.data ?? []],
     ["Trending now", sections.trending.data ?? []],
@@ -97,7 +123,7 @@ function Arena() {
     ["New releases", sections.new.data ?? []],
     ["Quick Bolts", sections.quick_bolts.data ?? []],
     ["Hard mode", sections.hard_mode.data ?? []],
-    ["More quizzes", sections.categories.flatMap(([, items]) => items)],
+    ["More quizzes", all],
   ]);
   const [first, ...rest] = rows;
 
@@ -110,7 +136,7 @@ function Arena() {
           <h1 className="font-display italic uppercase text-4xl mr-3">
             Arena<span className="text-volt">.</span>
           </h1>
-          {!searchOpen && (
+          {discover && !searchOpen && (
             <button
               aria-label="Search Arena challenges"
               onClick={() => setSearchOpen(true)}
@@ -120,15 +146,72 @@ function Arena() {
               Search quizzes
             </button>
           )}
-          <Link to="/training" className="text-sm font-semibold hover:text-volt">
-            Training arena
-          </Link>
-          <LiveCompetitionsSection onJoinGame={handleJoinGame} />
         </header>
+        <nav
+          aria-label="Arena sections"
+          className="flex overflow-x-auto whitespace-nowrap justify-between sm:justify-start gap-x-2 sm:gap-x-5 border-b border-border text-xs sm:text-sm font-semibold text-foreground/70"
+        >
+          {(
+            [
+              { name: "Discover", search: {}, active: !tab },
+              { name: "Live Games", search: { tab: "live" }, active: tab === "live" },
+            ] as const
+          ).map((t) => (
+            <Link
+              key={t.name}
+              to="/arena"
+              search={t.search}
+              aria-current={t.active ? "page" : undefined}
+              className={tabStyle}
+              onClick={() => {
+                setSearchOpen(false);
+                setFilters({});
+                setQuery("");
+              }}
+            >
+              {t.name}
+            </Link>
+          ))}
+          <Link to="/leagues" className={tabStyle}>
+            Leagues
+          </Link>
+          <Link to="/training" className={tabStyle}>
+            Training
+          </Link>
+          <Link
+            to="/arena"
+            search={{ tab: "saved" }}
+            aria-current={tab === "saved" ? "page" : undefined}
+            className={tabStyle}
+          >
+            Saved
+          </Link>
+        </nav>
         {platform.data && !platform.data.arena_open && (
           <ClosedBanner message={platform.data.arena_closed_message} />
         )}
-        {searchOpen ? (
+        {tab === "live" ? (
+          <section className="bg-linear-to-br from-indigo-950 to-card p-5 sm:p-10 rounded-2xl space-y-4">
+            <h2 className="text-3xl font-display uppercase italic">Join a live game</h2>
+            <p>Enter the Game PIN from your host’s screen.</p>
+            <LiveCompetitionsSection onJoinGame={handleJoinGame} />
+          </section>
+        ) : !discover ? (
+          sections.catalogue.isLoading ? (
+            <p role="status">{LOADING.loadingArena}</p>
+          ) : sections.catalogue.isError ? (
+            <button className="text-volt" onClick={() => void sections.catalogue.refetch()}>
+              Couldn’t load quizzes. Retry
+            </button>
+          ) : (
+            <Collection
+              saved={tab === "saved"}
+              title={tab === "saved" ? "Saved quizzes" : (category?.label ?? "Topic unavailable")}
+              items={tab === "saved" ? saved : (category?.items ?? [])}
+              bests={personalBests}
+            />
+          )
+        ) : searchOpen ? (
           <SearchPanel
             query={query}
             setQuery={setQuery}
@@ -154,13 +237,7 @@ function Arena() {
                 spotlight
               />
             )}
-            <Topics
-              categories={sections.categories.map(([cat]) => cat)}
-              onPick={(category) => {
-                setFilters({ category });
-                setSearchOpen(true);
-              }}
-            />
+            <Topics categories={groups} />
             {rest.map((row) => (
               <QuizGrid
                 key={row.name}
@@ -198,53 +275,48 @@ function Arena() {
 
     const featured = useQuery({
       queryKey: ["arena", "section", "featured"],
+      enabled: discover,
       queryFn: make("featured"),
     });
     const trending = useQuery({
       queryKey: ["arena", "section", "trending"],
+      enabled: discover,
       queryFn: make("trending"),
     });
     const fresh = useQuery({
       queryKey: ["arena", "section", "new"],
+      enabled: discover,
       queryFn: make("new"),
     });
     const quick_bolts = useQuery({
       queryKey: ["arena", "section", "quick_bolts"],
+      enabled: discover,
       queryFn: make("quick_bolts"),
     });
     const hard_mode = useQuery({
       queryKey: ["arena", "section", "hard_mode"],
+      enabled: discover,
       queryFn: make("hard_mode"),
     });
     const continue_exploring = useQuery({
       queryKey: ["arena", "section", "continue_exploring", profileId],
+      enabled: discover,
       queryFn: make("continue_exploring"),
-      enabled: !!profileId,
+      enabled: discover && !!profileId,
     });
     const your_best = useQuery({
       queryKey: ["arena", "section", "your_best", profileId],
+      enabled: discover,
       queryFn: make("your_best"),
-      enabled: !!profileId,
+      enabled: discover && !!profileId,
     });
 
-    const categories = useQuery({
-      queryKey: ["arena", "categories"],
-      queryFn: async () => {
-        const all = await fetchArenaList();
-        const map = new Map<string, ArenaListItem[]>();
-        for (const item of all) {
-          const cat = (item.arena_category ?? "").trim();
-          if (!cat) continue;
-          const arr = map.get(cat) ?? [];
-          arr.push(item);
-          map.set(cat, arr);
-        }
-        return Array.from(map.entries())
-          .filter(([, items]) => items.length > 0)
-          .sort(([a], [b]) => a.localeCompare(b));
-      },
+    const catalogue = useQuery({
+      queryKey: ["arena", "catalogue"],
+      queryFn: () => fetchArenaList(),
+      enabled: tab !== "live",
+      staleTime: 60000,
     });
-
     return {
       featured,
       trending,
@@ -253,9 +325,9 @@ function Arena() {
       hard_mode,
       continue_exploring,
       your_best,
-      categories: categories.data ?? [],
+      catalogue,
       loading: [
-        categories,
+        catalogue,
         featured,
         trending,
         fresh,

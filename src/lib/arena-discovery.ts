@@ -11,6 +11,7 @@ const topics: [RegExp, string[]][] = [
   [/entertainment/i, ["cinema", "music"]],
   [/tech|coding|computer|digital|\bai\b/i, ["tech", "earth"]],
   [/history|ancient|rome/i, ["history", "books"]],
+  [/world leaders|geopolitic/i, ["earth"]],
   [/city|cities|capital|politic/i, ["city", "earth"]],
   [/geography|world|travel|tourism/i, ["earth", "travel", "nature"]],
   [/biology|nature|environment|plant/i, ["nature", "science"]],
@@ -47,4 +48,31 @@ export function uniqueRows(rows: [string, ArenaListItem[]][]) {
       }),
     }))
     .filter((row) => row.items.length);
+}
+
+export function topicKey(label: string) {
+  return label.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export function groupTopics(items: ArenaListItem[]) {
+  const groups = new Map<string, { label: string; items: ArenaListItem[] }>();
+  const seen = new Set<string>();
+  for (const item of items) {
+    const label = item.arena_category?.trim().replace(/\s+/g, " ");
+    if (!label || seen.has(item.id)) continue;
+    seen.add(item.id);
+    const key = topicKey(label);
+    const group = groups.get(key) ?? { label, items: [] as ArenaListItem[] };
+    group.items.push(item);
+    groups.set(key, group);
+  }
+  return Array.from(groups.values()).sort((a, b) => a.label.localeCompare(b.label));
+}
+
+export function collectionItems(items: ArenaListItem[], difficulty: string, order: string) {
+  const list = items.filter((q) => !difficulty || q.difficulty?.toLowerCase() === difficulty);
+  if (order === "popular") list.sort((a, b) => b.play_count - a.play_count);
+  if (order === "updated")
+    list.sort((a, b) => Date.parse(b.last_updated) - Date.parse(a.last_updated));
+  return list;
 }
