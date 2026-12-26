@@ -1032,7 +1032,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   return (
     <HostShell title="Host" gateSuspended={gameInProgress}>
       <div
-        className={`mx-auto px-4 sm:px-6 py-8 pb-32 space-y-8 ${inLobby ? "max-w-[1400px]" : "max-w-5xl"}`}
+        className={`mx-auto px-4 sm:px-6 pb-32 ${inLobby ? "max-w-[1400px] pt-3 space-y-3" : "max-w-5xl py-8 space-y-8"}`}
       >
         {branding && <BrandBanner branding={branding} />}
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -1064,33 +1064,36 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           )}
         </div>
 
-        {/* While players are joining, the join information owns the whole width.
+        {/* Keep the join panel beside the stage on host displays.
             Once the game starts we fall back to the narrow control-room grid. */}
         <div className={inLobby ? "space-y-6" : "grid lg:grid-cols-[1fr_320px] gap-6"}>
           <div className="space-y-4">
-            {inLobby && joinUrl && (
-              <JoinPanel
-                code={session.code}
-                joinUrl={joinUrl}
-                layout={layout}
-                copied={linkCopied}
-                onCopyLink={copyJoinLink}
-                onEnlarge={() => setQrExpanded(true)}
-              />
-            )}
-
             {inLobby && (
-              <PlayerWall
-                players={participants.map((p) => ({
-                  id: p.id,
-                  nickname: p.nickname,
-                  avatarId: p.avatar_id,
-                  teamColor: teams.find((t) => t.id === p.team_id)?.color ?? null,
-                }))}
-                layout={layout}
-                reactions={playerReactionMap}
-                reactionFeed={lobbyReactions}
-              />
+              <div className="grid gap-4 lg:grid-cols-[minmax(320px,31%)_minmax(0,1fr)]">
+                {joinUrl && (
+                  <JoinPanel
+                    code={session.code}
+                    joinUrl={joinUrl}
+                    layout={layout}
+                    copied={linkCopied}
+                    onCopyLink={copyJoinLink}
+                    onEnlarge={() => setQrExpanded(true)}
+                  />
+                )}
+
+                <PlayerWall
+                  host
+                  players={participants.map((p) => ({
+                    id: p.id,
+                    nickname: p.nickname,
+                    avatarId: p.avatar_id,
+                    teamColor: teams.find((t) => t.id === p.team_id)?.color ?? null,
+                  }))}
+                  layout={layout}
+                  reactions={playerReactionMap}
+                  reactionFeed={lobbyReactions}
+                />
+              </div>
             )}
 
             {inLobby && session.team_mode && (
