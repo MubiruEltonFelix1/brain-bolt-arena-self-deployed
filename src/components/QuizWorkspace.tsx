@@ -1,3 +1,4 @@
+import { useBrandingProfiles } from "@/hooks/use-branding-profiles";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -71,6 +72,7 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
     loading: hostLoading,
     refresh: refreshHost,
   } = useHostStatus();
+  const brands = useBrandingProfiles(hosting ? user?.id : undefined);
   const navigate = useNavigate();
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [creatingId, setCreatingId] = useState<string | null>(null);
@@ -336,6 +338,11 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
               loading={hostLoading}
             />
 
+            {brands.isError && (
+              <button className="text-volt" onClick={() => void brands.refetch()}>
+                Couldn’t load branding profiles. Retry
+              </button>
+            )}
             {user && <RecentSessions owner={user.id} quizzes={quizzes} />}
           </>
         )}
@@ -396,10 +403,12 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
                 {filteredQuizzes.map((q) => (
                   <QuizCard
                     hosting={hosting}
+                    profiles={brands.data?.profiles ?? []}
+                    loadingProfiles={brands.isLoading}
                     key={q.id}
                     quiz={q}
                     canHost={canHost}
-                    onStart={(opts) => startSession(q.id, { ...opts, brandingProfileId: null })}
+                    onStart={(opts) => startSession(q.id, opts)}
                     onDuplicate={() => duplicateQuiz(q.id)}
                     onDelete={() => archiveQuiz(q.id, q.title)}
                     starting={creatingId === q.id}
@@ -416,6 +425,8 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
 }
 
 function QuizCard({
+  profiles,
+  loadingProfiles,
   hosting,
   quiz,
   canHost,
@@ -425,10 +436,16 @@ function QuizCard({
   starting,
   duplicating,
 }: {
+  profiles: { id: string; organization_name: string }[];
+  loadingProfiles: boolean;
   hosting: boolean;
   quiz: Quiz;
   canHost: boolean;
-  onStart: (opts: { teamMode: boolean; gameMode: string }) => void;
+  onStart: (opts: {
+    teamMode: boolean;
+    gameMode: string;
+    brandingProfileId: string | null;
+  }) => void;
   onDuplicate: () => void;
   onDelete: () => void;
   starting: boolean;
@@ -436,6 +453,7 @@ function QuizCard({
 }) {
   const [prefs, setPrefs] = useState<LaunchPrefs>(() => readLaunchPrefs(quiz.id));
 
+  const selectedBrand = profiles.find((p) => p.id === prefs.brandingId)?.id ?? "";
   function updatePrefs(patch: Partial<LaunchPrefs>) {
     const next = { ...prefs, ...patch };
     setPrefs(next);
@@ -469,6 +487,21 @@ function QuizCard({
               />
               Teams
             </label>
+            {profiles.length > 0 && (
+              <select
+                aria-label={"Branding for " + quiz.title}
+                className="min-h-11 rounded-lg max-w-full w-44 bg-background border border-border px-3 text-sm"
+                value={selectedBrand}
+                onChange={(e) => updatePrefs({ brandingId: e.target.value })}
+              >
+                <option value="">BrainBolt default</option>
+                {profiles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.organization_name}
+                  </option>
+                ))}
+              </select>
+            )}
             <select
               value={prefs.gameMode}
               onChange={(e) => updatePrefs({ gameMode: e.target.value })}
@@ -479,12 +512,13 @@ function QuizCard({
               <option value="confidence_level">Confidence Level</option>
             </select>
             <button
-              disabled={starting || !canHost}
+              disabled={starting || !canHost || (loadingProfiles && !!prefs.brandingId)}
               title={!canHost ? "Hosting not authorized" : undefined}
               onClick={() =>
                 onStart({
                   teamMode: prefs.teamMode,
                   gameMode: prefs.gameMode,
+                  brandingProfileId: selectedBrand || null,
                 })
               }
               className="bg-volt text-background font-display text-base px-5 py-2.5 skew-cta active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"

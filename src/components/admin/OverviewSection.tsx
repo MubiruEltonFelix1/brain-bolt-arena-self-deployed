@@ -88,7 +88,7 @@ export function OverviewSection() {
         setSeries(((seriesRes.data as unknown as DailyStat[] | null) ?? []).filter((r) => r.day));
       setTotals({ sessions: sessionsRes.count ?? null, answers: answersRes.count ?? null });
       if (liveRes.error) logActionError(liveRes.error, "admin_live_sessions");
-      else setLive((liveRes.data as unknown as LiveSession[] | null) ?? []);
+      else setLive(((liveRes.data as unknown as LiveSession[] | null) ?? []).filter(s => s.status === "active" || s.status === "question_results"));
       if (healthRes.overview) {
         setHealth({
           stuckLobby: healthRes.overview.stuckLobbySessions,
@@ -115,7 +115,7 @@ export function OverviewSection() {
     if (!statsRes.error) {
       setStats(((statsRes.data as unknown as PlatformStats[] | null) ?? [])[0] ?? null);
     }
-    if (!liveRes.error) setLive((liveRes.data as unknown as LiveSession[] | null) ?? []);
+    if (!liveRes.error) setLive(((liveRes.data as unknown as LiveSession[] | null) ?? []).filter(s => s.status === "active" || s.status === "question_results"));
   }, []);
 
   useEffect(() => {

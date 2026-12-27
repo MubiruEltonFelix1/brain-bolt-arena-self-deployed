@@ -261,7 +261,7 @@ function LeaguePage() {
                 ● Matchday lobby is open
               </p>
               <Link to="/join/$code" params={{ code: league.live_pin }} className={primary}>
-                Join live game · PIN {league.live_pin}
+                Join lobby · PIN {league.live_pin}
               </Link>
             </>
           )}

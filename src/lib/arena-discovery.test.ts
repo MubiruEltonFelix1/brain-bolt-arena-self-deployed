@@ -3,6 +3,7 @@ import {
   catalogueSearch,
   cover,
   uniqueRows,
+  spotlightItems,
   groupTopics,
   collectionItems,
 } from "./arena-discovery";
@@ -84,4 +85,12 @@ test("all launch quizzes have distinct artwork across both collections", async (
     hashes.add(new Bun.CryptoHasher("sha256").update(bytes).digest("hex"));
   }
   expect(hashes.size).toBe(55);
+});
+
+test("spotlight leads with new releases then featured picks without duplicates",()=>{
+ const quiz=(id:string)=>({id,question_count:10} as ArenaListItem);
+ const list=["chess","web","pole","fourth"].map(quiz);
+ expect(spotlightItems(list,[quiz("web"),quiz("featured")],list).map(x=>x.id)).toEqual(["chess","web","pole","featured","fourth"]);
+ expect(spotlightItems([],[],[{...quiz("empty"),question_count:0}])).toEqual([]);
+ expect(spotlightItems([],[],Array.from({length:15},(_,i)=>quiz(String(i))))).toHaveLength(8);
 });

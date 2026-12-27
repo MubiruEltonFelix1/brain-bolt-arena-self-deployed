@@ -119,3 +119,13 @@ export function catalogueSearch(
     .slice(start, start + Math.min(60, Math.max(1, args.limit ?? 24)))
     .map((q) => ({ ...q, total_count: rows.length }));
 }
+
+// The releases RPC is publication-ordered. Edits to old quizzes shouldn't make them new.
+export function spotlightItems(releases:ArenaListItem[],featured:ArenaListItem[],catalogue:ArenaListItem[]){
+ const seen=new Set<string>();
+ return [...releases.slice(0,3),...featured.slice(0,3),...releases,...catalogue]
+ .filter(q=>{
+ if(q.question_count<1||seen.has(q.id))return false;
+ seen.add(q.id);return true;
+ }).slice(0,8)
+}

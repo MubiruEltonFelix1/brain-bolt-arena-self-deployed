@@ -38,7 +38,7 @@ export function LiveSessionsSection() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>("playing");
   const now = useNow(5000);
 
   const load = useCallback(async () => {
@@ -102,16 +102,16 @@ export function LiveSessionsSection() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
-          label="Games running"
+          label="Open sessions"
           value={formatNumber(counts.all)}
           accent="cyan-jolt"
           icon={Radio}
           loading={loading}
         />
         <StatCard
-          label="Players connected"
+          label="Players incl. lobbies"
           value={formatNumber(counts.players)}
-          hint={counts.all > 0 ? `${(counts.players / counts.all).toFixed(1)} per game` : undefined}
+          hint={counts.all > 0 ? `${(counts.players / counts.all).toFixed(1)} per session` : undefined}
           icon={Users}
           loading={loading}
         />
@@ -143,7 +143,7 @@ export function LiveSessionsSection() {
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-volt opacity-60" />
               <span className="relative inline-flex size-2.5 rounded-full bg-volt" />
             </span>
-            {plural(shown.length, "game")}
+            {plural(shown.length, filter === "playing" ? "live game" : "session")}
           </span>
         }
         flush
@@ -152,7 +152,7 @@ export function LiveSessionsSection() {
           <TableSkeleton rows={5} />
         ) : shown.length === 0 ? (
           <EmptyState
-            message={filter === "all" ? "No games running right now" : "No games match this filter"}
+            message={filter === "playing" ? "No games in progress. Check Lobby for waiting rooms." : "No sessions match this filter"}
             icon={Radio}
           />
         ) : (

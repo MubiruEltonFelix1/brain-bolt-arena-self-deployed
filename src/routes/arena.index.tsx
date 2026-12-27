@@ -1,3 +1,4 @@
+import { Spotlight } from "@/components/arena/Spotlight";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { SiteNav } from "@/components/site-nav";
@@ -20,7 +21,7 @@ import { z } from "zod";
 import { Topics, QuizGrid } from "@/components/arena/Discovery";
 import { Bookmarks, useBookmarks } from "@/components/arena/Bookmarks";
 import { Collection } from "@/components/arena/Collection";
-import { groupTopics, topicKey, uniqueRows } from "@/lib/arena-discovery";
+import { groupTopics, topicKey, uniqueRows, spotlightItems } from "@/lib/arena-discovery";
 import { Search } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -125,7 +126,7 @@ function ArenaPage() {
     ["Hard mode", sections.hard_mode.data ?? []],
     ["More quizzes", all],
   ]);
-  const [first, ...rest] = rows;
+  const slides = spotlightItems(sections.new.data ?? [],sections.featured.data ?? [],all);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -229,15 +230,7 @@ function ArenaPage() {
           />
         ) : (
           <>
-            {first && (
-              <QuizGrid
-                key={first.name}
-                title={first.name}
-                items={first.items}
-                personalBests={personalBests}
-                spotlight
-              />
-            )}
+            <Spotlight items={slides} bests={personalBests} />
             {sections.catalogue.isError ? (
               <button onClick={() => void sections.catalogue.refetch()} className="text-volt">
                 Topics failed to load. Retry
@@ -245,7 +238,7 @@ function ArenaPage() {
             ) : (
               <Topics categories={groups} />
             )}
-            {rest.map((row) => (
+            {rows.map((row) => (
               <QuizGrid
                 key={row.name}
                 title={row.name}
@@ -253,7 +246,7 @@ function ArenaPage() {
                 personalBests={personalBests}
               />
             ))}
-            {!first &&
+            {!rows.length &&
               !sections.catalogue.isError &&
               (sections.loading ? (
                 <p role="status">{LOADING.loadingArena}</p>
@@ -308,13 +301,11 @@ function ArenaPage() {
     });
     const continue_exploring = useQuery({
       queryKey: ["arena", "section", "continue_exploring", profileId],
-      enabled: discover,
       queryFn: make("continue_exploring"),
       enabled: discover && !!profileId,
     });
     const your_best = useQuery({
       queryKey: ["arena", "section", "your_best", profileId],
-      enabled: discover,
       queryFn: make("your_best"),
       enabled: discover && !!profileId,
     });

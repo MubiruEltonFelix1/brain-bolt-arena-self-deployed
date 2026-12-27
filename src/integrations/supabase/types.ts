@@ -78,7 +78,6 @@ export type Database = {
           id: string;
           logo_url: string | null;
           organization_name: string;
-          owner_id: string;
           owner_principal_id: string | null;
           primary_color: string | null;
           secondary_color: string | null;
@@ -89,7 +88,6 @@ export type Database = {
           id?: string;
           logo_url?: string | null;
           organization_name: string;
-          owner_id: string;
           owner_principal_id?: string | null;
           primary_color?: string | null;
           secondary_color?: string | null;
@@ -100,7 +98,6 @@ export type Database = {
           id?: string;
           logo_url?: string | null;
           organization_name?: string;
-          owner_id?: string;
           owner_principal_id?: string | null;
           primary_color?: string | null;
           secondary_color?: string | null;
@@ -902,6 +899,7 @@ export type Database = {
           current_question_index: number;
           current_question_revealed: boolean;
           current_question_started_at: string | null;
+          game_mode: string;
           host_id: string;
           id: string;
           league_id: string | null;
@@ -923,6 +921,7 @@ export type Database = {
           current_question_index?: number;
           current_question_revealed?: boolean;
           current_question_started_at?: string | null;
+          game_mode?: string;
           host_id: string;
           id?: string;
           league_id?: string | null;
@@ -944,6 +943,7 @@ export type Database = {
           current_question_index?: number;
           current_question_revealed?: boolean;
           current_question_started_at?: string | null;
+          game_mode?: string;
           host_id?: string;
           id?: string;
           league_id?: string | null;

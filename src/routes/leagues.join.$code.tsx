@@ -180,7 +180,7 @@ function LeagueCodePage() {
             <div className="space-y-3" aria-live="polite">
               {live && (
                 <Link to="/join/$code" params={{ code: live }} className={primary}>
-                  Join live game · PIN {live}
+                  Join lobby · PIN {live}
                 </Link>
               )}
 
