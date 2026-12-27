@@ -1,3 +1,4 @@
+import { recordIssue } from "@/lib/runtime-health";
 import { useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { joinReceiver, type Seat } from "@/lib/lobby-joins";
@@ -19,12 +20,16 @@ export function useLobbyJoins(
           .eq("session_id", sessionId)
           .in("id", ids)
           .order("joined_at")
+          .abortSignal(AbortSignal.timeout(8000))
           .returns<Seat[]>();
         if (error) throw error;
         return data ?? [];
       },
       (seats) => latest.current.apply(seats),
-      () => latest.current.resync(),
+      () => {
+        recordIssue("roster");
+        latest.current.resync();
+      },
     );
     receiver.current = queue;
     return () => {

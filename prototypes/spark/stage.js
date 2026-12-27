@@ -30,7 +30,7 @@ export function mountStage(canvas, onFailure) {
     onscreen = true;
   const visibility = new IntersectionObserver(([entry]) => {
     onscreen = entry.isIntersecting;
-    dirty = true;
+    invalidate();
   });
   renderer.autoClear = false;
   function dispose(root) {
@@ -50,6 +50,14 @@ export function mountStage(canvas, onFailure) {
     clock = 0,
     frame = 0,
     stopped = false;
+  function invalidate() {
+    dirty = true;
+    if (!stopped && !frame && onscreen && !document.hidden)
+      frame = requestAnimationFrame(tick);
+  }
+  document.addEventListener("visibilitychange", invalidate);
+  reduce.addEventListener("change", invalidate);
+
   function resize() {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -110,12 +118,14 @@ export function mountStage(canvas, onFailure) {
       models[i].key = null;
     }
     batches.collect(rigs);
-    dirty = true;
+    invalidate();
   }
   function stop() {
     if (stopped) return;
     stopped = true;
     cancelAnimationFrame(frame);
+    document.removeEventListener("visibilitychange", invalidate);
+    reduce.removeEventListener("change", invalidate);
     observer.disconnect();
     visibility.disconnect();
     batches.dispose();
@@ -133,8 +143,9 @@ export function mountStage(canvas, onFailure) {
   }
   function tick(now) {
     if (stopped) return;
-    frame = requestAnimationFrame(tick);
+    frame = 0;
     if (!onscreen || document.hidden) return;
+    if (!reduce.matches) frame = requestAnimationFrame(tick);
     if (!dirty && (reduce.matches || now - last < 1000 / (quality < 1 ? 20 : 28))) return;
     if (!dirty && last && quality > 0.65) {
       slow = now - last > 75 ? slow + 1 : 0;
@@ -188,7 +199,7 @@ export function mountStage(canvas, onFailure) {
   const observer = new ResizeObserver(resize);
   const changes = new MutationObserver((records) => {
     if (records.every((r) => r.attributeName === "data-cheer")) {
-      dirty = true;
+      invalidate();
       return;
     }
     try {
@@ -208,7 +219,7 @@ export function mountStage(canvas, onFailure) {
   canvas.addEventListener("webglcontextlost", fail);
   try {
     resize();
-    frame = requestAnimationFrame(tick);
+    invalidate();
   } catch (err) {
     stop();
     throw err;

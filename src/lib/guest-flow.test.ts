@@ -130,12 +130,12 @@ describe("account-dependent actions are gated", () => {
     expect(HOST).toContain('session.status === "active"');
     expect(HOST).toContain('session.status === "question_results"');
     // The lobby is not a live game: sign-in is still requested there.
-    expect(HOST).toContain('const inLobby = session.status === "lobby"');
+    expect(HOST).toContain('const inLobby = session?.status === "lobby"');
   });
 });
 
 describe("authorization regression", () => {
-  const migrations = readdirSync(join(ROOT, "supabase/migrations"));
+  const migrations = readdirSync(join(ROOT, "supabase/migrations")).sort();
   const allSql = migrations
     .filter((f) => f.endsWith(".sql"))
     .map((f) => read(`supabase/migrations/${f}`))
@@ -223,24 +223,11 @@ describe("authorization regression", () => {
     expect(fix).toContain("REVOKE ALL ON FUNCTION public.create_session_claim(uuid, text) FROM PUBLIC");
   });
 
-  test("suspending the host gate grants no privilege", () => {
-    // `gateSuspended` only stops the client navigating away when a host's
-    // token dies mid-game. Every control action must therefore still be
-    // authorized server-side, or that would be a privilege escalation.
-    const control = allSql.slice(allSql.indexOf("FUNCTION public.advance_question"));
-    const head = control.slice(0, 400);
-    expect(head).toContain("is_session_host");
-    expect(head).toMatch(/RAISE EXCEPTION/i);
-  });
-
-  test("host control RPCs are guarded by the session-host check", () => {
-    // A representative spread, not every RPC, to catch a regression where a
-    // control action loses its authorization.
-    for (const fn of ["advance_question", "skip_current_question", "start_game", "end_early"]) {
-      const idx = allSql.indexOf(`FUNCTION public.${fn}`);
-      if (idx === -1) continue;
-      const head = allSql.slice(idx, idx + 500);
-      expect(head).toContain("is_session_host");
+  test("latest host controls reject callers who are not session hosts", () => {
+    for (const fn of ["advance_question", "skip_current_question", "add_question_time", "pause_session", "resume_session", "reveal_current_question"]) {
+      const definition = new RegExp("CREATE (?:OR REPLACE )?FUNCTION public\\." + fn + "\\s*\\([^)]*\\)[^$]*?(\\$\\w*\\$)([\\s\\S]*?)\\1", "gi");
+      const body = Array.from(allSql.matchAll(definition)).at(-1)?.[2];
+      expect(body, fn).toMatch(/IF\s+NOT\s+(?:public\.)?is_session_host\(p_session_id\)\s+THEN\s+RAISE EXCEPTION/i);
     }
   });
 });

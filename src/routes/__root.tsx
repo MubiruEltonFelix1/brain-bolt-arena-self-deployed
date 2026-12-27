@@ -1,3 +1,4 @@
+import { monitorBrowser, recordIssue } from "@/lib/runtime-health";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -38,6 +39,7 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   const router = useRouter();
   useEffect(() => {
+    recordIssue("render");
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
@@ -105,6 +107,7 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
+  useEffect(monitorBrowser, []);
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const { user, status } = useAuthState();

@@ -1,3 +1,5 @@
+import { recordIssue } from "@/lib/runtime-health";
+import { TabDiagnostics } from "@/components/TabDiagnostics";
 import { MobileIcon } from "@/components/MobileIcon";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
@@ -14,7 +16,7 @@ import {
   DEFAULT_PREFS,
 } from "@/lib/api/preferences.functions";
 import { toastError } from "@/lib/errors";
-import type { UserPreference } from "@/lib/api/preferences.functions";
+import type { PrefValue } from "@/lib/api/preferences.functions";
 
 export const Route = createFileRoute("/settings")({
   component: SettingsPage,
@@ -42,7 +44,9 @@ function SettingsPage() {
   const { user, status } = useAuthState();
   const navigate = useNavigate();
   const [prefs, setPrefs] = useState<StoredPrefs>({ ...DEFAULT_PREFS });
-  const [prefsLoading, setPrefsLoading] = useState(true);
+  const [attempt, retry] = useState(0);
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Profile fields (editable, already supported by the profiles table).
@@ -51,54 +55,45 @@ function SettingsPage() {
     username: string | null;
     avatar_url: string | null;
   } | null>(null);
-  const [profileLoading, setProfileLoading] = useState(true);
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [editingProfile, setEditingProfile] = useState(false);
 
-  // Load preferences + profile.
   useEffect(() => {
+    setLoaded(null);
+    setLoadFailed(false);
+    setEditingProfile(false);
     if (!user) return;
     let cancelled = false;
-    (async () => {
+    async function load(id: string) {
       try {
-        const { data, error } = await getUserPreferences({ data: {} });
-        if (cancelled || error) return;
-        setPrefs((data?.preferences ?? {}) as StoredPrefs);
+        const [preferences, profileResult] = await Promise.all([
+          getUserPreferences({ data: {} }),
+          supabase.from("profiles").select("display_name, username, avatar_url").eq("id", id).maybeSingle(),
+        ]);
+        if (cancelled) return;
+        const row = profileResult.data;
+        if (preferences.error || profileResult.error || !row) throw new Error("Settings unavailable");
+        setPrefs({ ...DEFAULT_PREFS, ...preferences.preferences });
+        setProfile({ ...row, display_name: row.display_name ?? "" });
+        setDisplayName(row.display_name ?? "");
+        setUsername(row.username ?? "");
+      } catch {
+        if (!cancelled) {
+          recordIssue("settings");
+          setLoadFailed(true);
+        }
       } finally {
-        if (!cancelled) setPrefsLoading(false);
+        if (!cancelled) setLoaded(id);
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    (async () => {
-      const { data } = await supabase
-        .from("profiles")
-        .select("display_name, username, avatar_url")
-        .eq("id", user.id)
-        .maybeSingle();
-      if (cancelled || !data) return;
-      setProfile(
-        data as { display_name: string; username: string | null; avatar_url: string | null },
-      );
-      setDisplayName(data.display_name ?? "");
-      setUsername(data.username ?? "");
-      setProfileLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id]);
+    }
+    void load(user.id);
+    return () => { cancelled = true; };
+  }, [user?.id, attempt]);
 
   // --- Preference persistence ------------------------------------------------
 
-  const savePref = useCallback(async (key: PrefKey, value: unknown) => {
+  const savePref = useCallback(async (key: PrefKey, value: PrefValue) => {
     setSaving(true);
     try {
       const result = await setUserPreference({
@@ -113,6 +108,7 @@ function SettingsPage() {
       setPrefs((prev) => ({ ...prev, [key]: value }));
       toast.success("Saved");
     } catch (err) {
+      recordIssue("settings");
       if (err instanceof Error && err.name === "ValidationError") {
         toast.error(err.message);
       } else {
@@ -183,13 +179,22 @@ function SettingsPage() {
     }
   }
 
-  if (status === "loading" || prefsLoading || profileLoading) {
+  if (status === "loading" || (user && loaded !== user.id)) {
     return (
       <HostShell title="Settings">
         <PageLoader fill="section" label="Loading settings" />
       </HostShell>
     );
   }
+
+  if (user && loadFailed) return (
+    <HostShell title="Settings">
+      <div className="mx-auto max-w-md p-8 text-center space-y-4">
+        <p role="alert">Couldn’t load your settings. Check your connection and try again.</p>
+        <button className="min-h-12 rounded-xl bg-volt text-black font-bold px-6" onClick={() => retry(n => n + 1)}>Retry</button>
+      </div>
+    </HostShell>
+  );
 
   if (!user || !profile) {
     return (
@@ -402,6 +407,8 @@ function SettingsPage() {
           </div>
         </section>
 
+        <TabDiagnostics />
+
         {/* Notifications */}
         <section className="border border-border bg-card p-6 space-y-6">
           <div className="flex items-center gap-3">
@@ -425,41 +432,18 @@ function SettingsPage() {
 }
 
 function PrefRow({
-  key,
   label,
   description,
   value,
   onChange,
   disabled,
 }: {
-  key: PrefKey;
   label: string;
   description: string;
   value: boolean;
   onChange: (v: boolean) => void;
   disabled: boolean;
 }) {
-  const [local, setLocal] = useState<boolean>(value);
-  const [pending, setPending] = useState(false);
-
-  useEffect(() => {
-    setLocal(value);
-  }, [value]);
-
-  async function toggle() {
-    const next = !local;
-    setLocal(next);
-    setPending(true);
-    try {
-      await onChange(next);
-    } catch {
-      setLocal(!next);
-      toast.error("Couldn't save preference.");
-    } finally {
-      setPending(false);
-    }
-  }
-
   return (
     <div className="flex items-center justify-between gap-4 p-3">
       <div className="min-w-0 flex-1">
@@ -469,16 +453,17 @@ function PrefRow({
       <button
         type="button"
         role="switch"
-        aria-checked={local}
-        onClick={toggle}
-        disabled={disabled || pending}
-        className={`relative inline-flex size-11 cursor-pointer items-center rounded-full border-2 p-0.5 transition-colors ${
-          local ? "border-volt bg-volt" : "border-border bg-background/30"
+        aria-label={label}
+        aria-checked={value}
+        onClick={() => onChange(!value)}
+        disabled={disabled}
+        className={`relative inline-flex w-14 h-8 shrink-0 cursor-pointer items-center rounded-full border-2 p-0.5 transition-colors ${
+          value ? "border-volt bg-volt" : "border-border bg-background/30"
         }`}
       >
         <span
           className={`block size-5 rounded-full bg-background transition-transform ${
-            local ? "translate-x-6" : "translate-x-1"
+            value ? "translate-x-6" : "translate-x-1"
           }`}
         />
       </button>

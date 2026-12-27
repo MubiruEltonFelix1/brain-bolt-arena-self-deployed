@@ -288,15 +288,16 @@ export async function shareShareCard(node: HTMLElement | null, data: ShareResult
                 ? `I finished ${place}${ordinalSuffix(place)} in Brain Bolt. Think you can beat my score?`
                 : "I just finished a game in Brain Bolt. Think you can beat my score?",
       });
-      return;
-    } catch {
-      /* user cancelled — fall through to download */
+      return "native" as const;
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
     }
   }
   const link = document.createElement("a");
   link.download = `brainbolt-${data.nickname.replace(/[^a-z0-9]/gi, "_")}-${place?"rank"+place:"arena"}.png`;
   link.href = dataUrl;
   link.click();
+  return "image" as const;
 }
 
 // Kept for backward compatibility; not used by the new inline flow.
@@ -331,7 +332,7 @@ export function ShareResultCard({
       <div className="w-full max-w-[420px] flex flex-col items-center gap-4 my-4" onClick={(e) => e.stopPropagation()}>
         <ShareCardPreview data={data} cardRef={cardRef} />
         <div className="flex flex-col sm:flex-row gap-2 w-full">
-          <button onClick={() => run(() => shareShareCard(cardRef.current, data))} disabled={busy} className="flex-1 bg-volt text-background font-display text-lg py-3 skew-cta disabled:opacity-50">
+          <button onClick={() => run(async () => { await shareShareCard(cardRef.current, data); })} disabled={busy} className="flex-1 bg-volt text-background font-display text-lg py-3 skew-cta disabled:opacity-50">
             {busy ? "PREPARING…" : "SHARE"}
           </button>
           <button onClick={() => run(() => downloadShareCard(cardRef.current, data))} disabled={busy} className="flex-1 border border-border bg-card text-foreground font-display text-lg py-3 skew-cta disabled:opacity-50">

@@ -997,5 +997,32 @@ export function createMarkers({ q, yes }) {
             OR (NOT client AND NOT has_function_privilege('service_role',to_regprocedure(sig),'execute'))
         )`),
     },
+    {
+      file: "20261227090000_arena_comparison.sql",
+      marker: "Arena comparison and best scores",
+      applied: () => yes("SELECT to_regprocedure('public.arena_comparison(uuid,uuid,text)') IS NOT NULL AND to_regclass('public.arena_best_scores') IS NOT NULL"),
+    },
+    {
+      file: "20261227090100_arena_challenges.sql",
+      marker: "Three playable Arena challenges",
+      applied: () => yes("SELECT count(distinct quiz_id)=3 FROM public.questions WHERE is_playable AND quiz_id IN ('bb110000-0000-4000-8000-000000000001','bb110000-0000-4000-8000-000000000002','bb110000-0000-4000-8000-000000000003')"),
+      guard: () => false,
+      guardNote: "Editorial content must be reviewed before publishing or replaying.",
+    },
+    {
+      file: "20261228090000_live_game_counts.sql",
+      marker: "Live counts exclude lobbies",
+      applied: () => yes("SELECT count(*)=2 FROM pg_proc WHERE oid IN (to_regprocedure('public.admin_platform_stats()'),to_regprocedure('public.list_public_leagues()')) AND prosrc LIKE '%status IN (''active'',''question_results'')%'"),
+    },
+    {
+      file: "20261228090100_restore_branding_create.sql",
+      marker: "Branding creation policy",
+      applied: () => yes("SELECT EXISTS (SELECT FROM pg_policies WHERE schemaname='public' AND tablename='branding_profiles' AND cmd='INSERT' AND 'authenticated'=ANY(roles) AND with_check LIKE '%current_principal_id()%branding.create%')"),
+    },
+    {
+      file: "20261228120000_live_activity_window.sql",
+      marker: "24-hour live activity window",
+      applied: () => yes("SELECT count(*)=3 FROM pg_proc WHERE oid IN (to_regprocedure('public.admin_platform_stats()'),to_regprocedure('public.list_public_leagues()'),to_regprocedure('public.admin_live_sessions()')) AND prosrc LIKE '%current_question_started_at >= now() - interval ''24 hours''%'"),
+    },
   ].sort((a, b) => a.file.localeCompare(b.file));
 }

@@ -1,3 +1,4 @@
+import { recordIssue } from "@/lib/runtime-health";
 import { useEffect, useRef } from "react";
 
 export function CrewStage() {
@@ -7,6 +8,8 @@ export function CrewStage() {
     let gone = false,
       dispose: (() => void) | undefined;
     const fallback = () => {
+      if (gone) return;
+      recordIssue("graphics");
       delete canvas.dataset.ready;
       canvas.hidden = true;
     };

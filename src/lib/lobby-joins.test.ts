@@ -76,3 +76,50 @@ test("failed seat read requests authoritative resync", async () => {
   expect(recover).toBe(1);
   queue.dispose();
 });
+
+test("1,000 seats in overlapping bursts use one read at a time", async () => {
+  const ids = Array.from({ length: 1000 }, () => crypto.randomUUID());
+  let active = 0, peak = 0, refreshes = 0;
+  const batches: number[] = [];
+  let roster: Seat[] = [];
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  let finish!: () => void;
+  const done = new Promise<void>(resolve => { finish = resolve; });
+  const queue = joinReceiver(async batch => {
+    batches.push(batch.length);
+    peak = Math.max(peak, ++active);
+    await hold;
+    active--;
+    return batch.map(id => ({ ...seat, id }));
+  }, rows => {
+    roster = mergeSeats(roster, rows);
+    if (roster.length === 1000) finish();
+  }, () => refreshes++, 1);
+  try {
+    for (const id of ids.slice(0, 32)) queue.receive({ participant_id: id });
+    await Bun.sleep(10);
+    for (const id of ids) queue.receive({ payload: { participant_id: id } });
+    await Bun.sleep(10);
+    release();
+    await done;
+    expect(peak).toBe(1);
+    expect(batches.length).toBe(32);
+    expect(Math.max(...batches)).toBe(32);
+    expect(new Set(roster.map(s => s.id))).toEqual(new Set(ids));
+    expect(refreshes).toBe(0);
+  } finally {
+    release();
+    queue.dispose();
+  }
+});
+
+test("missing seats trigger one refresh", async () => {
+  let refreshes = 0;
+  const queue = joinReceiver(async () => [], () => {}, () => refreshes++, 1);
+  queue.receive({ participant_id: id });
+  queue.receive({ participant_id: crypto.randomUUID() });
+  await Bun.sleep(15);
+  queue.dispose();
+  expect(refreshes).toBe(1);
+});

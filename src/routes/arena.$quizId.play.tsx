@@ -1,3 +1,5 @@
+import { recordIssue } from "@/lib/runtime-health";
+import { trackResultEvent } from "@/lib/result-analytics";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toastError } from "@/lib/errors";
@@ -260,6 +262,7 @@ function ArenaPlay() {
     }
   }
   function finish() {
+    trackResultEvent("result_viewed", { mode: "arena" });
     setPhase("done");
     const answers = answersRef.current;
     // The client never reports a score: it sends the raw answers and the
@@ -293,11 +296,14 @@ function ArenaPlay() {
             fetchArenaRunInsights(runId).catch(() => null),
             fetchPreviousBest({ quizId, profileId: user.id, beforeRunId: runId }).catch(() => null),
           ]).then(([i, prev]) => {
+            if (runId !== runIdRef.current) return;
             if (i) setInsights(i);
             if (prev != null) setServerPrevBest(prev);
           });
         })
         .catch((e) => {
+          if (runId !== runIdRef.current) return;
+          recordIssue("grade");
           // Platform-closed or quiz-unavailable race condition: the server
           // raises a structured error. Surface a friendly message and bail
           // to the catalog.
@@ -320,7 +326,7 @@ function ArenaPlay() {
         .finally(() => {
           // Even a failed grade must release the comparative claims, or the
           // badge would never render for this run.
-          setGradeSettled(true);
+          if (runId === runIdRef.current) setGradeSettled(true);
         });
     } else if (total > 0) {
       // The ticket maps to a server-scored guest run.
@@ -380,6 +386,7 @@ function ArenaPlay() {
   }
 
   function replay() {
+    trackResultEvent("replay_clicked", { mode: "arena" });
     runIdRef.current = crypto.randomUUID();
     answersRef.current = [];
     setPrevBest(readPersonalBest(quizId));
@@ -927,6 +934,7 @@ function Completion({
   const [storageError, setStorageError] = useState(false);
   function startSave() {
     if (!claimToken) return;
+    trackResultEvent("save_result_clicked", { mode: "arena" });
     try {
       savePendingClaim({
         token: claimToken,
@@ -986,7 +994,9 @@ function Completion({
     if (!gradeSettled || sharing) return;
     setSharing(true);
     try {
-      await shareShareCard(shareCardRef.current, shareData);
+      trackResultEvent("result_share_clicked", { mode: "arena" });
+      const method = await shareShareCard(shareCardRef.current, shareData);
+      if (method) trackResultEvent("result_share_completed", { mode: "arena", shareMethod: method });
     } catch (e) {
       toastError(e, { context: "arena share", fallback: "Couldn't share your result." });
     } finally {

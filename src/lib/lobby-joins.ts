@@ -35,17 +35,28 @@ export function joinReceiver(
   const pending = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
+  const inFlight = new Set<string>();
+  function schedule() {
+    if (!stopped && pending.size && !inFlight.size) timer ??= setTimeout(flush, delay);
+  }
   async function flush() {
     timer = undefined;
     const ids = Array.from(pending);
     pending.clear();
+    for (const id of ids) inFlight.add(id);
     try {
       const seats: Seat[] = [];
       for (let i = 0; i < ids.length && !stopped; i += 32)
         seats.push(...(await read(ids.slice(i, i + 32))));
-      if (!stopped) apply(seats);
+      if (stopped) return;
+      const found = new Set(seats.map(s => s.id));
+      if (seats.length) apply(seats);
+      if (ids.some(id => !found.has(id))) resync();
     } catch {
       if (!stopped) resync();
+    } finally {
+      inFlight.clear();
+      schedule();
     }
   }
   function receive(message: unknown) {
@@ -74,8 +85,8 @@ export function joinReceiver(
       ]);
       return;
     }
-    pending.add(id);
-    timer ??= setTimeout(flush, delay);
+    if (!inFlight.has(id)) pending.add(id);
+    schedule();
   }
   return {
     receive,
