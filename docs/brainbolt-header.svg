@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 244" role="img" aria-labelledby="title">
+  <title id="title">BrainBolt — Live quizzes and solo challenges</title>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".3">
+      <stop stop-color="#021421"/><stop offset=".7" stop-color="#06314a"/><stop offset="1" stop-color="#095668"/>
+    </linearGradient>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="5" cy="5" r="1.4" fill="#78e7ff" opacity=".16"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="244" rx="24" fill="url(#sky)"/>
+  <path fill="url(#dots)" d="M28 12h1144v220H28z"/>
+  <g transform="translate(920 120) skewX(-14)" fill="none" stroke="#47ebff" opacity=".35">
+    <circle r="95" stroke-width="2"/><circle r="120" stroke-dasharray="3 12" stroke-width="6"/><circle r="171"/>
+    <path d="M-230 0h480M0-120v240"/>
+  </g>
+  <path fill="#02cee6" d="M943 34h79l-70 71h47L855 225l42-87h-57z"/>
+  <path fill="#ceff00" d="M935 24h79l-70 71h47L847 215l42-87h-57z"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-weight="900">
+    <text x="94" y="142" transform="skewX(-10)" font-size="110" letter-spacing="-6" fill="white">BRAIN<tspan fill="#ceff00">BOLT</tspan></text>
+    <text x="76" y="194" font-size="22" letter-spacing="4" fill="#a6edff">LIVE QUIZZES  /  SOLO CHALLENGES</text>
+  </g>
+</svg>
