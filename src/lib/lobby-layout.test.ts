@@ -16,6 +16,7 @@ import {
   joinInstruction,
   joinUrlFor,
   lobbyLayout,
+  crowdLayout,
   playerWallSlice,
 } from "@/lib/lobby-layout";
 
@@ -192,4 +193,22 @@ describe("join URL + instruction", () => {
     expect(text).toContain("Game PIN");
     expect(text).toContain("351 208");
   });
+});
+
+test("host groups cover every seat once with at most four rows", () => {
+  for (const width of [320, 390, 768, 1024, 1366, 1920]) {
+    const layout = lobbyLayout(width);
+    for (const total of [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 17, 50, 100, 250]) {
+      const seen: number[] = [];
+      for (let i = 0; i < total; i += layout.playerCapacity) {
+        const count = Math.min(layout.playerCapacity, total - i);
+        const { columns, rows } = crowdLayout(count, layout);
+        expect(rows).toBeLessThanOrEqual(4);
+        expect(columns * rows).toBeGreaterThanOrEqual(count);
+        expect(columns).toBeLessThanOrEqual(width < 600 ? 2 : 4);
+        for (let n = 0; n < count; n++) seen.push(n + i);
+      }
+      expect(new Set(seen).size).toBe(total);
+    }
+  }
 });

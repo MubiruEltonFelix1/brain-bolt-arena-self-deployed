@@ -140,3 +140,11 @@ export function joinUrlFor(origin: string, code: string): string {
 export function displayJoinUrl(url: string): string {
   return url.replace(/^https?:\/\//, "");
 }
+
+/** Center short rows while keeping the stage independent of group size. */
+export function crowdLayout(count: number, layout: LobbyLayout) {
+  const maxColumns = layout.presentation || layout.sideBySide ? 4 : layout.playerColumns;
+  const columns = Math.min(maxColumns, Math.ceil(Math.sqrt(count * 1.15)), count);
+  const rows = columns ? Math.ceil(count / columns) : 0;
+  return { columns, rows };
+}

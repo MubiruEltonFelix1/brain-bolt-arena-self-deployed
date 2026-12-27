@@ -1,8 +1,10 @@
+import { CrewStage } from "./CrewStage";
+import { parseCrew } from "@/lib/crew";
 import { MobileIcon } from "@/components/MobileIcon";
 import { useEffect, useState } from "react";
 import { LobbyBot } from "./LobbyBot";
 import { playerCountLabel } from "@/lib/terminology";
-import { playerWallSlice, type LobbyLayout } from "@/lib/lobby-layout";
+import { crowdLayout, playerWallSlice, type LobbyLayout } from "@/lib/lobby-layout";
 import type { LobbyReactionEvent } from "@/lib/lobby-reactions";
 
 export type LobbyPlayer = {
@@ -53,15 +55,22 @@ export function PlayerWall({
     const timer = window.setInterval(() => setIndex((i) => (i + 1) % pages), 6500);
     return () => window.clearInterval(timer);
   }, [pages, paused]);
-  const { visible, hiddenCount } = playerWallSlice(players.slice(page * capacity), capacity);
+  const { visible, hiddenCount } = playerWallSlice(
+    host ? players.slice(page * capacity, (page + 1) * capacity) : players,
+    capacity,
+  );
 
-  const columnClass = host
-    ? "w-1/2 sm:w-1/3 lg:w-1/4"
-    : layout.playerColumns === 4
-      ? "w-1/2 sm:w-1/3 xl:w-1/4"
-      : layout.playerColumns === 3
-        ? "w-1/2 sm:w-1/3"
-        : "w-1/2";
+  const stage = host && players.some((p) => parseCrew(p.avatarId));
+  const { columns, rows } = crowdLayout(visible.length, layout);
+  const columnClass = stage
+    ? "crew-seat"
+    : host
+      ? "w-1/2 sm:w-1/3 lg:w-1/4"
+      : layout.playerColumns === 4
+        ? "w-1/2 sm:w-1/3 xl:w-1/4"
+        : layout.playerColumns === 3
+          ? "w-1/2 sm:w-1/3"
+          : "w-1/2";
 
   return (
     <section
@@ -90,7 +99,9 @@ export function PlayerWall({
                 key={r.key}
                 className="inline-flex items-center gap-1 px-2 py-0.5 border border-volt/30 bg-volt/10 font-mono text-[11px] text-foreground motion-safe:animate-join"
               >
-                <span aria-hidden="true"><MobileIcon symbol={r.emoji} /></span>
+                <span aria-hidden="true">
+                  <MobileIcon symbol={r.emoji} />
+                </span>
                 <span className="truncate max-w-[7rem]">{r.nickname}</span>
               </span>
             ))}
@@ -107,49 +118,68 @@ export function PlayerWall({
           <p className="sr-only" role="status" aria-live="polite">
             {playerCountLabel(players.length)}
           </p>
-          <ul className={`flex flex-wrap justify-center content-evenly flex-1`}>
-            {visible.map((p) => {
-              const activeEmoji = reactions?.[p.id];
-              const isCurrentPlayer = p.id === currentPlayerId;
-              return (
-                <li
-                  key={p.id}
-                  className={`relative flex min-w-0 flex-col items-center gap-1 px-1 pt-4 ${columnClass} ${
-                    isCurrentPlayer ? "text-volt" : ""
-                  }`}
-                >
-                  <LobbyBot player={p} cheering={Boolean(activeEmoji)} />
-                  <div className="flex w-full items-center justify-center gap-1">
-                    {p.teamColor && (
+          <div
+            data-crowd={stage || undefined}
+            className="crew-wall relative flex flex-1 overflow-hidden rounded-xl"
+          >
+            {stage && <CrewStage />}
+            <ul className="relative flex flex-wrap justify-center content-evenly flex-1">
+              {visible.map((p) => {
+                const look = stage && parseCrew(p.avatarId);
+                const activeEmoji = reactions?.[p.id];
+                const isCurrentPlayer = p.id === currentPlayerId;
+                return (
+                  <li
+                    key={p.id}
+                    style={
+                      stage ? { width: 100 / columns + "%", height: 100 / rows + "%" } : undefined
+                    }
+                    className={`relative flex min-w-0 flex-col items-center gap-1 px-1 pt-4 ${columnClass} ${
+                      isCurrentPlayer ? "text-volt" : ""
+                    }`}
+                  >
+                    <div
+                      data-seat={p.id}
+                      data-look={look ? look.join("") : undefined}
+                      data-cheer={Boolean(activeEmoji)}
+                      className={stage ? "crew-model" : undefined}
+                    >
+                      <LobbyBot player={p} cheering={Boolean(activeEmoji)} />
+                    </div>
+                    <div
+                      className={`flex max-w-full items-center justify-center gap-1 ${stage ? "rounded-full bg-black/75 px-2 text-white" : ""}`}
+                    >
+                      {p.teamColor && (
+                        <span
+                          aria-hidden="true"
+                          className="size-2.5 shrink-0"
+                          style={{ background: p.teamColor }}
+                        />
+                      )}
+                      <span className="truncate text-sm font-bold" title={p.nickname}>
+                        {p.nickname}
+                      </span>
+                      {isCurrentPlayer && (
+                        <span className="font-mono text-[9px] uppercase tracking-widest text-volt">
+                          You
+                        </span>
+                      )}
+                    </div>
+                    {activeEmoji && (
                       <span
                         aria-hidden="true"
-                        className="size-2.5 shrink-0"
-                        style={{ background: p.teamColor }}
-                      />
-                    )}
-                    <span className="truncate text-sm font-bold" title={p.nickname}>
-                      {p.nickname}
-                    </span>
-                    {isCurrentPlayer && (
-                      <span className="font-mono text-[9px] uppercase tracking-widest text-volt">
-                        You
+                        className="absolute top-1 right-1 rounded-full bg-card p-1 text-xl leading-none motion-safe:animate-join"
+                      >
+                        <MobileIcon symbol={activeEmoji} />
                       </span>
                     )}
-                  </div>
-                  {activeEmoji && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-1 right-1 rounded-full bg-card p-1 text-xl leading-none motion-safe:animate-join"
-                    >
-                      <MobileIcon symbol={activeEmoji} />
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
           {pages > 1 && (
-            <div className="flex justify-center items-center gap-2 text-sm">
+            <div className="flex flex-wrap justify-center items-center gap-1 text-sm">
               <button
                 type="button"
                 className="size-11 text-xl"
@@ -181,6 +211,17 @@ export function PlayerWall({
                 onClick={() => setPaused(!paused)}
               >
                 {paused ? "Resume" : "Pause"}
+              </button>
+              <button
+                type="button"
+                className="min-h-11 px-2 rounded-lg bg-volt/10 text-volt"
+                aria-label="Show latest arrivals"
+                onClick={() => {
+                  setPaused(true);
+                  setIndex(pages - 1);
+                }}
+              >
+                Latest
               </button>
             </div>
           )}

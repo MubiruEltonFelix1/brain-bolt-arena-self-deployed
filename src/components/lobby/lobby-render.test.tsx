@@ -421,3 +421,28 @@ test("a host with 100 players renders one group and keeps the full count", () =>
     expect(html).toContain("Next group");
   }
 });
+
+test("a mixed host roster has one shared stage, player labels and matching fallback art", () => {
+  const seats = players(2);
+  const html = renderToStaticMarkup(
+    <PlayerWall
+      host
+      players={[{ ...seats[0], avatarId: "crew1-512" }, { ...seats[1], avatarId: "owl" }]}
+      layout={DESKTOP}
+      reactions={{ [seats[0].id]: "🔥" }}
+    />,
+  );
+  expect(html.match(/<canvas/g)).toHaveLength(1);
+  expect(html).toContain('data-look="512"');
+  expect(html).toContain('data-cheer="true"');
+  expect(html).toContain("/crew/512.webp");
+  for (const seat of seats) expect(html).toContain(seat.nickname);
+});
+
+test("a phone lobby displays crew portraits without creating a WebGL context", () => {
+  const html = renderToStaticMarkup(
+    <PlayerWall players={[{ ...players(1)[0], avatarId: "crew1-700" }]} layout={PHONE} />,
+  );
+  expect(html).not.toContain("<canvas");
+  expect(html).toContain("/crew/700.webp");
+});

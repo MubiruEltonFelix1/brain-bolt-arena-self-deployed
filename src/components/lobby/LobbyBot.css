@@ -33,3 +33,57 @@
     transform: translateY(1px) scaleY(0.96);
   }
 }
+
+.crew-wall:has(> canvas[data-ready]) [data-look] img {
+  visibility: hidden;
+}
+.crew-wall [data-look] img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.crew-wall[data-crowd] {
+  flex: none;
+  height: clamp(360px, 54vh, 580px);
+  background: radial-gradient(ellipse at bottom, #12496c, #061223);
+}
+.crew-wall[data-crowd] ul {
+  height: 100%;
+  padding: 6px 2%;
+}
+.crew-wall .crew-seat {
+  justify-content: center;
+  padding: 4px 3px;
+  gap: 1px;
+}
+.crew-model {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-height: 265px;
+  min-height: 0;
+}
+.crew-model > * {
+  max-height: 100%;
+  max-width: 100%;
+}
+.crew-model:not([data-look]) > div {
+  transform: scale(0.76);
+}
+.crew-model[data-look] {
+  position: relative;
+}
+.crew-model[data-look] img {
+  position: absolute;
+  inset: 0;
+}
+.crew-wall[data-crowd] [title] {
+  line-height: 20px;
+}
+@media (max-width: 600px) {
+  .crew-wall[data-crowd] {
+    height: clamp(368px, 55svh, 475px);
+  }
+}

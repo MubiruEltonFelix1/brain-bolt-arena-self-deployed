@@ -1,3 +1,6 @@
+import { IslandPodium } from "@/components/lobby/IslandFinale";
+import { useLobbyJoins } from "@/hooks/use-lobby-joins";
+import { mergeSeats } from "@/lib/lobby-joins";
 import { MobileIcon } from "@/components/MobileIcon";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -7,7 +10,7 @@ import { ConnectionBanner, LiveScreenState } from "@/components/ConnectionState"
 import { supabase } from "@/integrations/supabase/client";
 import { seededShuffle } from "@/lib/game";
 import { standingsFor, rankPlayers, type Standing } from "@/lib/ranking";
-import { accentText, accentBorder, PODIUM_ACCENT_BORDER, PODIUM_ACCENT_BORDER_SOFT, PODIUM_ACCENT_SURFACE } from "@/lib/podium-accents";
+import { accentText, accentBorder, PODIUM_ACCENT_BORDER_SOFT, PODIUM_ACCENT_SURFACE } from "@/lib/podium-accents";
 import { presentHosted, shareMessage, type Metric } from "@/lib/result-presentation";
 import { trackResultEvent, detectShareMethod } from "@/lib/result-analytics";
 import { getParticipant, clearParticipant, type ParticipantIdentity } from "@/lib/participant-storage";
@@ -339,11 +342,11 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       .from("sessions")
       .select("id,code,status,current_question_index,current_question_started_at,current_question_revealed,team_mode,game_mode,question_order,quiz_id,league_id,paused_at,time_added_ms,quiz:quizzes(time_per_question,title),branding:branding_profiles(id,owner_principal_id,organization_name,logo_url,primary_color,secondary_color)")
       .eq("id", sessionId)
-      .maybeSingle();
+      .maybeSingle<Session>();
     if (sErr) { setLoadFailed(true); return; }
     if (!s) { setLoadFailed(true); return; }
     setLoadFailed(false);
-    setSession(s as unknown as Session);
+    setSession(s);
 
     const { data: qs } = await supabase.rpc("get_session_questions", { p_session_id: sessionId });
     const mappedQs: Question[] = ((qs as Array<Record<string, unknown>> | null) ?? []).map((r) => ({
@@ -367,7 +370,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 
     const { data: all } = await supabase
       .from("participants").select("id,nickname,score,streak,confidence_streak,team_id,avatar_id,joined_at")
-      .eq("session_id", sessionId).order("score", { ascending: false }).order("joined_at", { ascending: true });
+      .eq("session_id", sessionId).order("score", { ascending: false }).order("joined_at", { ascending: true }).returns<Participant[]>();
     if (all) {
       setParticipants(all as Participant[]);
       const mine = (all as Participant[]).find((p) => p.id === identity.id);
@@ -429,6 +432,12 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     setProgress((prev) => ({ answered: Math.max(prev.answered, seenAnsweredRef.current.size), total: prev.total }));
   }, []);
 
+  const onLobbyJoin = useLobbyJoins(sessionId, (seats) => {
+    setParticipants((prev) => mergeSeats<Participant>(prev, seats));
+    const mine = seats.find((seat) => seat.id === identity?.id);
+    if (mine) setMe((prev) => prev ? mergeSeats([prev], [mine])[0] : mine);
+  }, loadState);
+
   const { status: connStatus, recovered: connRecovered, stalled: connStalled } = useLiveChannel({
     enabled: !!identity,
     name: `session:${sessionId}`,
@@ -438,50 +447,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
           (payload) => setSession((prev) => ({ ...(prev as Session), ...(payload.new as Partial<Session>) } as Session))
         )
-        // game:join — append the new seat optimistically. The payload now
-        // carries nickname/score/streak/team_id/avatar_id/joined_at (see
-        // migration 20261006000000), so no full participants refetch is needed.
-        .on("broadcast", { event: "game:join" }, (msg) => {
-          const p = (msg?.payload ?? msg) as {
-            participant_id?: string;
-            nickname?: string;
-            score?: number;
-            streak?: number;
-            confidence_streak?: number;
-            team_id?: string | null;
-            avatar_id?: string | null;
-            joined_at?: string;
-          } | null;
-          if (!p?.participant_id) return;
-          setParticipants((prev) => {
-            if (prev.some((x) => x.id === p.participant_id)) return prev;
-            return [
-              ...prev,
-              {
-                id: p.participant_id,
-                nickname: p.nickname ?? "Player",
-                score: p.score ?? 0,
-                streak: p.streak ?? 0,
-                confidence_streak: p.confidence_streak ?? 0,
-                team_id: p.team_id ?? null,
-                avatar_id: p.avatar_id ?? null,
-                joined_at: p.joined_at ?? new Date().toISOString(),
-              },
-            ];
-          });
-          if (identity?.id === p.participant_id) {
-            setMe({
-              id: p.participant_id,
-              nickname: p.nickname ?? "Player",
-              score: p.score ?? 0,
-              streak: p.streak ?? 0,
-              confidence_streak: p.confidence_streak ?? 0,
-              team_id: p.team_id ?? null,
-              avatar_id: p.avatar_id ?? null,
-              joined_at: p.joined_at ?? new Date().toISOString(),
-            });
-          }
-        })
+        .on("broadcast", { event: "game:join" }, onLobbyJoin)
         .on("broadcast", { event: "game:answer_row" }, (msg) => countAnsweredEvent(msg))
         // game:answer — optimistic single-seat delta for the scoreboard and my
         // own row. NO full refetch: with N players each answering, a full
@@ -528,12 +494,12 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             ),
           );
           setMe((m) =>
-            m?.id === p.participant_id
+            m && m.id === p.participant_id
               ? {
                   ...m,
                   score: p.score ?? m.score,
                   streak: p.streak ?? m.streak,
-                  ...(p.confidence_streak !== undefined ? { confidence_streak: p.confidence_streak } : m.confidence_streak),
+                  ...(p.confidence_streak !== undefined ? { confidence_streak: p.confidence_streak } : {}),
                 }
               : m
           );
@@ -1081,6 +1047,8 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             roundNumber={currentIdx + 1}
             totalRounds={orderedQuestionIds.length}
             doublePoints={currentQuestion.double_points}
+            avatarId={me?.avatar_id ?? identity?.avatarId}
+            paused={timing.isPaused}
             introCountdown={timing.introCountdown}
             showIntroGo={timing.showIntroGo}
           />
@@ -2084,28 +2052,7 @@ function FinalView({
       {presentation.podium.length > 0 && (
         <section aria-label="Top three" className="space-y-2">
           <h3 className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">Top three</h3>
-          {presentation.podium.map((p) => (
-            <div
-              key={p.id}
-              className={`flex items-center gap-3 sm:gap-4 p-3 border ${
-                p.id === myId
-                  ? `${PODIUM_ACCENT_BORDER[p.rank]} ${PODIUM_ACCENT_SURFACE[p.rank]}`
-                  : "border-border bg-card"
-              }`}
-            >
-              <span className={`font-display text-2xl italic ${accentText(p.rank)} w-9 shrink-0 text-left`}>
-                #{p.rank}
-              </span>
-              <PlayerAvatar avatarId={p.avatarId} seed={p.id} size={32} />
-              <span className="font-bold grow text-left truncate">{p.nickname}</span>
-              {p.id === myId && (
-                <span className="font-mono text-[9px] uppercase tracking-widest text-volt shrink-0">you</span>
-              )}
-              <span className="font-display text-lg italic tabular-nums shrink-0">
-                {p.score.toLocaleString()}
-              </span>
-            </div>
-          ))}
+          <IslandPodium players={presentation.podium} myId={myId} />
           {!presentation.onPodium && presentation.rank.available && (
             <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50 text-left">
               You finished #{presentation.rank.value}. The podium above is someone else's.

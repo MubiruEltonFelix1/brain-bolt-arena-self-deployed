@@ -1,3 +1,4 @@
+import { crewImage } from "@/lib/crew";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import type { LobbyPlayer } from "./PlayerWall";
 import "./LobbyBot.css";
@@ -7,6 +8,17 @@ const colors = ["#c4fa54", "#55e5ff", "#ff93c3", "#ffbe53", "#ba9cff"];
 export function LobbyBot({ player, cheering }: { player: LobbyPlayer; cheering: boolean }) {
   const seed = Array.from(player.id).reduce((sum, char) => sum + char.charCodeAt(0), 0);
   const delay = `-${(seed % 23) / 10}s`;
+  const image = crewImage(player.avatarId);
+  if (image)
+    return (
+      <img
+        aria-hidden="true"
+        src={image}
+        alt=""
+        style={{ animationDelay: cheering ? "0s" : delay }}
+        className={`size-20 ${cheering ? "lobby-cheer" : "lobby-idle"}`}
+      />
+    );
   return (
     <div
       aria-hidden="true"

@@ -1,3 +1,4 @@
+import { crewImage } from "@/lib/crew";
 import { resolveAvatar } from "@/lib/avatar";
 
 type Props = {
@@ -13,7 +14,7 @@ export function PlayerAvatar({ avatarId, seed, size = 32, className, alt = "" }:
   const a = resolveAvatar(avatarId, seed);
   return (
     <img
-      src={a.url}
+      src={crewImage(avatarId) ?? a.url}
       alt={alt}
       width={size}
       height={size}

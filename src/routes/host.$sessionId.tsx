@@ -1,3 +1,6 @@
+import { IslandPodium } from "@/components/lobby/IslandFinale";
+import { useLobbyJoins } from "@/hooks/use-lobby-joins";
+import { mergeSeats } from "@/lib/lobby-joins";
 import { MobileIcon } from "@/components/MobileIcon";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -325,7 +328,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       .from("participants")
       .select("id,nickname,score,team_id,avatar_id,joined_at")
       .eq("session_id", sessionId)
-      .order("score", { ascending: false });
+      .order("score", { ascending: false }).order("joined_at");
     if (ps) setParticipants(ps as Participant[]);
     const { data: ts } = await supabase
       .from("teams")
@@ -390,7 +393,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       .from("participants")
       .select("id,nickname,score,team_id,avatar_id,joined_at")
       .eq("session_id", sessionId)
-      .order("score", { ascending: false });
+      .order("score", { ascending: false }).order("joined_at");
     if (data) setParticipants(data as Participant[]);
   }, [sessionId]);
   const refetchTeams = useCallback(async () => {
@@ -411,6 +414,10 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   // So both transports stay bound here, and the publication keeps participants,
   // answers, sessions and teams published — see the note at the participant
   // bindings below before removing either.
+  const onLobbyJoin = useLobbyJoins(sessionId, (seats) => {
+    setParticipants((prev) => mergeSeats<Participant>(prev, seats));
+  }, load);
+
   const { status: connStatus, recovered: connRecovered, stalled: connStalled } = useLiveChannel({
     enabled: true,
     name: `session:${sessionId}`,
@@ -426,39 +433,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             );
           },
         )
-        // game:join — append the new seat optimistically. The payload now
-        // carries nickname/score/team_id/avatar_id (see migration
-        // 20261006000000), so no full participants refetch is needed. Full
-        // reconciliation happens on resync/reconnect via onResync: load.
-        .on("broadcast", { event: "game:join" }, (msg) => {
-          const p = (msg?.payload ?? msg) as {
-            participant_id?: string;
-            nickname?: string;
-            score?: number;
-            streak?: number;
-            confidence_streak?: number;
-            team_id?: string | null;
-            avatar_id?: string | null;
-            joined_at?: string;
-          } | null;
-          if (!p?.participant_id) return;
-          setParticipants((prev) => {
-            if (prev.some((x) => x.id === p.participant_id)) return prev;
-            return [
-              ...prev,
-              {
-                id: p.participant_id,
-                nickname: p.nickname ?? "Player",
-                score: p.score ?? 0,
-                team_id: p.team_id ?? null,
-                avatar_id: p.avatar_id ?? null,
-                joined_at: p.joined_at,
-                ...(p.streak !== undefined ? { streak: p.streak } : {}),
-                ...(p.confidence_streak !== undefined ? { confidence_streak: p.confidence_streak } : {}),
-              },
-            ];
-          });
-        })
+        .on("broadcast", { event: "game:join" }, onLobbyJoin)
         // game:answer — optimistic single-seat delta. NO full refetch: with N
         // players each answering, a full refetch per broadcast is O(N^2) and
         // is what causes the ~35-player wall. The resync path reconciles on
@@ -468,6 +443,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             participant_id?: string;
             score?: number;
             streak?: number;
+            confidence_streak?: number;
           } | null;
           if (!p?.participant_id) return;
           setParticipants((prev) =>
@@ -1153,6 +1129,9 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                 totalRounds={totalRounds}
                 questionText={currentQuestion.text}
                 doublePoints={currentQuestion.double_points}
+                introCountdown={timing.introCountdown}
+                showIntroGo={timing.showIntroGo}
+                paused={timing.isPaused}
                 playersReady={participants.length}
                 playersTotal={participants.length}
               />
@@ -1299,7 +1278,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             )}
 
             {session.status === "ended" && (
-              <div className="bg-card border border-border p-8 space-y-6">
+              <div className="bg-card border border-border p-3 sm:p-8 space-y-6">
                 <div className="text-center space-y-2">
                   <p className="font-mono text-xs uppercase text-volt">Game complete</p>
                   <h2 className="font-display text-5xl italic uppercase">GG WP</h2>
@@ -1938,131 +1917,14 @@ function RoundResultsView({
   );
 }
 
-function PodiumCard({
-  p,
-  place,
-  height,
-  delay,
-  medal,
-  colorVar,
-}: {
-  p: Participant;
-  place: number;
-  height: string;
-  delay: string;
-  medal: string;
-  colorVar: string;
-}) {
-  const initials = p.nickname.slice(0, 2).toUpperCase();
-  return (
-    <div
-      className="flex flex-col items-center gap-3"
-      style={{ animation: `podium-rise 0.7s cubic-bezier(0.32,0.72,0,1) ${delay} both` }}
-    >
-      <div className="relative">
-        <div
-          className="size-20 md:size-24 rounded-full grid place-items-center border-2 overflow-hidden"
-          style={{
-            borderColor: colorVar,
-            background: `color-mix(in oklab, ${colorVar} 15%, transparent)`,
-            boxShadow: `0 0 30px color-mix(in oklab, ${colorVar} 40%, transparent)`,
-          }}
-        >
-          <PlayerAvatar
-            avatarId={p.avatar_id}
-            seed={p.id}
-            size={92}
-            className="!border-0 !rounded-full"
-          />
-        </div>
-        <div
-          className="absolute -top-2 -right-2 size-9 rounded-full grid place-items-center font-display italic text-background text-sm"
-          style={{
-            background: colorVar,
-            animation: `badge-pop 0.5s cubic-bezier(0.32,0.72,0,1) ${delay} both`,
-          }}
-        >
-          #{place}
-        </div>
-      </div>
-      <div className="text-center max-w-full px-2">
-        <p className="font-bold text-base md:text-lg truncate">{p.nickname}</p>
-        <p className="font-display text-2xl md:text-3xl italic" style={{ color: colorVar }}>
-          {p.score.toLocaleString()}
-        </p>
-      </div>
-      <div
-        className="w-full border-t-2 rounded-t-md flex items-start justify-center pt-3 relative overflow-hidden"
-        style={{
-          height,
-          background: `linear-gradient(180deg, color-mix(in oklab, ${colorVar} 18%, transparent), color-mix(in oklab, ${colorVar} 4%, transparent))`,
-          borderColor: colorVar,
-          boxShadow: `inset 0 -20px 40px color-mix(in oklab, ${colorVar} 15%, transparent)`,
-        }}
-      >
-        <span className="font-display text-4xl md:text-6xl italic" style={{ color: colorVar }}>
-          <MobileIcon symbol={medal} />
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function Podium({ participants }: { participants: Participant[] }) {
-  const sorted = [...participants].sort((a, b) => b.score - a.score);
-  const [first, second, third] = sorted;
-  const rest = sorted.slice(3);
-
-  const GOLD = "#FFD447";
-  const SILVER = "#D8DEE9";
-  const BRONZE = "#CD7F32";
-
+function Podium({ participants }: { participants: (Participant & { rank: number })[] }) {
+  const winners = participants.filter(p => p.rank <= 3).map(p => ({
+    id: p.id, rank: p.rank, nickname: p.nickname, avatarId: p.avatar_id, score: p.score,
+  }));
+  const rest = participants.filter(p => p.rank > 3);
   return (
     <div className="space-y-8">
-      <div className="relative bg-gradient-to-b from-background/20 to-transparent p-4 md:p-8 rounded-lg overflow-hidden">
-        <Confetti />
-        <div className="relative grid grid-cols-3 gap-3 md:gap-6 items-end max-w-3xl mx-auto">
-          {second ? (
-            <PodiumCard
-              p={second}
-              place={2}
-              height="90px"
-              delay="0.25s"
-              medal="🥈"
-              colorVar={SILVER}
-            />
-          ) : (
-            <div />
-          )}
-          {first ? (
-            <div className="scale-105 md:scale-110">
-              <PodiumCard
-                p={first}
-                place={1}
-                height="140px"
-                delay="0.55s"
-                medal="🥇"
-                colorVar={GOLD}
-              />
-            </div>
-          ) : (
-            <div />
-          )}
-          {third ? (
-            <PodiumCard
-              p={third}
-              place={3}
-              height="65px"
-              delay="0.1s"
-              medal="🥉"
-              colorVar={BRONZE}
-            />
-          ) : (
-            <div />
-          )}
-        </div>
-      </div>
-
+      <IslandPodium players={winners} host />
       {rest.length > 0 && (
         <div className="border border-border bg-background/40 rounded-md overflow-hidden">
           <div className="grid grid-cols-[60px_1fr_100px] px-4 py-2 border-b border-border bg-card">
@@ -2076,7 +1938,7 @@ function Podium({ participants }: { participants: Participant[] }) {
                 key={p.id}
                 className={`grid grid-cols-[60px_28px_1fr_100px] gap-2 px-4 py-2 items-center transition-colors hover:bg-volt/10 ${i % 2 === 0 ? "bg-background/20" : "bg-transparent"}`}
               >
-                <span className="font-mono text-sm text-foreground/50">#{i + 4}</span>
+                <span className="font-mono text-sm text-foreground/50">#{p.rank}</span>
                 <PlayerAvatar avatarId={p.avatar_id} seed={p.id} size={24} />
                 <span className="font-medium text-sm truncate">{p.nickname}</span>
                 <span className="font-display text-base italic text-volt text-right">

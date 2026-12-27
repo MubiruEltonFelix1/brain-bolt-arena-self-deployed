@@ -1,3 +1,4 @@
+import { IslandLaunch } from "./lobby/IslandFinale";
 import { MobileIcon } from "@/components/MobileIcon";
 import { useEffect } from "react";
 import { getQuestionMeta } from "@/lib/question-meta";
@@ -14,6 +15,8 @@ type Props = {
   playersReady?: number;
   playersTotal?: number;
   /** Server-timeline countdown (seconds left in the intro window). */
+  avatarId?: string | null;
+  paused?: boolean;
   introCountdown?: number;
   /** True during the final ~350ms — render GO. */
   showIntroGo?: boolean;
@@ -36,6 +39,8 @@ export function QuestionIntro({
   doublePoints,
   playersReady,
   playersTotal,
+  avatarId,
+  paused,
   introCountdown,
   showIntroGo,
 }: Props) {
@@ -54,6 +59,13 @@ export function QuestionIntro({
       haptic(10);
     }
   }, [variant, introCountdown, showIntroGo]);
+
+  if (roundNumber === 1 && introCountdown !== undefined) {
+    return <IslandLaunch seconds={introCountdown} go={!!showIntroGo} progress={clampedProgress}
+      rounds={totalRounds} doublePoints={doublePoints} label={meta.label} description={meta.description}
+      question={variant === "host" ? questionText : undefined} ready={playersReady} total={playersTotal}
+      avatarId={avatarId} paused={paused} />;
+  }
 
   const color = ACCENT_VAR[meta.accent] ?? "var(--volt)";
   const tint = `color-mix(in oklab, ${color} 12%, transparent)`;
