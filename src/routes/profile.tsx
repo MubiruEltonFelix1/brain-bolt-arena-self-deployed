@@ -3,9 +3,13 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthGate } from "@/hooks/use-auth-gate";
 import { HostShell } from "@/components/host-shell";
-import { AvatarPicker } from "@/components/AvatarPicker";
+import { CrewPicker } from "@/components/lobby/CrewPicker";
+import { ArenaCrew } from "@/components/arena/ArenaCrew";
+import { PlayerProgress } from "@/components/PlayerProgress";
+import { parseCrew, loadCrew, rememberCrew } from "@/lib/crew";
+import { rankedPlace, runXP } from "@/lib/progression";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
-import { DEFAULT_AVATAR_ID, resolveAvatar } from "@/lib/avatar";
+import { DEFAULT_AVATAR_ID } from "@/lib/avatar";
 import {
   computeStats,
   personalBest,
@@ -60,6 +64,9 @@ function ProfilePage() {
   const gate = useAuthGate({ reason: "sign-in" });
   const { user } = gate;
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileError, setProfileError] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
@@ -86,7 +93,11 @@ function ProfilePage() {
     if (!user) return;
     let cancelled = false;
     (async () => {
-      let { data } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+      setProfileError(false);
+      setEditing(false);
+      setLoading(true);
+      let { data, error } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+      if (error) throw error;
       if (!data) {
         const fallback =
           (user.user_metadata?.display_name as string) ||
@@ -96,27 +107,22 @@ function ProfilePage() {
           "Player";
         const ins = await supabase
           .from("profiles")
-          .insert({ id: user.id, display_name: fallback, avatar_id: DEFAULT_AVATAR_ID })
+          .insert({ id: user.id, display_name: fallback, avatar_id: loadCrew() })
           .select("*")
           .single();
         data = ins.data;
       }
-      if (cancelled || !data) return;
+      if (cancelled) return;
+      if (!data) throw new Error("Profile unavailable");
       const p = data as Profile;
-      if (!p.avatar_id) {
-        const seeded = resolveAvatar(null, p.id).id;
-        const { data: upd } = await supabase
-          .from("profiles").update({ avatar_id: seeded }).eq("id", user.id).select("*").single();
-        if (upd) Object.assign(p, upd as Profile);
-      }
       setProfile(p);
       setDisplayName(p.display_name ?? "");
       setUsername(p.username ?? "");
-      setAvatarId(p.avatar_id ?? DEFAULT_AVATAR_ID);
+      setAvatarId(p.avatar_id ?? loadCrew());
       setLoading(false);
-    })();
+    })().catch(() => { if (!cancelled) setProfileError(true); });
     return () => { cancelled = true; };
-  }, [user]);
+  }, [user?.id, attempt]);
 
   // Competition history + derived stats (no new tables)
   useEffect(() => {
@@ -124,49 +130,59 @@ function ProfilePage() {
     let cancelled = false;
     (async () => {
       setStatsLoading(true);
-      const { data: res } = await supabase
-        .from("competition_results")
-        .select("id,session_id,quiz_id,final_score,final_rank,total_participants,accuracy_percentage,completed_at,quizzes(title)")
-        .eq("profile_id", user.id)
-        .order("completed_at", { ascending: false })
-        .limit(200);
-
-      const rows: CompetitionRow[] = ((res as unknown as Array<Record<string, unknown>> | null) ?? []).map((r) => ({
-        id: r.id as string,
-        session_id: r.session_id as string,
-        quiz_id: r.quiz_id as string,
-        final_score: r.final_score as number,
-        final_rank: r.final_rank as number,
-        total_participants: r.total_participants as number,
-        accuracy_percentage: Number(r.accuracy_percentage ?? 0),
-        completed_at: r.completed_at as string,
-        quiz_title: ((r.quizzes as { title?: string } | null)?.title) ?? "Untitled quiz",
-      }));
-
-      // Answer totals: participants linked to this profile → their answers
-      let answered = 0;
-      let correct = 0;
-      const { data: parts } = await supabase
-        .from("participants")
-        .select("id")
-        .eq("profile_id", user.id);
-      const ids = ((parts as { id: string }[] | null) ?? []).map((p) => p.id);
-      if (ids.length > 0) {
-        const [{ count: total }, { count: ok }] = await Promise.all([
+      setHistoryError(false);
+      setStats(null);
+      setHistory([]);
+      // Page by completion time with a stable tie-breaker. Never let old results
+      // silently drop off a player's progress when they finish their 201st game.
+      const results = new Map<string, CompetitionRow>();
+      for (let offset = 0; !cancelled; offset += 200) {
+        const { data, error } = await supabase.from("competition_results")
+          .select("id,session_id,quiz_id,final_score,final_rank,total_participants,accuracy_percentage,completed_at,quizzes(title)")
+          .eq("profile_id", user.id)
+          .order("completed_at", { ascending: false }).order("id", { ascending: false })
+          .range(offset, offset + 199);
+        if (error) throw error;
+        for (const r of data ?? []) {
+          results.set(r.id, {
+            id: r.id, quiz_id: r.quiz_id, session_id: r.session_id ?? "",
+            final_rank: Number(r.final_rank), final_score: Number(r.final_score),
+            total_participants: Number(r.total_participants),
+            accuracy_percentage: Number(r.accuracy_percentage ?? 0),
+            completed_at: r.completed_at,
+            quiz_title: (r.quizzes as { title?: string } | null)?.title ?? "Untitled quiz",
+          });
+        }
+        if (!data || data.length < 200) break;
+      }
+      const rows = Array.from(results.values());
+      // Limit URL length when counting a long history of hosted matches.
+      let answered = 0, correct = 0;
+      for (let offset = 0; !cancelled; offset += 60) {
+        const { data: parts, error } = await supabase.from("participants")
+          .select("id").eq("profile_id", user.id).order("id").range(offset, offset + 59);
+        if (error) throw error;
+        if (!parts?.length) break;
+        const ids = parts.map(p => p.id);
+        const [total, ok] = await Promise.all([
           supabase.from("answers").select("id", { count: "exact", head: true }).in("participant_id", ids),
           supabase.from("answers").select("id", { count: "exact", head: true }).in("participant_id", ids).eq("is_correct", true),
         ]);
-        answered = total ?? 0;
-        correct = ok ?? 0;
+        if (total.error || ok.error) throw total.error ?? ok.error;
+        answered += total.count ?? 0;
+        correct += ok.count ?? 0;
+        if (parts.length < 60) break;
       }
 
       if (cancelled) return;
       setHistory(rows);
       setStats(computeStats(rows, { answered, correct }));
       setStatsLoading(false);
-    })();
+    })().catch(() => {
+      if (!cancelled) { setHistoryError(true); setStatsLoading(false); }
+    });
     return () => { cancelled = true; };
-  }, [user]);
+  }, [user?.id, attempt]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -209,6 +225,8 @@ function ProfilePage() {
         .single();
       if (error) throw error;
       setProfile(data as Profile);
+      if (parseCrew(avatarId)) rememberCrew(avatarId);
+      try { sessionStorage.removeItem("arena-look:" + user.id); } catch { /* optional */ }
       toast.success("Profile updated");
       setEditing(false);
     } catch (err) {
@@ -243,7 +261,13 @@ function ProfilePage() {
     );
   }
 
-  if (gate.pending || loading || !profile) {
+  if (profileError) return (
+    <HostShell title="Profile"><div className="p-8 text-center">
+      <p role="alert">Couldn’t load your profile.</p>
+      <button className="min-h-11 text-volt" onClick={() => setAttempt(n => n + 1)}>Try again</button>
+    </div></HostShell>
+  );
+  if (gate.pending || loading || !profile || profile.id !== user?.id) {
     return (
       <HostShell title="Profile">
         <PageLoader fill="section" label="Loading your profile" />
@@ -259,11 +283,12 @@ function ProfilePage() {
 
   return (
     <HostShell title="Profile">
-      <div className="max-w-3xl mx-auto px-6 py-10 space-y-10">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-7 space-y-7">
         {/* Identity header */}
-        <header className="flex items-center gap-5 border border-border bg-card p-6">
-          <PlayerAvatar avatarId={avatarId} seed={profile.id} size={88} />
-          <div className="min-w-0 flex-1">
+        <header className="relative flex flex-col sm:flex-row items-center gap-5 rounded-3xl border border-white/10 bg-gradient-to-br from-cyan-950 via-[#091b34] to-indigo-950 p-6 text-center sm:text-left">
+          {parseCrew(avatarId) ? <ArenaCrew id={avatarId} size={144} cheer={editing} /> :
+            <PlayerAvatar avatarId={avatarId} seed={profile.id} size={96} />}
+          <div className="min-w-0 max-w-full flex-1">
             <h1 className="font-display text-4xl italic uppercase tracking-tighter truncate">
               {profile.display_name}
             </h1>
@@ -275,10 +300,18 @@ function ProfilePage() {
             </div>
           </div>
           <button
-            onClick={() => setEditing((v) => !v)}
-            className="self-start border border-border px-4 py-2 font-mono text-[10px] uppercase text-foreground/70 hover:border-volt hover:text-volt transition-colors"
+            disabled={saving}
+            onClick={() => {
+              if (editing) {
+                setAvatarId(profile.avatar_id ?? loadCrew());
+                setDisplayName(profile.display_name);
+                setUsername(profile.username ?? "");
+              }
+              setEditing(!editing);
+            }}
+            className="min-h-11 bg-volt text-black rounded-xl px-4 font-bold"
           >
-            {editing ? "Close" : "Edit"}
+            {editing ? "Cancel" : "Edit player"}
           </button>
         </header>
 
@@ -289,7 +322,8 @@ function ProfilePage() {
               <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/60">
                 Your Brain Bolt champion
               </p>
-              <AvatarPicker value={avatarId} onChange={setAvatarId} columns={5} />
+              <CrewPicker value={avatarId} onChange={setAvatarId} />
+              <p className="text-sm text-foreground/70">Save an Island character to use it by default in Arena and live lobbies.</p>
             </div>
 
             <form onSubmit={save} className="space-y-4">
@@ -337,21 +371,24 @@ function ProfilePage() {
           </section>
         )}
 
+        {historyError ? <div role="alert" className="rounded-xl bg-card p-5">
+          Progress is unavailable. <button className="min-h-11 text-volt" onClick={() => setAttempt(n => n + 1)}>Retry</button>
+        </div> : !statsLoading && <PlayerProgress rows={history} />}
         {/* Stats */}
         <section className="space-y-3">
           <h2 className="font-mono text-[10px] uppercase tracking-widest text-foreground/60">Player statistics</h2>
-          {statsLoading || !stats ? (
+          {historyError ? null : statsLoading || !stats ? (
             <div className="border border-border bg-card p-6 font-mono text-xs uppercase text-foreground/40">Crunching numbers...</div>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <Stat label="Competitions" value={stats.played} />
+              <Stat label="Games played" value={stats.played} />
               <Stat label="Wins" value={stats.won} />
               <Stat label="Podiums" value={stats.podiums} />
               <Stat label="Avg accuracy" value={`${stats.avgAccuracy}%`} />
               <Stat label="Avg score" value={stats.avgScore.toLocaleString()} />
               <Stat label="Best score" value={stats.bestScore.toLocaleString()} />
-              <Stat label="Questions answered" value={stats.questionsAnswered.toLocaleString()} />
-              <Stat label="Correct answers" value={stats.correctAnswers.toLocaleString()} />
+              <Stat label="Hosted answers" value={stats.questionsAnswered.toLocaleString()} />
+              <Stat label="Correct hosted answers" value={stats.correctAnswers.toLocaleString()} />
             </div>
           )}
         </section>
@@ -406,7 +443,7 @@ function ProfilePage() {
         {/* Recent competitions */}
         <section className="space-y-3">
           <h2 className="font-mono text-[10px] uppercase tracking-widest text-foreground/60">Recent competitions</h2>
-          {statsLoading ? null : history.length === 0 ? (
+          {statsLoading || historyError ? null : history.length === 0 ? (
             <div className="border-2 border-dashed border-border p-10 text-center space-y-3">
               <PlayerAvatar avatarId={avatarId} seed={profile.id} size={64} className="mx-auto" />
               <p className="font-display text-2xl italic uppercase text-foreground/70">No competitions yet</p>
@@ -443,7 +480,7 @@ function ProfilePage() {
                       {placementLabel(r)}
                     </div>
                     <div className="font-mono text-[10px] uppercase text-foreground/40">
-                      {r.final_score.toLocaleString()} pts
+                      {r.final_score.toLocaleString()} pts · +{runXP(r.accuracy_percentage, rankedPlace(r))} XP
                     </div>
                   </div>
                 </li>
@@ -452,8 +489,7 @@ function ProfilePage() {
           )}
         </section>
 
-        {/* Reserved for future sections: achievements, ratings, leagues,
-            organizations, badges, cosmetics, seasonal rankings. */}
+
       </div>
     </HostShell>
   );

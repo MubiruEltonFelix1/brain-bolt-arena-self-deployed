@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { usePlayerLook } from "@/hooks/use-player-look";
 import { CrewStage } from "@/components/lobby/CrewStage";
 import { CrewPicker } from "@/components/lobby/CrewPicker";
-import { crewImage, parseCrew, loadCrew, rememberCrew, crewNames } from "@/lib/crew";
+import { crewImage, parseCrew, crewNames } from "@/lib/crew";
 import "@/components/lobby/LobbyBot.css";
 
 export function ArenaCrew({
@@ -27,8 +27,7 @@ export function ArenaCrew({
   );
 }
 export function ArenaLocker() {
-  const [id, setId] = useState("crew1-000");
-  useEffect(() => setId(loadCrew()), []);
+  const [id, setId] = usePlayerLook(true);
   return (
     <details className="rounded-xl border border-white/15 bg-white/5 p-3">
       <summary className="cursor-pointer flex gap-3 items-center">
@@ -40,7 +39,6 @@ export function ArenaLocker() {
         value={id}
         onChange={(next) => {
           if (parseCrew(next)) {
-            rememberCrew(next);
             setId(next);
           }
         }}

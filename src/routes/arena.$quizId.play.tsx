@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { ArenaCrew } from "@/components/arena/ArenaCrew";
 import { loadCrew } from "@/lib/crew";
+import { arenaLook } from "@/hooks/use-player-look";
+import { runXP } from "@/lib/progression";
 import { computePoints } from "@/lib/game";
 import { getNumberFormat } from "@/lib/number-format";
 import {
@@ -196,7 +198,7 @@ function ArenaPlay() {
         if (!data) return;
         setIdentity({
           name: (data as any).username || (data as any).display_name || "Player",
-          avatarId: loadCrew(),
+          avatarId: arenaLook(user.id, data.avatar_id),
           seed: user.id,
         });
       });
@@ -1161,6 +1163,11 @@ function Completion({
                 ? "Saved to your profile history"
                 : "Sign in to keep this score on your profile"}
         </p>
+        {gradeSaved && signedIn && serverAccuracy != null && (
+          <Link to="/profile" className="flex justify-between items-center gap-3 rounded-xl p-3 bg-volt/10 text-volt font-bold">
+            <span>+{runXP(serverAccuracy)} XP</span><span>View progress →</span>
+          </Link>
+        )}
         {gradeSettled && maxStreak >= 2 && (
           <p className="font-mono text-[10px] uppercase tracking-widest text-amber-spark">
             Longest streak: {maxStreak} in a row

@@ -107,6 +107,15 @@ type ConfidenceAnswer =
   | { text: string }
   | { order: number[] };
 
+function describeAnswer(answer: ConfidenceAnswer | null, options: string[]) {
+  if (!answer) return "Answer selected";
+  if ("selected_index" in answer) return options[answer.selected_index] || "Option " + (answer.selected_index + 1);
+  if ("text" in answer) return answer.text;
+  if ("value" in answer) return String(answer.value);
+  if ("order" in answer) return answer.order.map(i => options[i]).join(" → ");
+  return answer.lat.toFixed(3) + "°, " + answer.lng.toFixed(3) + "°";
+}
+
 type Participant = {
   id: string;
   nickname: string;
@@ -1059,7 +1068,13 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           gameMode === "confidence_level" &&
           (confidenceStage === "confidence" || (confidenceStage === null && pendingConfidenceAnswer)) ? (
             <ConfidencePlayer
-
+              key={currentQuestion.id + "-" + confidenceStage}
+              answerLabel={describeAnswer(pendingConfidenceAnswer, currentQuestion.options)}
+              paused={timing.isPaused}
+              onChangeAnswer={() => {
+                setPendingConfidenceAnswer(null);
+                setConfidenceStage("answer");
+              }}
               remainingSec={remainingSec}
 
               confidenceStreak={me?.confidence_streak ?? 0}
