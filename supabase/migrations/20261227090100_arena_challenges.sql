@@ -1,0 +1,163 @@
+-- Refresh only the original MCQ slots identified by quiz, position and exact prompt.
+-- New challenges use [type, prompt, options or accepted values, correct index].
+do $$
+declare r jsonb; item jsonb; slot int; kind text; num int; qid uuid;
+begin
+ for r in select value from jsonb_array_elements($mix$[
+["5b31bd7a-30ba-5082-9656-f416377cebdb", 4, "When did this happen? — US Declaration of Independence", "number", "Years in a century?", [100]],
+["5b31bd7a-30ba-5082-9656-f416377cebdb", 8, "When did this happen? — India gains independence", "ordering", "Oldest event first", ["Moon landing", "Berlin Wall falls", "First iPhone launch", "Tokyo 2020 Games"]],
+["b0a7e5ea-0000-4000-8000-000000000008", 4, "Where is the East African Community headquartered?", "number", "How many countries border Uganda?", [5]],
+["b0a7e5ea-0000-4000-8000-000000000008", 8, "Kofi Annan led which organisation from 1997 to 2006?", "ordering", "North to south by latitude", ["Cairo", "Nairobi", "Lusaka", "Cape Town"]],
+["b0a7e5ea-0000-4000-8000-000000000008", 2, "In which year did Uganda gain independence?", "type", "In which year did Uganda gain independence?", ["1962"]],
+["b1152638-a359-513b-99b4-26d571e8a8e9", 4, "Name the capital — Tanzania", "number", "How many official capitals does South Africa traditionally have?", [3]],
+["b1152638-a359-513b-99b4-26d571e8a8e9", 8, "Name the capital — Namibia", "ordering", "North to south", ["Tunis", "Khartoum", "Kigali", "Harare"]],
+["2e630afa-896f-59d8-94d6-0947509e0bd4", 4, "Name the adult animal from its young — foal that neighs", "number", "How many legs do three healthy adult spiders have together?", [24]],
+["2e630afa-896f-59d8-94d6-0947509e0bd4", 8, "Name the adult animal from its young — lamb", "ordering", "Butterfly life cycle from the start", ["Egg", "Caterpillar", "Chrysalis", "Adult butterfly"]],
+["f542f0a7-de3f-5939-8777-d010be05df72", 4, "Decode this game abbreviation — PvP", "number", "How many bits make one byte in modern gaming?", [8]],
+["f542f0a7-de3f-5939-8777-d010be05df72", 8, "Decode this game abbreviation — FPS as a performance measure", "ordering", "Order these Nintendo console launches", ["NES", "Nintendo 64", "Wii", "Switch"]],
+["fc1339dc-b835-5662-90ff-48c601517baa", 4, "Which object solves this riddle? — I keep milk cold", "number", "How many feet are in a yard of fabric?", [3]],
+["fc1339dc-b835-5662-90ff-48c601517baa", 8, "Which object solves this riddle? — I have a thread through my eye", "ordering", "Laundry day, start to finish", ["Load washer", "Start wash cycle", "Hang wet clothes", "Fold dry clothes"]],
+["4076540f-b36b-5956-850d-a5a3b39341df", 4, "Solve mentally — 8 × 4 + 6", "number", "What is 15% of 240?", [36]],
+["4076540f-b36b-5956-850d-a5a3b39341df", 8, "Solve mentally — 9 × 7 + 4", "ordering", "Smallest value first", ["7 × 3", "100 ÷ 4", "6²", "50 − 9"]],
+["99b5d12e-b701-5ace-85c6-68c7bbbe3113", 4, "Who directed this film? — Spirited Away", "number", "How many frames in two seconds at 24 fps?", [48]],
+["99b5d12e-b701-5ace-85c6-68c7bbbe3113", 8, "Who directed this film? — Parasite (2019)", "ordering", "Production from idea to premiere", ["Write script", "Shoot scenes", "Edit footage", "Screen final cut"]],
+["19d56721-79a0-5024-af48-4bc573a844ab", 4, "Name this part of human biology — largest human organ by surface area", "number", "How many ribs in a typical adult human?", [24]],
+["19d56721-79a0-5024-af48-4bc573a844ab", 8, "Name this part of human biology — windpipe", "ordering", "Follow food through the body", ["Mouth", "Esophagus", "Stomach", "Small intestine"]],
+["4e531f91-0353-5419-97ec-ca40320b752a", 4, "What is the capital of this country? — Italy", "number", "How many US state capitals are there?", [50]],
+["4e531f91-0353-5419-97ec-ca40320b752a", 8, "What is the capital of this country? — New Zealand", "ordering", "West to east by longitude", ["Washington DC", "London", "Cairo", "Tokyo"]],
+["bc7f3018-ac84-522b-a676-5d2b1c81f59d", 4, "What color fits the clue? — fresh snow", "number", "How many digits follow # in a full RGB hex colour code without alpha?", [6]],
+["bc7f3018-ac84-522b-a676-5d2b1c81f59d", 8, "What color fits the clue? — metal awarded for second place at the Olympics", "ordering", "Rainbow from longest wavelength to shortest", ["Red", "Yellow", "Blue", "Violet"]],
+["3bbbddbc-f72b-5b1a-a0a6-0276b9556098", 4, "Find the sea creature — orange fish often living among anemones", "number", "How many hearts does an octopus have?", [3]],
+["3bbbddbc-f72b-5b1a-a0a6-0276b9556098", 8, "Find the sea creature — marine reptile with flippers and a shell", "ordering", "Shallowest ocean zone first", ["Sunlight", "Twilight", "Midnight", "Abyssal"]],
+["d9aaf6b8-c337-55fe-b556-11447b81d9c8", 4, "Which currency is used here? — Thailand", "number", "You exchange $8 at 4 local units per dollar. How many units?", [32]],
+["d9aaf6b8-c337-55fe-b556-11447b81d9c8", 8, "Which currency is used here? — United Kingdom", "ordering", "Smallest US coin value first", ["Penny", "Nickel", "Dime", "Quarter"]],
+["9fdc5c0c-af77-54f3-b2f3-55e76f7cc40c", 4, "Name the civic term — government by the people", "number", "What is the smallest outright majority of 60 votes?", [31]],
+["9fdc5c0c-af77-54f3-b2f3-55e76f7cc40c", 8, "Name the civic term — alliance of parties", "ordering", "Typical election in chronological order", ["Candidate nominations", "Polling opens", "Polls close", "Final results announced"]],
+["ae1aac43-41d4-52a1-b623-5082ae66bf4a", 4, "Which element has this chemical symbol? — Fe", "number", "What is the atomic number of gold?", [79]],
+["ae1aac43-41d4-52a1-b623-5082ae66bf4a", 8, "Which element has this chemical symbol? — He", "ordering", "Increasing atomic number", ["Helium", "Carbon", "Sodium", "Iron"]],
+["ee0d3e6f-32fc-564e-b595-41762ef82c1b", 4, "Name the farming practice — growing crops with trees", "number", "How many square metres are in one are?", [100]],
+["ee0d3e6f-32fc-564e-b595-41762ef82c1b", 8, "Name the farming practice — keeping bees", "ordering", "Growing maize from seed", ["Sow seeds", "Seedlings emerge", "Tassels appear", "Harvest dry grain"]],
+["8a81ebcc-eed2-5523-94ab-933b55c697a2", 4, "Which African country flies this flag? — 🇲🇦", "number", "How many stars appear on Ghana’s national flag?", [1]],
+["8a81ebcc-eed2-5523-94ab-933b55c697a2", 8, "Which African country flies this flag? — 🇸🇳", "ordering", "Fewest to most flag stars", ["Uganda", "Morocco", "Burundi", "Cape Verde"]],
+["b0a7e5ea-0000-4000-8000-000000000004", 4, "Lionel Messi won the 2022 World Cup with which country?", "number", "A win and two draws under standard league rules earn how many points?", [5]],
+["b0a7e5ea-0000-4000-8000-000000000004", 8, "Which card means a player is sent off?", "ordering", "Men’s World Cup hosts from 1990 onward, earliest first", ["Italy", "France", "South Africa", "Qatar"]],
+["b0a7e5ea-0000-4000-8000-000000000004", 2, "Which country has won the most men's World Cups?", "type", "Which country has won the most men's World Cups?", ["Brazil"]],
+["d79d66a2-c416-5b7b-aae1-e7f0e971baec", 4, "Where is this historic site today? — Angkor Wat", "number", "How many centuries make a millennium?", [10]],
+["d79d66a2-c416-5b7b-aae1-e7f0e971baec", 8, "Where is this historic site today? — Forbidden City", "ordering", "Oldest landmark first", ["Great Pyramid of Giza", "Colosseum", "Taj Mahal", "Eiffel Tower"]],
+["b59b4465-7cfa-51a4-96b7-1b1c3129093d", 4, "What crop provides this product? — linen fibre", "number", "How many grams in a quarter kilo of coffee?", [250]],
+["b59b4465-7cfa-51a4-96b7-1b1c3129093d", 8, "What crop provides this product? — traditional sauerkraut", "ordering", "From coffee cherry to cup", ["Pick ripe cherries", "Remove pulp", "Roast green beans", "Grind roasted beans"]],
+["b0a7e5ea-0000-4000-8000-000000000009", 4, "What is the longest river in Africa?", "number", "How many keys on a standard full-size piano?", [88]],
+["b0a7e5ea-0000-4000-8000-000000000009", 8, "Which language has the most native speakers?", "ordering", "Smallest to largest unit of time", ["Millisecond", "Second", "Minute", "Hour"]],
+["b0a7e5ea-0000-4000-8000-000000000009", 2, "How many days are in a leap year?", "type", "How many days are in a leap year?", ["366"]],
+["cfd08410-8c1d-5783-b3b0-b754403466b6", 4, "Who fits this biblical account? — swallowed by a great fish", "number", "How many stones did David select before facing Goliath?", [5]],
+["cfd08410-8c1d-5783-b3b0-b754403466b6", 8, "Who fits this biblical account? — denied Jesus three times", "ordering", "Biblical narrative order", ["Noah", "Abraham", "Moses", "Solomon"]],
+["a354c0d7-b2f8-5409-8110-6ec17f8bb71a", 4, "Which body part fits? — stores bile", "number", "How many chambers does the human heart have?", [4]],
+["a354c0d7-b2f8-5409-8110-6ec17f8bb71a", 8, "Which body part fits? — connects mouth region to stomach", "ordering", "Follow blood from the body toward the lungs", ["Vena cava", "Right atrium", "Right ventricle", "Pulmonary artery"]],
+["738269c0-8d98-5bc1-b553-9238fc2c311d", 4, "Match the computing term — main circuit board", "number", "How many unique values fit in four bits?", [16]],
+["738269c0-8d98-5bc1-b553-9238fc2c311d", 8, "Match the computing term — converts mains electricity for a PC", "ordering", "Smallest storage unit first", ["Byte", "Kilobyte", "Megabyte", "Gigabyte"]],
+["3b3083db-b3d9-5357-8b83-71e652b3d347", 4, "Name the instrument — brass instrument with a long slide", "number", "How many strings on a standard violin?", [4]],
+["3b3083db-b3d9-5357-8b83-71e652b3d347", 8, "Name the instrument — triangular frame with many plucked strings", "ordering", "Standard violin strings from low to high", ["G", "D", "A", "E"]],
+["b53f4562-a86d-5937-b84d-93d4304c5be3", 4, "Name the person linked to this achievement — discovered penicillin", "number", "How old was Einstein in December 1905 if born in March 1879?", [26]],
+["b53f4562-a86d-5937-b84d-93d4304c5be3", 8, "Name the person linked to this achievement — developed a smallpox vaccine using cowpox", "ordering", "Earliest birth first", ["Isaac Newton", "Charles Darwin", "Marie Curie", "Stephen Hawking"]],
+["ba68e6c7-7871-5597-8246-68a7b02fbe9b", 4, "Which instrument would you use? — measure voltage", "number", "At standard pressure, at what Celsius temperature does pure water boil?", [100]],
+["ba68e6c7-7871-5597-8246-68a7b02fbe9b", 8, "Which instrument would you use? — compare masses", "ordering", "Shortest length first", ["Nanometre", "Micrometre", "Millimetre", "Centimetre"]],
+["b44d9b91-3bb1-53a8-8e65-29a22a8d0c06", 4, "Name the film production term — person who assembles footage", "number", "How many frames in 3 seconds at 25 frames per second?", [75]],
+["b44d9b91-3bb1-53a8-8e65-29a22a8d0c06", 8, "Name the film production term — replacing spoken dialogue with another recording", "ordering", "From first draft to release", ["Write screenplay", "Film takes", "Edit rough cut", "Release final film"]],
+["117a2e39-20c7-5c69-abff-5b4528fe233f", 4, "Identify the Ugandan reference — title of Buganda’s king", "number", "How many horizontal stripes are on Uganda’s flag?", [6]],
+["117a2e39-20c7-5c69-abff-5b4528fe233f", 8, "Identify the Ugandan reference — author of Song of Lawino", "ordering", "Ugandan cities from north to south", ["Gulu", "Lira", "Kampala", "Mbarara"]],
+["9d685fe5-8ec5-5623-b857-0e518addf75a", 4, "Find x — 6x + 5  =  23", "number", "Fill the gap in 2, 6, 12, 20, __, 42", [30]],
+["9d685fe5-8ec5-5623-b857-0e518addf75a", 8, "Find x — 10x + 9  =  139", "ordering", "Smallest square first", ["3²", "5²", "8²", "11²"]],
+["cf342750-a6cd-5db0-93ef-58b9b83d45af", 4, "Name this space milestone — first person to walk on the Moon", "number", "Which Apollo mission first landed humans on the Moon?", [11]],
+["cf342750-a6cd-5db0-93ef-58b9b83d45af", 8, "Name this space milestone — Mars rover that landed in Gale Crater in 2012", "ordering", "Earliest space milestone first", ["Sputnik 1", "First human in orbit", "First Moon walk", "First Space Shuttle flight"]],
+["83170217-4298-5016-8d75-3807edc0f33a", 4, "Name the financial concept — general rise in prices", "number", "Buy for 60 and sell for 85. What is the gross profit?", [25]],
+["83170217-4298-5016-8d75-3807edc0f33a", 8, "Name the financial concept — payment for renting property", "ordering", "Lowest to highest return on 100", ["Lose 10%", "Break even", "Gain 5%", "Gain 20%"]],
+["b0a7e5ea-0000-4000-8000-000000000001", 4, "Who played Jack Dawson in Titanic?", "number", "How many films are in the original Lord of the Rings trilogy?", [3]],
+["b0a7e5ea-0000-4000-8000-000000000001", 8, "Which trilogy is set in Middle-earth?", "ordering", "Original theatrical release, earliest first", ["Jaws", "Jurassic Park", "Titanic", "Avatar"]],
+["b0a7e5ea-0000-4000-8000-000000000001", 2, "In The Lion King, what is Simba's father called?", "type", "In The Lion King, what is Simba's father called?", ["Mufasa"]],
+["b0a7e5ea-0000-4000-8000-000000000002", 4, "Freddie Mercury was the lead singer of which band?", "number", "How many members were in the classic ABBA lineup?", [4]],
+["b0a7e5ea-0000-4000-8000-000000000002", 8, "Which rapper's real name is Marshall Mathers?", "ordering", "Album releases, earliest first", ["Abbey Road", "Thriller", "Nevermind", "Lemonade"]],
+["b0a7e5ea-0000-4000-8000-000000000002", 2, "Bob Marley is most associated with which genre?", "type", "Bob Marley is most associated with which genre?", ["Reggae"]],
+["f2994955-42c9-508f-b397-21b5c46f06d6", 4, "Which sport fits the clue? — pommel horse", "number", "How many players per side start on court in indoor volleyball?", [6]],
+["f2994955-42c9-508f-b397-21b5c46f06d6", 8, "Which sport fits the clue? — ippon on the tatami at the Olympics", "ordering", "Shortest to longest race", ["100 m", "400 m", "5 km", "Marathon"]],
+["5fcf040e-8503-5426-9e94-a14c7e542240", 4, "How many are there? — months in a year", "number", "Three ordinary dice have how many faces in total?", [18]],
+["5fcf040e-8503-5426-9e94-a14c7e542240", 8, "How many are there? — letters in the English alphabet", "ordering", "Fewest to most sides", ["Triangle", "Pentagon", "Hexagon", "Octagon"]],
+["b0a7e5ea-0000-4000-8000-000000000005", 4, "How often are the Summer Olympics held?", "number", "How many events are in a decathlon?", [10]],
+["b0a7e5ea-0000-4000-8000-000000000005", 8, "In which sport is a \"triple axel\" performed?", "ordering", "Summer Games since 1990, earliest first", ["Atlanta", "Sydney", "Beijing", "Rio de Janeiro"]],
+["b0a7e5ea-0000-4000-8000-000000000005", 2, "Usain Bolt represents which country?", "type", "Usain Bolt represents which country?", ["Jamaica"]],
+["e7479e92-593a-50dc-921e-6ff7050d7599", 4, "Choose the antonym — borrow", "number", "How many letters are in the opposite of north?", [5]],
+["e7479e92-593a-50dc-921e-6ff7050d7599", 8, "Choose the antonym — hide", "ordering", "Coldest to hottest", ["Freezing", "Cool", "Warm", "Boiling"]],
+["847ddf6d-2074-5636-b0e5-eed94d2d0948", 4, "Name the Ugandan place — lake shared with Kenya and Tanzania", "number", "How many countries share Lake Victoria?", [3]],
+["847ddf6d-2074-5636-b0e5-eed94d2d0948", 8, "Name the Ugandan place — island district containing much of the Ssese group", "ordering", "North to south", ["Arua", "Gulu", "Jinja", "Kabale"]],
+["13a316b2-008f-5ceb-bda2-673c48d5d0c6", 4, "Name the place in the biblical account — city whose walls fell in Joshua", "number", "How many days and nights did rain fall in the Genesis flood story?", [40]],
+["13a316b2-008f-5ceb-bda2-673c48d5d0c6", 8, "Name the place in the biblical account — Saul’s destination at his conversion", "ordering", "Journey from Egypt to Canaan", ["Departure from Egypt", "Red Sea crossing", "Mount Sinai covenant", "Jordan crossing"]],
+["7a0d9790-5413-5547-bb3c-f075a062f58a", 4, "Which planet fits this clue? — Great Red Spot", "number", "How many terrestrial planets orbit our Sun?", [4]],
+["7a0d9790-5413-5547-bb3c-f075a062f58a", 8, "Which planet fits this clue? — two moons called Phobos and Deimos", "ordering", "Shortest orbital year first", ["Venus", "Earth", "Mars", "Saturn"]],
+["b0a7e5ea-0000-4000-8000-000000000012", 4, "How many legs does a spider have?", "number", "How many minutes in a quarter of a day?", [360]],
+["b0a7e5ea-0000-4000-8000-000000000012", 8, "Who was the first person to walk on the Moon?", "ordering", "Shortest to longest", ["Hour", "Day", "Fortnight", "Year"]],
+["b0a7e5ea-0000-4000-8000-000000000012", 2, "What is the fastest land animal?", "type", "What is the fastest land animal?", ["Cheetah"]],
+["eadd610c-2b35-5d4b-9d28-54f3c4ed517e", 4, "Which country is associated with this artist or group? — Youssou N’Dour", "number", "How many beats in four bars of 4/4 time?", [16]],
+["eadd610c-2b35-5d4b-9d28-54f3c4ed517e", 8, "Which country is associated with this artist or group? — Sauti Sol", "ordering", "Slowest to fastest in beats per minute", ["60 BPM", "90 BPM", "120 BPM", "150 BPM"]],
+["b0a7e5ea-0000-4000-8000-000000000010", 4, "What is the closest star to Earth?", "number", "How many chromosomes in a typical human body cell with a nucleus?", [46]],
+["b0a7e5ea-0000-4000-8000-000000000010", 8, "Which is the largest planet in our solar system?", "ordering", "Small to large in an animal", ["Cell", "Tissue", "Organ", "Organ system"]],
+["b0a7e5ea-0000-4000-8000-000000000010", 2, "What is the hardest natural substance?", "type", "What is the hardest natural substance?", ["Diamond"]],
+["b7a264c0-ea68-5aa6-b579-b2a672c3afe6", 4, "Expand this abbreviation — USB", "number", "How many digits does binary use?", [2]],
+["b7a264c0-ea68-5aa6-b579-b2a672c3afe6", 8, "Expand this abbreviation — URL", "ordering", "Earliest commercial release first", ["Windows 95", "Windows XP", "Windows 7", "Windows 11"]],
+["5c137833-bc3f-542d-90a3-9d7c770b256b", 4, "Name the game — matching numbered tiles with two halves", "number", "How many squares on a standard chessboard, counting individual cells only?", [64]],
+["5c137833-bc3f-542d-90a3-9d7c770b256b", 8, "Name the game — draw pictures while teammates guess", "ordering", "Fewest to most faces", ["D4", "D6", "D12", "D20"]],
+["b0a7e5ea-0000-4000-8000-000000000003", 4, "In which town do The Simpsons live?", "number", "How many seasons of Friends were made?", [10]],
+["b0a7e5ea-0000-4000-8000-000000000003", 8, "Who plays Sherlock Holmes in the BBC series Sherlock?", "ordering", "Series premieres, earliest first", ["Friends", "Breaking Bad", "Game of Thrones", "Stranger Things"]],
+["b0a7e5ea-0000-4000-8000-000000000003", 2, "In Breaking Bad, which subject does Walter White teach?", "type", "In Breaking Bad, which subject does Walter White teach?", ["Chemistry"]],
+["b0a7e5ea-0000-4000-8000-000000000011", 4, "Who wrote Romeo and Juliet?", "number", "How many degrees in a right angle?", [90]],
+["b0a7e5ea-0000-4000-8000-000000000011", 8, "What is the capital of Canada?", "ordering", "Least to greatest", ["One tenth", "One quarter", "One third", "One half"]],
+["b0a7e5ea-0000-4000-8000-000000000011", 2, "How many minutes are in a day?", "type", "How many minutes are in a day?", ["1,440", "1440"]],
+["f4ee70d1-8069-5482-b84d-c22e1b4f108b", 4, "Which country has this capital? — Helsinki", "number", "How many countries share a land border with Portugal?", [1]],
+["f4ee70d1-8069-5482-b84d-c22e1b4f108b", 8, "Which country has this capital? — Rabat", "ordering", "Smallest to largest by area", ["Monaco", "Rwanda", "Kenya", "Canada"]],
+["bd33e298-01d0-5d92-8cc6-63397584ee94", 4, "Which country did this leader govern? — Julius Nyerere", "number", "How many years in one regular US presidential term?", [4]],
+["bd33e298-01d0-5d92-8cc6-63397584ee94", 8, "Which country did this leader govern? — Ellen Johnson Sirleaf", "ordering", "US presidents by first inauguration", ["Kennedy", "Reagan", "Obama", "Biden"]],
+["142721a3-fda0-519d-9bc7-802add431b3c", 4, "Choose the closest synonym — silent", "number", "How many vowels are in DETECTIVE, counting repeats?", [4]],
+["142721a3-fda0-519d-9bc7-802add431b3c", 8, "Choose the closest synonym — furious", "ordering", "Dictionary order", ["Clue", "Code", "Cold", "Crime"]],
+["84034797-2f87-5a03-aff2-0b077344a296", 4, "Who won this men's FIFA World Cup? — 2006", "number", "How many teams played in the 2022 men’s World Cup?", [32]],
+["84034797-2f87-5a03-aff2-0b077344a296", 8, "Who won this men's FIFA World Cup? — 1986", "ordering", "Winners from 2010 to 2022", ["Spain", "Germany", "France", "Argentina"]],
+["b0a7e5ea-0000-4000-8000-000000000007", 4, "Which city hosts most European Union institutions?", "number", "How many elected members sit on the UN Security Council?", [10]],
+["b0a7e5ea-0000-4000-8000-000000000007", 8, "How many chambers does a bicameral legislature have?", "ordering", "Earliest event first", ["UN founded", "Ghana gains independence", "Berlin Wall falls", "Euro notes enter circulation"]],
+["b0a7e5ea-0000-4000-8000-000000000007", 2, "How many permanent members sit on the UN Security Council?", "type", "How many permanent members sit on the UN Security Council?", ["Five", "5"]],
+["b0a7e5ea-0000-4000-8000-000000000006", 4, "In golf, what is one stroke under par called?", "number", "How many points is a rugby union try worth today?", [5]],
+["b0a7e5ea-0000-4000-8000-000000000006", 8, "Which country won the 2023 Rugby World Cup?", "ordering", "Fewest to most players per side on the field or court at the start", ["Basketball", "Indoor volleyball", "Football (soccer)", "Rugby union"]],
+["b0a7e5ea-0000-4000-8000-000000000006", 2, "How many balls are in a standard cricket over?", "type", "How many balls are in a standard cricket over?", ["Six", "6"]]
+ ]$mix$::jsonb) loop
+   kind:=r->>3;
+   num:=case when kind='number' then (r->5->>0)::int end;
+   update public.questions set question_type=kind,text=r->>4,correct_index=0,
+     options=case when kind='ordering' then r->5 else '[]'::jsonb end,
+     accepted_answers=case when kind='type' then array(select jsonb_array_elements_text(r->5)) end,
+     correct_number=num,number_min=case when num is not null then 0 end,
+     number_max=case when num is not null then greatest(10,ceil(num*1.5/10)*10) end,
+     number_tolerance=case when num is not null then 0 end,
+     time_limit_sec=case when kind='ordering' then 35 else 25 end
+   where quiz_id=(r->>0)::uuid and position=(r->>1)::int and text=r->>2 and question_type='mcq'
+     and exists(select from public.quizzes q where q.id=quiz_id and q.arena_publication_status='published' and q.owner_principal_id is null);
+ end loop;
+ for r in select value from jsonb_array_elements($new$[
+["bb110000-0000-4000-8000-000000000001", "How Well Do You Know Chess?", "Gaming", "One move changes everything. Spot forks, escape traps and survive a four-move ambush.", "chess;strategy;checkmate", [["mcq", "White opens 1.e4. Which reply starts the Sicilian Defence?", ["e5", "c5", "c6", "d5"], 1], ["number", "A knight on d4 has an empty board. How many legal destinations?", [8], 0], ["true_false", "A king may castle through an attacked square if it lands safely.", ["True", "False"], 1], ["type", "What four-letter tactic attacks two targets with one piece?", ["fork"], 0], ["ordering", "Build White’s Scholar’s Mate against …e5, …Nc6, …Nf6, with the bishop out before the queen.", ["e4", "Bc4", "Qh5", "Qxf7#"], 0], ["mcq", "Black has no legal move and is not in check. The verdict?", ["Checkmate", "Resignation", "Stalemate", "Perpetual check"], 2], ["true_false", "You can promote a pawn to a knight even if both starting knights remain.", ["True", "False"], 0], ["number", "How many light squares lie on a standard board?", [32], 0], ["mcq", "Your opponent just advanced a pawn two squares beside yours. When must you take it en passant if you want to?", ["Within three turns", "Only after check", "Any later turn", "On your very next move"], 3], ["type", "Which piece starts on a1 in standard chess? Give the piece name.", ["rook", "white rook"], 0], ["ordering", "Order by the maximum squares attacked from d4 on an empty board, fewest first.", ["White pawn", "Knight", "Bishop", "Queen"], 0], ["mcq", "A white knight on f7 forks a black king on h8 and which rook?", ["h7", "f8", "d8", "g7"], 2]]],
+["bb110000-0000-4000-8000-000000000002", "Spider-Man: Brand New Day — Avengers Challenge", "Entertainment", "Before the next swing through New York, prove you remember the suits, spells and team-ups. Spoiler-free film trivia.", "spider-man;marvel;avengers;brand new day", [["mcq", "Which MCU film first introduced Tom Holland as Peter Parker?", ["Homecoming", "Age of Ultron", "Captain America: Civil War", "Infinity War"], 2], ["type", "Complete the title. Spider-Man: Brand New ___", ["Day"], 0], ["true_false", "Peter takes Captain America’s shield during the airport fight in Civil War.", ["True", "False"], 0], ["number", "How many live-action Peter Parkers team up in No Way Home?", [3], 0], ["ordering", "Order these appearances of Tom Holland’s Spider-Man by film release.", ["Civil War", "Homecoming", "Infinity War", "Far From Home"], 0], ["mcq", "Who offers Peter an Avengers spot at the end of Homecoming?", ["Nick Fury", "Tony Stark", "Happy Hogan", "Steve Rogers"], 1], ["mcq", "Which borough does Peter name when Captain America asks where he is from?", ["Brooklyn", "Manhattan", "The Bronx", "Queens"], 3], ["true_false", "Mysterio is the main villain in Homecoming.", ["True", "False"], 1], ["type", "Which surname completes the name of Peter’s best friend Ned ___?", ["Leeds"], 0], ["number", "How many mechanical legs extend from the Iron Spider suit in Infinity War?", [4], 0], ["ordering", "Order the live-action Spider-Man films by theatrical debut, earliest first.", ["Spider-Man 2", "The Amazing Spider-Man", "Spider-Man: Homecoming", "Spider-Man: No Way Home"], 0], ["mcq", "At the end of No Way Home, what does Peter ask Strange to make everyone forget?", ["Who Peter Parker is", "That the Avengers exist", "How to cast spells", "Who Tony Stark was"], 0]]],
+["bb110000-0000-4000-8000-000000000003", "Formula 1: Last Lap Legends", "Sports", "Read the flags, call the pit stop and chase the title. Can you hold pole under pressure?", "formula 1;f1;motorsport;racing", [["mcq", "Your rival stays out. You pit early for fresh tyres to leapfrog them. What is the move?", ["Overcut", "Undercut", "Slipstream", "Lift and coast"], 1], ["number", "How many points did a full-distance Grand Prix win pay in 2024, excluding bonuses?", [25], 0], ["true_false", "Under a red flag, the race is suspended.", ["True", "False"], 0], ["type", "Which Italian circuit is nicknamed the Temple of Speed?", ["Monza", "Autodromo Nazionale Monza"], 0], ["ordering", "Earliest first by first F1 drivers’ world title.", ["Ayrton Senna", "Michael Schumacher", "Lewis Hamilton", "Max Verstappen"], 0], ["mcq", "You are approaching Eau Rouge and Raidillon. Where are you?", ["Suzuka", "Silverstone", "Spa-Francorchamps", "Interlagos"], 2], ["number", "A 6-second gap shrinks by exactly 0.5 seconds per lap. How many laps to catch up?", [12], 0], ["true_false", "A black-and-white chequered flag signals a mandatory pit stop.", ["True", "False"], 1], ["type", "Which team did Michael Schumacher drive for when he won the 2004 title?", ["Ferrari", "Scuderia Ferrari"], 0], ["mcq", "What does the S in DRS stand for?", ["Speed", "Spoiler", "Sensor", "System"], 3], ["ordering", "Order the 2024 Grand Prix points from lowest to highest.", ["P10", "P7", "P4", "P2"], 0], ["mcq", "You lead the championship by 6 points before the final 2024 race. Your rival wins and you finish second. Neither earns bonuses. What happens?", ["You lose by 1", "You win by 1", "You tie", "You lose by 3"], 0]]]
+ ]$new$::jsonb) loop
+   qid:=(r->>0)::uuid;
+   insert into public.quizzes(id,title,arena_category,description,tags,difficulty,time_per_question,estimated_duration_minutes,
+    arena_publication_status,arena_admin_status,arena_published_at)
+   values(qid,r->>1,r->>2,r->>3,r->>4,'medium',20,5,'published','visible',now()) on conflict(id) do nothing;
+   continue when not found;
+   slot:=0;
+   for item in select value from jsonb_array_elements(r->5) loop
+     kind:=item->>0;
+     num:=case when kind='number' then (item->2->>0)::int end;
+     insert into public.questions(quiz_id,position,text,question_type,options,correct_index,accepted_answers,
+       correct_number,number_min,number_max,number_tolerance,time_limit_sec,point_value,is_playable,double_points)
+     values(qid,slot,item->>1,kind,case when kind in ('type','number') then '[]'::jsonb else item->2 end,
+       (item->>3)::int,case when kind='type' then array(select jsonb_array_elements_text(item->2)) end,
+       num,case when num is not null then 0 end,case when num is not null then greatest(10,ceil(num*1.5/10)*10) end,
+       case when num is not null then 0 end,case kind when 'ordering' then 35 when 'type' then 25 else 20 end,1000,true,false);
+     slot:=slot+1;
+   end loop;
+ end loop;
+end $$;

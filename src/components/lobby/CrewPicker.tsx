@@ -18,7 +18,15 @@ const accents = [
   "#ff646c",
   "#54adff",
 ];
-export function CrewPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+export function CrewPicker({
+  value,
+  onChange,
+  crewOnly,
+}: {
+  crewOnly?: boolean;
+  value: string;
+  onChange: (id: string) => void;
+}) {
   const [last, setLast] = useState("crew1-000");
   const [open, setOpen] = useState(false);
   const look = parseCrew(value);
@@ -37,7 +45,7 @@ export function CrewPicker({ value, onChange }: { value: string; onChange: (id: 
   }
   return (
     <div className="rounded-2xl border border-border bg-card p-3 space-y-3">
-      <div className="flex items-center gap-3">
+      <div className={crewOnly ? "hidden" : "flex items-center gap-3"}>
         <img
           src={crewImage(value)!}
           width={74}
@@ -60,7 +68,7 @@ export function CrewPicker({ value, onChange }: { value: string; onChange: (id: 
           {open ? "Done" : "Change"}
         </button>
       </div>
-      {open && (
+      {(crewOnly || open) && (
         <>
           <div className="grid grid-cols-4 gap-1">
             {crewNames.map((name, i) => (
@@ -111,6 +119,7 @@ export function CrewPicker({ value, onChange }: { value: string; onChange: (id: 
             ))}
           </div>
           <button
+            hidden={crewOnly}
             type="button"
             className="text-sm text-foreground/75 py-2"
             onClick={() => {

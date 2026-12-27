@@ -1,3 +1,4 @@
+import {ArenaScoreCard} from "@/components/arena/ArenaScoreCard";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toPng } from "html-to-image";
 
@@ -52,6 +53,7 @@ function initials(name: string) {
 }
 
 export type ShareResultData = {
+  arena?:{avatar:string|null;comparison:string|null;url:string};
   nickname: string;
   /**
    * Placement, or absent when the game had none. A solo Arena run has no
@@ -151,6 +153,7 @@ export function ShareCardVisual({
   const theme = themeFor(place ?? 0);
   const accuracy = data.totalQuestions > 0 ? Math.round((data.correct / data.totalQuestions) * 100) : 0;
 
+  if(data.arena) return <ArenaScoreCard data={data} innerRef={innerRef} accuracy={accuracy}/>;
   return (
     <div
       ref={innerRef}
@@ -272,6 +275,7 @@ export async function shareShareCard(node: HTMLElement | null, data: ShareResult
     try {
       await nav.share({
         files: [file],
+        ...(data.arena?{url:data.arena.url}:{}),
         title: "My BrainBolt result",
         // A share sentence must never assert a number we do not have. Each
         // branch drops the claim it cannot support rather than printing a zero.
@@ -290,7 +294,7 @@ export async function shareShareCard(node: HTMLElement | null, data: ShareResult
     }
   }
   const link = document.createElement("a");
-  link.download = `brainbolt-${data.nickname.replace(/[^a-z0-9]/gi, "_")}-rank${data.rank}.png`;
+  link.download = `brainbolt-${data.nickname.replace(/[^a-z0-9]/gi, "_")}-${place?"rank"+place:"arena"}.png`;
   link.href = dataUrl;
   link.click();
 }

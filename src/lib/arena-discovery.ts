@@ -1,8 +1,9 @@
+import challenges from "./challenge-covers.json";
 import originals from "./original-covers.json";
 import classics from "./classic-covers.json";
 import type { ArenaListItem } from "./arena";
 
-const quizCovers = new Map(Object.entries({ ...originals, ...classics }));
+const quizCovers = new Map(Object.entries({ ...originals, ...classics, ...challenges }));
 
 const topics: [RegExp, string[]][] = [
   [/basketball|\bnba\b/i, ["basketball"]],

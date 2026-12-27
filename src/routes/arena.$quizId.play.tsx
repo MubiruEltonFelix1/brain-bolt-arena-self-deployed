@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toastError } from "@/lib/errors";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthUser } from "@/hooks/use-auth-user";
-import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { ArenaCrew } from "@/components/arena/ArenaCrew";
+import { loadCrew } from "@/lib/crew";
 import { computePoints } from "@/lib/game";
 import { getNumberFormat } from "@/lib/number-format";
 import {
@@ -46,8 +47,13 @@ import { ArenaArtwork, DifficultyChip } from "@/components/arena/ArenaVisuals";
 import { createArenaClaim, savePendingClaim } from "@/lib/claim";
 import { markClaimReturnTrip } from "@/lib/claim-handoff";
 import { authSearch, rememberReturnIntent } from "@/lib/return-intent";
-import { ShareCardVisual, downloadShareCard, shareShareCard } from "@/components/ShareResultCard";
-import { canAnnounceBest, deriveRunInsights, formatResponseMs, personalBestVerdict } from "@/lib/arena-insights";
+import { ShareCardPreview, downloadShareCard, shareShareCard } from "@/components/ShareResultCard";
+import {
+  canAnnounceBest,
+  deriveRunInsights,
+  formatResponseMs,
+  personalBestVerdict,
+} from "@/lib/arena-insights";
 import { LOADING, answeredLabel, bestComparisonLabel } from "@/lib/terminology";
 import { questionTypeLabel } from "@/lib/question-presentation";
 
@@ -57,7 +63,8 @@ export const Route = createFileRoute("/arena/$quizId/play")({
       { title: "Playing an Arena Challenge — Brain Bolt" },
       {
         name: "description",
-        content: "Solo Arena run: answer fast, score high and beat your personal best in Brain Bolt Arena.",
+        content:
+          "Solo Arena run: answer fast, score high and beat your personal best in Brain Bolt Arena.",
       },
       { property: "og:title", content: "Playing an Arena Challenge — Brain Bolt" },
       { property: "og:description", content: "Solo Arena run in Brain Bolt Arena." },
@@ -73,7 +80,6 @@ type Phase = "pregame" | "playing" | "reveal" | "done";
 
 type Identity = { name: string; avatarId: string | null; seed: string };
 
-
 function ArenaPlay() {
   const { quizId } = Route.useParams();
   const navigate = useNavigate();
@@ -83,7 +89,7 @@ function ArenaPlay() {
   const [questions, setQuestions] = useState<ArenaQuestion[] | null>(null);
   const [identity, setIdentity] = useState<Identity>({
     name: "Guest Player",
-    avatarId: null,
+    avatarId: loadCrew(),
     seed: "guest",
   });
 
@@ -190,12 +196,11 @@ function ArenaPlay() {
         if (!data) return;
         setIdentity({
           name: (data as any).username || (data as any).display_name || "Player",
-          avatarId: (data as any).avatar_id ?? null,
+          avatarId: loadCrew(),
           seed: user.id,
         });
       });
   }, [user, quizId]);
-
 
   const total = questions?.length ?? 0;
   const question = questions?.[idx];
@@ -206,7 +211,53 @@ function ArenaPlay() {
     [questions],
   );
 
-  function finish(finalScore: number) {
+  const [comparison, setComparison] = useState<string | null>(null);
+  const [claimFailed, setClaimFailed] = useState(false);
+  async function compare(run: string, ticket?: string) {
+    try {
+      const { data, error } = await (supabase as any).rpc("arena_comparison", {
+        p_quiz_id: quizId,
+        p_result_id: ticket ? null : run,
+        p_ticket: ticket ?? null,
+      });
+      if (run !== runIdRef.current) return;
+      if (error || !data?.length) throw Error("Comparison unavailable");
+      const { points, beaten, opponents } = data[0];
+      if (ticket) {
+        setScore(points);
+        writePersonalBest(quizId, points);
+      }
+      setComparison(
+        opponents > 0
+          ? "You beat " +
+              Math.floor((100 * beaten) / opponents) +
+              "% of " +
+              opponents +
+              " other " +
+              (opponents === 1 ? "player" : "players")
+          : "No other player scores yet",
+      );
+    } catch {
+      if (run === runIdRef.current && ticket) writePersonalBest(quizId, score);
+    }
+  }
+  async function prepareClaim() {
+    const run = runIdRef.current;
+    setClaimFailed(false);
+    setGradeSettled(false);
+    try {
+      const token = await createArenaClaim(quizId, answersRef.current);
+      if (run !== runIdRef.current) return;
+      if (!token) throw Error("Missing ticket");
+      setClaimToken(token);
+      await compare(run, token);
+    } catch {
+      if (run === runIdRef.current) setClaimFailed(true);
+    } finally {
+      if (run === runIdRef.current) setGradeSettled(true);
+    }
+  }
+  function finish() {
     setPhase("done");
     const answers = answersRef.current;
     // The client never reports a score: it sends the raw answers and the
@@ -221,7 +272,9 @@ function ArenaPlay() {
       const runId = runIdRef.current;
       submitArenaRun({ runId, quizId, answers })
         .then((r) => {
+          if (runId !== runIdRef.current) return;
           if (r) {
+            void compare(runId);
             // Adopt the authoritative run wholesale. `setScore` (rather than a
             // separate server field) keeps the sticky header and the completion
             // card on the same number.
@@ -236,9 +289,7 @@ function ArenaPlay() {
           // only ever shown as "previous score".
           Promise.all([
             fetchArenaRunInsights(runId).catch(() => null),
-            fetchPreviousBest({ quizId, profileId: user.id, beforeRunId: runId }).catch(
-              () => null,
-            ),
+            fetchPreviousBest({ quizId, profileId: user.id, beforeRunId: runId }).catch(() => null),
           ]).then(([i, prev]) => {
             if (i) setInsights(i);
             if (prev != null) setServerPrevBest(prev);
@@ -270,25 +321,10 @@ function ArenaPlay() {
           setGradeSettled(true);
         });
     } else if (total > 0) {
-      // Guest run: there is no server grade to wait for, so the local
-      // accumulator IS the record and the cache is written straight away.
-      writePersonalBest(quizId, finalScore);
+      // The ticket maps to a server-scored guest run.
       // Mint a single-use claim ticket so the run can be attached to an account
       // if the player registers within 24h.
-      createArenaClaim(quizId, answers)
-        .then((token) => {
-          setClaimToken(token);
-          savePendingClaim({
-            token,
-            kind: "arena",
-            label: detail?.title ?? "Arena run",
-            returnTo: `/arena/${quizId}`,
-            createdAt: Date.now(),
-          });
-        })
-        .catch(() => {
-          /* claiming is optional; never block the completion screen */
-        });
+      void prepareClaim();
     }
   }
 
@@ -302,7 +338,11 @@ function ArenaPlay() {
     setAnswered(true);
     answersRef.current = [
       ...answersRef.current,
-      { question_id: question.q_id, response_ms: Math.max(0, Math.round(responseMs)), ...(raw ?? {}) },
+      {
+        question_id: question.q_id,
+        response_ms: Math.max(0, Math.round(responseMs)),
+        ...(raw ?? {}),
+      },
     ];
     const ratio = partialRatio ?? (isCorrect ? 1 : 0);
     const limitMs = (question.q_time_limit_sec ?? detail?.time_per_question ?? 20) * 1000;
@@ -327,7 +367,7 @@ function ArenaPlay() {
 
   function next() {
     if (idx + 1 >= total) {
-      finish(score);
+      finish();
       return;
     }
     setIdx(idx + 1);
@@ -350,6 +390,8 @@ function ArenaPlay() {
     setAnswered(false);
     setLastPoints(0);
     setLastCorrect(false);
+    setComparison(null);
+    setClaimFailed(false);
     setClaimToken(null);
     setGradeSettled(true);
     // Run 1's result data must not survive into run 2, or the next completion
@@ -412,6 +454,9 @@ function ArenaPlay() {
         <span className="min-w-0 flex-1 truncate text-center font-mono text-[10px] uppercase tracking-widest text-foreground/70">
           {detail.title}
         </span>
+        {(phase === "playing" || phase === "reveal") && (
+          <ArenaCrew id={identity.avatarId} size={44} cheer={phase === "reveal" && lastCorrect} />
+        )}
         <span
           className="font-display italic text-lg text-volt tabular-nums"
           aria-label={`Score ${score}`}
@@ -515,6 +560,9 @@ function ArenaPlay() {
             maxStreak={maxStreak}
             signedIn={!!user}
             claimToken={claimToken}
+            comparison={comparison}
+            claimFailed={claimFailed}
+            retryClaim={prepareClaim}
             onReplay={replay}
           />
         )}
@@ -582,7 +630,7 @@ function PreGame({
         </div>
 
         <div className="flex items-center justify-center gap-3">
-          <PlayerAvatar avatarId={identity.avatarId} seed={identity.seed} size={56} />
+          <ArenaCrew id={identity.avatarId} size={88} />
           <div className="text-left">
             <p className="font-display text-xl italic">{identity.name}</p>
             <p className="font-mono text-[10px] uppercase text-foreground/50">Entering the arena</p>
@@ -670,7 +718,9 @@ function QuestionCard({
     const ms = responseMs();
     switch (answer.kind) {
       case "choice":
-        return onSubmit(answer.index === question.q_correct_index, ms, undefined, { selected_index: answer.index });
+        return onSubmit(answer.index === question.q_correct_index, ms, undefined, {
+          selected_index: answer.index,
+        });
       case "order": {
         const ratio = orderingRatio(answer.labels, spec.options);
         return onSubmit(ratio === 1, ms, ratio, { order: answer.order });
@@ -694,7 +744,9 @@ function QuestionCard({
       }
       case "text": {
         const accepted = (question.q_accepted_answers ?? []).map(normalizeText);
-        return onSubmit(accepted.includes(normalizeText(answer.text)), ms, undefined, { text: answer.text });
+        return onSubmit(accepted.includes(normalizeText(answer.text)), ms, undefined, {
+          text: answer.text,
+        });
       }
     }
   }
@@ -704,7 +756,9 @@ function QuestionCard({
       <div className="flex items-center justify-between gap-3">
         <span className="font-mono text-[10px] uppercase tracking-widest text-foreground/60">
           {questionTypeLabel(question.q_question_type)}
-          {question.q_double_points && <span className="ml-2 text-amber-spark">· Double points</span>}
+          {question.q_double_points && (
+            <span className="ml-2 text-amber-spark">· Double points</span>
+          )}
         </span>
         <span className="font-display italic text-xl text-volt tabular-nums">
           {Math.ceil(remainingMs / 1000)}s
@@ -723,7 +777,6 @@ function QuestionCard({
     </div>
   );
 }
-
 
 /* ---------------- Reveal ---------------- */
 
@@ -808,6 +861,9 @@ function Completion({
   maxStreak,
   signedIn,
   claimToken,
+  comparison,
+  claimFailed,
+  retryClaim,
   onReplay,
 }: {
   detail: ArenaQuizDetail;
@@ -839,6 +895,9 @@ function Completion({
   maxStreak: number;
   signedIn: boolean;
   claimToken: string | null;
+  comparison: string | null;
+  claimFailed: boolean;
+  retryClaim: () => void;
   onReplay: () => void;
 }) {
   // Accuracy must be derived from the same grading the score came from, or the
@@ -863,7 +922,21 @@ function Completion({
    * redeems on the way back. The previous raw <a href> forced a full document
    * reload, discarding the completion screen the player was reading.
    */
+  const [storageError, setStorageError] = useState(false);
   function startSave() {
+    if (!claimToken) return;
+    try {
+      savePendingClaim({
+        token: claimToken,
+        kind: "arena",
+        label: detail.title,
+        returnTo: "/arena/" + detail.id,
+        createdAt: Date.now(),
+      });
+    } catch {
+      setStorageError(true);
+      return;
+    }
     const destination = `/arena/${detail.id}`;
     rememberReturnIntent({ path: destination, reason: "save-result" });
     markClaimReturnTrip();
@@ -885,17 +958,24 @@ function Completion({
     quizAvgAccuracy: detail.avg_accuracy,
   });
 
-  const shareData = arenaShareDataFromRun({
-    quizTitle: detail.title,
-    identityName: identity.name,
-    score,
-    correct,
-    // The share card recomputes its own accuracy as correct/totalQuestions, so
-    // it must use the same denominator as the screen's "Questions right" or the
-    // exported image can disagree with the page it came from.
-    totalQuestions: gradedCount,
-    longestStreak: maxStreak,
-  });
+  const shareData = {
+    arena: {
+      avatar: identity.avatarId,
+      comparison,
+      url: typeof window !== "undefined" ? window.location.origin + "/arena/" + detail.id : "",
+    },
+    ...arenaShareDataFromRun({
+      quizTitle: detail.title,
+      identityName: identity.name,
+      score,
+      correct,
+      // The share card recomputes its own accuracy as correct/totalQuestions, so
+      // it must use the same denominator as the screen's "Questions right" or the
+      // exported image can disagree with the page it came from.
+      totalQuestions: gradedCount,
+      longestStreak: maxStreak,
+    }),
+  };
 
   // Guarded as well as disabled: an exported image is a durable record, so the
   // preview score must never be able to leave the screen no matter how the
@@ -926,11 +1006,6 @@ function Completion({
 
   return (
     <div className="space-y-6 motion-safe:animate-fade-in py-6">
-      {/* Off-screen full-resolution card used for the share/download export. */}
-      <div aria-hidden="true" style={{ position: "absolute", left: -99999, top: 0 }}>
-        <ShareCardVisual data={shareData} innerRef={shareCardRef} />
-      </div>
-
       <div
         className="relative overflow-hidden border-2 bg-card px-6 py-8 space-y-5 text-center"
         style={{
@@ -944,7 +1019,7 @@ function Completion({
         />
         <div className="relative space-y-5">
           <div className="flex items-center justify-center gap-3">
-            <PlayerAvatar avatarId={identity.avatarId} seed={identity.seed} size={48} />
+            <ArenaCrew id={identity.avatarId} size={104} cheer />
             <div className="text-left">
               <p className="font-display text-xl italic">{identity.name}</p>
               <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
@@ -984,6 +1059,34 @@ function Completion({
         </div>
       </div>
 
+      {comparison && (
+        <div className="rounded-2xl bg-volt/10 p-4 text-center">
+          <p className="text-volt font-bold text-xl">{comparison}</p>
+          <p className="text-sm text-foreground/75">
+            Compared with each signed-in player’s best on this quiz. Ties don’t count as wins.
+          </p>
+        </div>
+      )}
+      {!signedIn && (
+        <div className="rounded-2xl border border-volt/40 p-4 text-center space-y-2">
+          <button
+            disabled={!claimToken && !claimFailed}
+            onClick={claimFailed ? retryClaim : startSave}
+            className="w-full min-h-12 rounded-xl bg-volt text-black font-bold disabled:opacity-60"
+          >
+            {claimFailed
+              ? "Couldn’t prepare result · Retry"
+              : claimToken
+                ? "Sign in or register to save this score"
+                : "Preparing your result…"}
+          </button>
+          <p role="status" className="text-sm">
+            {storageError
+              ? "Enable browser storage and try again."
+              : "Sign in on this device within 24 hours to keep this run."}
+          </p>
+        </div>
+      )}
       {/* The numbers a competitive player actually checks. Every tile that makes
           a claim about the player's record waits for the authoritative grade —
           a preview number that retracts is worse than no number. */}
@@ -992,7 +1095,9 @@ function Completion({
         <Metric label="Questions right" value={`${correct}/${gradedCount}`} />
         <Metric
           label="Avg. answer speed"
-          value={insights?.avg_response_ms != null ? formatResponseMs(insights.avg_response_ms) : "—"}
+          value={
+            insights?.avg_response_ms != null ? formatResponseMs(insights.avg_response_ms) : "—"
+          }
         />
         <Metric
           label="Personal best"
@@ -1002,7 +1107,10 @@ function Completion({
               : (previousBest == null ? score : Math.max(score, previousBest)).toLocaleString()
           }
         />
-        <Metric label="Previous score" value={previousScore != null ? previousScore.toLocaleString() : "—"} />
+        <Metric
+          label="Previous score"
+          value={previousScore != null ? previousScore.toLocaleString() : "—"}
+        />
         <Metric
           label={!gradeSettled ? "Improvement" : verdict.delta >= 0 ? "Improvement" : "Difference"}
           value={
@@ -1091,9 +1199,15 @@ function Completion({
           Explore Arena
         </Link>
 
+        {gradeSettled && (
+          <ShareCardPreview
+            data={shareData}
+            cardRef={shareCardRef}
+            className="overflow-hidden rounded-2xl"
+          />
+        )}
         {/* Exporting is the one place a preview number could become a durable
-            record, so the buttons wait for the authoritative grade too. Guests
-            are unaffected — `gradeSettled` starts true for them. */}
+            record, so wait for the grade before enabling the buttons. */}
         <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
@@ -1114,16 +1228,6 @@ function Completion({
             Save image
           </button>
         </div>
-
-        {!signedIn && claimToken && (
-          <button
-            type="button"
-            onClick={startSave}
-            className="w-full min-h-11 text-center border border-volt text-volt font-mono text-xs uppercase tracking-widest py-3 hover:bg-volt hover:text-background transition-colors"
-          >
-            Save this result to my account
-          </button>
-        )}
       </div>
     </div>
   );

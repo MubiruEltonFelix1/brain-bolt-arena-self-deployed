@@ -1,3 +1,6 @@
+import {redeemPendingClaim,useClaimState} from "@/lib/claim-handoff";
+import {readPendingClaim} from "@/lib/claim";
+import {ArenaLocker} from "@/components/arena/ArenaCrew";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { authSearch, rememberReturnIntent } from "@/lib/return-intent";
 import { SiteNav } from "@/components/site-nav";
@@ -51,6 +54,9 @@ function ArenaDetail() {
   const [platformClosed, setPlatformClosed] = useState(false);
   const [closedMessage, setClosedMessage] = useState<string | null>(null);
   const { user } = useAuthUser();
+  const claim=useClaimState();
+  const claimPhase=claim.scope==="/arena/"+quizId ? claim.phase : null;
+  const justSaved=claimPhase==="claimed";
 
   useEffect(() => {
     // Signed-in players read their authoritative history; guests fall back to
@@ -79,7 +85,7 @@ function ArenaDetail() {
       .catch(() => {
         /* non-fatal — the start button is the actual gate */
       });
-  }, [quizId, user]);
+  }, [quizId, user, justSaved]);
 
   if (detail === null) {
     return (
@@ -280,6 +286,11 @@ function ArenaDetail() {
         )}
 
         <div className="grid gap-3 max-w-sm">
+          {user && (claimPhase==="failed" || claimPhase==="available") && <button className="rounded-xl border border-volt p-3 text-volt" onClick={()=>{
+            if(readPendingClaim()?.returnTo==="/arena/"+quizId)void redeemPendingClaim();
+          }}>Save guest result to this account</button>}
+          {user && claimPhase==="preparing" && <p role="status">Saving your guest result…</p>}
+          {canStart && <ArenaLocker/>}
           <button
             onClick={() => navigate({ to: "/arena/$quizId/play", params: { quizId } })}
             disabled={!canStart}
