@@ -1,3 +1,5 @@
+import { rankedPlace } from "./progression";
+
 // Player statistics computed from existing competition history.
 // No new tables: everything is derived from `competition_results`
 // (one row per finished session a signed-in player took part in) plus
@@ -33,7 +35,7 @@ export function computeStats(
   const played = rows.length;
   // Solo Arena runs are stored with final_rank 0 (no opponents) and never
   // count as wins or podiums.
-  const ranked = rows.filter((r) => r.final_rank >= 1);
+  const ranked = rows.filter((r) => rankedPlace(r) > 0);
   const won = ranked.filter((r) => r.final_rank === 1).length;
   const podiums = ranked.filter((r) => r.final_rank <= 3).length;
   const sum = (fn: (r: CompetitionRow) => number) => rows.reduce((a, r) => a + fn(r), 0);
@@ -56,7 +58,7 @@ export function personalBest(rows: CompetitionRow[]): CompetitionRow | null {
 
 /** Solo Arena results have no ranking. */
 export function isSoloRun(r: { final_rank: number; total_participants: number }): boolean {
-  return r.final_rank < 1 || r.total_participants < 1;
+  return rankedPlace(r) === 0;
 }
 
 export function placementLabel(r: { final_rank: number; total_participants: number }): string {

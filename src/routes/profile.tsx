@@ -382,8 +382,8 @@ function ProfilePage() {
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <Stat label="Games played" value={stats.played} />
-              <Stat label="Wins" value={stats.won} />
-              <Stat label="Podiums" value={stats.podiums} />
+              <Stat label="Multiplayer wins" value={stats.won} />
+              <Stat label="Multiplayer podiums" value={stats.podiums} />
               <Stat label="Avg accuracy" value={`${stats.avgAccuracy}%`} />
               <Stat label="Avg score" value={stats.avgScore.toLocaleString()} />
               <Stat label="Best score" value={stats.bestScore.toLocaleString()} />
@@ -403,7 +403,7 @@ function ProfilePage() {
                 <div className="font-mono text-[10px] uppercase text-foreground/40 mt-1">
                   {fmtDate(best.completed_at)} ·{" "}
                   {isSoloRun(best)
-                    ? "Solo Arena run"
+                    ? "Solo run"
                     : `${ordinal(best.final_rank)} of ${best.total_participants}`}
                 </div>
               </div>

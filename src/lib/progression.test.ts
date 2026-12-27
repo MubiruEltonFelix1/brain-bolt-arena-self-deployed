@@ -1,3 +1,4 @@
+import { computeStats, placementLabel } from "./player-stats";
 import { expect, test } from "bun:test";
 import { playerProgress, runXP } from "./progression";
 
@@ -6,6 +7,12 @@ test("progress starts at one and never awards solo medals", () => {
   expect(playerProgress([])).toMatchObject({ level: 1, xp: 0, progress: 0 });
   expect(playerProgress([solo, solo])).toMatchObject({ xp: 100, medals: [0,0,0] });
   expect(playerProgress([{...solo, final_rank:1,total_participants:1}]).medals).toEqual([0,0,0]);
+});
+test("one-player hosted runs do not inflate wins or podiums", () => {
+  const practice = { ...solo, session_id: "practice", final_rank: 1, total_participants: 1,
+    completed_at: "2026-12-28", quiz_title: "Chess", final_score: 1000 };
+  expect(computeStats([practice], {answered: 1, correct: 1})).toMatchObject({won:0,podiums:0,played:1});
+  expect(placementLabel(practice)).toBe("Solo");
 });
 test("multiplayer places and level boundaries", () => {
   const win = { ...solo, final_rank: 1, total_participants: 4 };
