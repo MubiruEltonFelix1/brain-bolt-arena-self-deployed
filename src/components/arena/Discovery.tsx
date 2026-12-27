@@ -108,14 +108,14 @@ export function QuizGrid({
                 <article
                   className={
                     spotlight
-                      ? "relative isolate flex flex-col justify-end overflow-hidden rounded-2xl p-5 h-52 lg:h-60 text-white"
+                      ? "relative flex flex-col overflow-hidden rounded-2xl bg-white/5 text-white pb-4"
                       : "space-y-2"
                   }
                 >
                   <div
                     className={
                       spotlight
-                        ? "absolute inset-0 -z-10"
+                        ? "relative overflow-hidden aspect-video"
                         : "relative overflow-hidden rounded-xl aspect-video"
                     }
                   >
@@ -126,7 +126,7 @@ export function QuizGrid({
                       className="size-full object-cover motion-safe:transition-transform duration-300 group-hover:scale-105"
                     />
                     {spotlight ? (
-                      <div className="absolute inset-0 bg-linear-to-t from-black/95 via-black/45 to-transparent" />
+                      <div className="absolute inset-0 pointer-events-none ring-1 ring-inset ring-white/10" />
                     ) : (
                       <span className="absolute bottom-2 right-2 bg-black/80 rounded-md px-2 py-1 text-xs text-white">
                         {item.question_count} Qs
@@ -139,14 +139,14 @@ export function QuizGrid({
                     </span>
                   )}
                   {spotlight && (
-                    <span className="text-xs font-bold text-volt mb-1 truncate">
+                    <span className="text-xs font-bold text-volt mt-3 mx-4 truncate">
                       {item.arena_category || "BrainBolt"} · {item.question_count} questions
                     </span>
                   )}
                   <h3
                     className={
                       "line-clamp-2 break-words leading-tight group-hover:text-volt " +
-                      (spotlight ? "font-display text-3xl italic uppercase" : "font-bold")
+                      (spotlight ? "mx-4 font-display text-2xl italic uppercase" : "font-bold")
                     }
                   >
                     {item.title}
@@ -154,7 +154,7 @@ export function QuizGrid({
                   <p
                     className={
                       "text-xs capitalize " +
-                      (spotlight ? "mt-2 text-white/80" : "text-foreground/65")
+                      (spotlight ? "mx-4 mt-1 text-white/80" : "text-foreground/65")
                     }
                   >
                     {[

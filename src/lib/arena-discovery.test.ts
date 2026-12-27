@@ -71,3 +71,17 @@ test("each Original keeps its unique cover across title changes", async () => {
     expect(await Bun.file("public" + path).exists()).toBe(true);
   }
 });
+
+test("all launch quizzes have distinct artwork across both collections", async () => {
+  const { default: originals } = await import("./original-covers.json");
+  const { default: classics } = await import("./classic-covers.json");
+  const covers = { ...originals, ...classics };
+  expect(Object.keys(covers)).toHaveLength(55);
+  const hashes = new Set<string>();
+  for (const [id, path] of Object.entries(covers)) {
+    expect(cover(id, "Renamed", "Mixed", path)).toBe(path);
+    const bytes = await Bun.file("public" + path).arrayBuffer();
+    hashes.add(new Bun.CryptoHasher("sha256").update(bytes).digest("hex"));
+  }
+  expect(hashes.size).toBe(55);
+});

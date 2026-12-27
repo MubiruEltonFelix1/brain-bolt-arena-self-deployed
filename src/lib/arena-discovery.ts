@@ -1,6 +1,8 @@
 import originals from "./original-covers.json";
-const originalCovers = new Map(Object.entries(originals));
+import classics from "./classic-covers.json";
 import type { ArenaListItem } from "./arena";
+
+const quizCovers = new Map(Object.entries({ ...originals, ...classics }));
 
 const topics: [RegExp, string[]][] = [
   [/basketball|\bnba\b/i, ["basketball"]],
@@ -24,7 +26,7 @@ const topics: [RegExp, string[]][] = [
 ];
 
 export function cover(key: string, title: string, category = "", previous = "") {
-  const original = originalCovers.get(key);
+  const original = quizCovers.get(key);
   if (original) return original;
   const options = topics.find(([test]) => test.test(title))?.[1] ??
     topics.find(([test]) => test.test(category))?.[1] ?? [
