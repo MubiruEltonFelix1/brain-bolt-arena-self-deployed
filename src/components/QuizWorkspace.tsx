@@ -1,3 +1,5 @@
+import { BarakaEditor } from "./admin/BarakaEditor";
+import { feature } from "@/lib/baraka";
 import { useBrandingProfiles } from "@/hooks/use-branding-profiles";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -282,6 +284,12 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
     );
   }, [quizzes, search]);
 
+  const hasSpotlight = !hosting && !!user && !hostLoading && isAdmin;
+  const showSpotlight = hasSpotlight &&
+    `${feature.title} Spotlight fan challenge music`.toLowerCase().includes(search.trim().toLowerCase());
+  const total = quizzes.length + Number(hasSpotlight);
+  const visible = filteredQuizzes.length + Number(showSpotlight);
+
   return (
     <HostShell title={hosting ? "Host" : "Library"} path={hosting ? "/hosting" : "/dashboard"}>
       <div className="max-w-5xl mx-auto px-4 sm:px-8 py-8 space-y-6">
@@ -350,7 +358,7 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
 
         {loadingQuizzes ? (
           <SkeletonList rows={3} height="h-24" />
-        ) : quizzes.length === 0 ? (
+        ) : total === 0 ? (
           <EmptyState
             eyebrow={hosting ? "Host" : "Library"}
             title="Build your first quiz"
@@ -381,10 +389,10 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <p className="font-mono text-xs uppercase text-foreground/50">
-                {filteredQuizzes.length} of {quizzes.length} quiz
-                {quizzes.length === 1 ? "" : "zes"}
+                {visible} of {total} quiz
+                {total === 1 ? "" : "zes"}
               </p>
-              {(quizzes.length > 2 || search) && (
+              {(hasSpotlight || total > 2 || search) && (
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -394,7 +402,12 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
                 />
               )}
             </div>
-            {filteredQuizzes.length === 0 ? (
+            {hasSpotlight && (
+              <div hidden={!showSpotlight}>
+                <BarakaEditor key={user.id} library />
+              </div>
+            )}
+            {visible === 0 ? (
               <div className="border border-border bg-card p-6 text-center font-mono text-xs uppercase text-foreground/50">
                 No quizzes match &ldquo;{search}&rdquo;
               </div>

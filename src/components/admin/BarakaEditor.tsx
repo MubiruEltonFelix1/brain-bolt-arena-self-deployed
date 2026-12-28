@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { editBaraka } from "@/lib/api/baraka.functions";
-import { question, sources, type Edition, type Question } from "@/lib/baraka";
-export function BarakaEditor() {
+import { Link } from "@tanstack/react-router";
+import { feature, poster, question, sources, type Edition, type Question } from "@/lib/baraka";
+export function BarakaEditor({ library = false }: { library?: boolean }) {
+  const [collapsed, collapse] = useState(false);
   const [draft, set] = useState<Edition>(),
     [i, go] = useState(0),
     [note, say] = useState(""),
@@ -29,18 +31,54 @@ export function BarakaEditor() {
   const bad = draft?.questions.findIndex((v) => !question.safeParse(v).success) ?? -1;
   const field = "block w-full mt-1 rounded-lg bg-background text-foreground p-3 border";
   return (
-    <section className="rounded-xl border p-4 mb-6 space-y-3">
-      <h2 className="text-xl font-bold">Joshua Baraka · Spotlight</h2>
-      <button
-        className="text-volt font-bold"
-        disabled={busy}
-        onClick={() => {
-          if (!draft || confirm("Discard any unsaved changes?")) load(null);
-        }}
-      >
-        {draft ? "Reload edition " + draft.version : "Edit fan challenge"}
-      </button>
-      {draft && q && (
+    <section
+      className={
+        library ? "rounded-2xl bg-card p-5 space-y-4" : "rounded-xl border p-4 mb-6 space-y-3"
+      }
+    >
+      {library && (
+        <div className="flex flex-wrap items-center gap-4">
+          <img src={poster} alt="" className="w-16 h-20 rounded-xl object-cover" />
+          <div className="flex-1 min-w-36">
+            <h2 className="font-bold text-lg">{feature.title}</h2>
+            <p className="font-mono text-xs uppercase text-foreground/60 mt-1">
+              {feature.question_count} questions · Spotlight · Published
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="rounded-xl bg-volt text-background font-bold px-5 py-2"
+              aria-expanded={!!draft && !collapsed}
+              disabled={busy}
+              onClick={() => (draft ? collapse(!collapsed) : void load(null))}
+            >
+              {busy ? "Loading…" : draft && !collapsed ? "Hide editor" : "Edit"}
+            </button>
+            <Link
+              to="/baraka"
+              target="_blank"
+              rel="noopener"
+              className="border border-border rounded-xl px-4 py-2"
+            >
+              View quiz
+            </Link>
+          </div>
+        </div>
+      )}
+      {!library && <h2 className="text-xl font-bold">Joshua Baraka · Spotlight</h2>}
+      {(!library || (draft && !collapsed)) && (
+        <button
+          className="text-volt font-bold"
+          disabled={busy}
+          onClick={() => {
+            if (!draft || confirm("Discard any unsaved changes?")) load(null);
+          }}
+        >
+          {draft ? "Reload edition " + draft.version : "Edit fan challenge"}
+        </button>
+      )}
+      {!collapsed && draft && q && (
         <fieldset className="space-y-3" disabled={busy}>
           <div className="flex gap-2 flex-wrap">
             {draft.questions.map((v, j) => (
