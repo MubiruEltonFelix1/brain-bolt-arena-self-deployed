@@ -33,7 +33,7 @@ export function ArenaTabs({ tab, onNavigate }: { tab?: string; onNavigate?: () =
   return (
     <nav
       aria-label="Arena sections"
-      className="grid grid-cols-5 md:flex md:justify-between border-b border-white/15"
+      className="flex justify-start gap-0 min-[360px]:gap-1 md:gap-5 lg:gap-7 border-b border-white/15"
     >
       {destinations.map(({ label, icon: Icon, tab: key }) => (
         <Link
@@ -44,23 +44,23 @@ export function ArenaTabs({ tab, onNavigate }: { tab?: string; onNavigate?: () =
           aria-label={label}
           aria-current={active === key ? "page" : undefined}
           onClick={onNavigate}
-          className="min-w-0 flex items-center justify-center md:px-2 lg:px-6 min-h-16 md:min-h-[72px] border-b-[3px] border-transparent aria-[current=page]:border-volt aria-[current=page]:text-volt hover:text-volt font-bold text-[clamp(10px,2.8vw,12px)] md:text-base lg:text-lg"
+          className="min-w-0 flex items-center justify-center w-1/5 max-w-[72px] md:w-auto md:max-w-none min-h-14 border-b-2 transition-colors border-transparent aria-[current=page]:border-volt aria-[current=page]:text-volt hover:text-volt font-semibold text-[clamp(10px,2.8vw,12px)] md:text-sm lg:text-[15px]"
         >
           <span
             className={
-              "flex flex-col md:flex-row gap-1.5 md:gap-2.5 items-center whitespace-nowrap " +
-              (key === "play" ? "md:px-5 md:py-2 md:bg-volt/10 md:rounded-full md:text-volt" : "")
+              "flex flex-col md:flex-row gap-1 md:gap-2 items-center whitespace-nowrap " +
+              (key === "play" ? "md:px-3 md:py-1.5 md:bg-volt/10 md:rounded-full md:text-volt" : "")
             }
           >
             <Icon
               aria-hidden
-              className={"size-5 md:size-6 lg:size-7 " + (key === "play" ? "text-volt" : "")}
+              className={"size-[18px] lg:size-5 " + (key === "play" ? "text-volt" : "")}
             />
             {key === "live" ? (
               <span className="inline-flex items-center gap-1">
                 Live<span className="hidden md:inline">Games</span>
                 {showLive && (
-                  <span className="size-2 rounded-full bg-red-500" title="Live matches available" />
+                  <span className="size-1.5 rounded-full bg-red-500" title="Live matches available" />
                 )}
               </span>
             ) : (
