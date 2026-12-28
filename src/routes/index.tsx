@@ -184,7 +184,7 @@ function Landing() {
                 to="/training"
                 accent="cyan-jolt"
                 title="Training"
-                body="Try every question type in 2 minutes. No account needed."
+                body="Explore the formats and practice both game modes."
               />
               <PlayTile
                 to="/leagues"
