@@ -1,8 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { playBaraka } from "@/lib/api/baraka.functions";
+import { Board, FanPass } from "@/components/BarakaPass";
+import { MapPicker } from "@/components/MapPicker";
+import { OrderingBoard } from "@/components/OrderingBoard";
+import { useState, useEffect, useRef } from "react";
 import { ArrowRight, Ticket, Check, Headphones } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
-import { setlist, correct, title, poster, rounds, sources, feature } from "@/lib/baraka";
+import { type Run, poster, rounds, sources, feature } from "@/lib/baraka";
 
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequestUrl } from "@tanstack/react-start/server";
@@ -31,30 +35,80 @@ const primary =
   "flex items-center justify-center gap-4 bg-[#ffcd78] text-black min-h-14 rounded-xl px-6 font-bold hover:bg-white disabled:opacity-40";
 const small = "font-mono text-xs tracking-widest uppercase text-[#ffcd78]";
 function Baraka() {
-  const [index, go] = useState(-1),
-    [picks, set] = useState<string[]>([]),
-    [locked, lock] = useState(false),
-    [score, points] = useState(0);
-  const q = setlist[index],
-    done = index === setlist.length;
-  const win = q && correct(q, picks);
-  function next(i: number) {
-    go(i);
-    set([]);
-    lock(false);
-    if (!i) points(0);
-    window.scrollTo(0, 0);
+  const [run, update] = useState<Run>(),
+    [board, show] = useState<Run>(),
+    [done, finish] = useState(false);
+  const [picks, set] = useState<string[]>([]),
+    [busy, wait] = useState(false),
+    [error, warn] = useState(""),
+    [left, tick] = useState(0);
+  const guard = useRef(false);
+  const index = run?.index ?? -1,
+    q = done ? undefined : run?.question,
+    reveal = run?.reveal,
+    locked = !!reveal,
+    score = run?.score ?? 0;
+  const required =
+    q?.kind === "Pick two" || q?.kind === "Map pin"
+      ? 2
+      : q?.kind === "Put in order" || q?.kind === "Match"
+        ? q.options.length
+        : 1;
+  useEffect(() => {
+    playBaraka({ data: { action: "board" } })
+      .then(show)
+      .catch(() => warn("Leaderboard offline. Try starting again."));
+  }, []);
+  async function send(action: "answer" | "next" | "start", answers: string[] = []) {
+    if (guard.current) return;
+    guard.current = true;
+    wait(true);
+    warn("");
+    try {
+      const move = { run: run?.run ?? "", index };
+      const r = await playBaraka({
+        data:
+          action === "start"
+            ? { action }
+            : action === "answer"
+              ? { action, ...move, picks: answers }
+              : { action, ...move },
+      });
+      if (action !== "answer") {
+        set(["Match", "Put in order"].includes(r.question.kind) ? r.question.options : []);
+        window.scrollTo(0, 0);
+      }
+      finish(false);
+      update(r);
+      tick(Math.ceil(r.remaining / 1000));
+    } catch {
+      warn("Connection interrupted. Retry, or reload to restart this edition.");
+    } finally {
+      guard.current = false;
+      wait(false);
+    }
   }
-  const text = done
-    ? "I got " +
-      score +
-      "/15 on the Joshua Baraka fan challenge! " +
-      title(score) +
-      ". Can you beat me?"
-    : "How well do you know Joshua Baraka? Take the fan challenge!";
-  const share = encodeURIComponent(
-    text + " " + (typeof window === "undefined" ? "" : window.location.origin) + "/baraka",
-  );
+  useEffect(() => {
+    if (!run || run.reveal) return;
+    const end = Date.now() + run.remaining;
+    const timer = setInterval(() => {
+      const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      tick(s);
+      if (!s) {
+        clearInterval(timer);
+        void send("answer", []);
+      }
+    }, 150);
+    return () => clearInterval(timer);
+  }, [run]);
+  function submit() {
+    if (!run) return;
+    if (locked && index === 14) {
+      finish(true);
+      window.scrollTo(0, 0);
+    } else if (locked) void send("next");
+    else void send("answer", left > 0 ? picks : []);
+  }
   return (
     <>
       <SiteNav />
@@ -79,10 +133,11 @@ function Baraka() {
             <div
               className={
                 "md:w-[55%] p-5 sm:p-9 md:p-12 md:min-h-[610px] flex flex-col justify-center gap-3 md:gap-5 " +
-                (!q ? "pt-[clamp(175px,52vw,365px)] sm:pt-96 md:pt-12" : "")
+                (index < 0 ? "pt-[clamp(175px,52vw,365px)] sm:pt-96 md:pt-12" : "")
               }
             >
-              {index < 0 ? (
+              {error && <p role="alert">{error}</p>}
+              {!run ? (
                 <>
                   <div className={small}>
                     <Headphones className="inline mr-2" size={17} /> The ultimate fan challenge
@@ -99,43 +154,21 @@ function Baraka() {
                   <div className="border-y border-dashed border-white/30 py-3 flex gap-3 items-center text-sm">
                     <Ticket className="text-[#ffcd78] shrink-0" />5 rounds · 15 questions · ~4 min
                   </div>
-                  <button className={primary} onClick={() => next(0)}>
+                  <button className={primary} disabled={busy} onClick={() => send("start")}>
                     Start the challenge <ArrowRight />
                   </button>
                   <p className="text-xs text-white/70">
-                    Free to play · No sign-in · Unofficial fan quiz
+                    Timed · Anonymous fan number · No sign-in · Unofficial fan quiz
                   </p>
                 </>
-              ) : done ? (
+              ) : !q ? (
                 <div aria-live="polite" className="space-y-5">
-                  <p className={small}>Joshua Baraka / Fan pass</p>
-                  <h1 className="text-5xl uppercase font-display text-cyan-200">{title(score)}</h1>
-                  <div className="text-8xl font-display">
-                    {score}
-                    <span className="text-4xl text-white/60"> / 15</span>
-                  </div>
-                  <p className="border-t border-dashed border-white/30 pt-4">
-                    {score === 15
-                      ? "Perfect set. Give the group chat a score to chase."
-                      : "Who in your group chat can beat that?"}
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      ["Share on X", "https://twitter.com/intent/tweet?text="],
-                      ["WhatsApp", "https://wa.me/?text="],
-                    ].map(([label, url]) => (
-                      <a
-                        key={label}
-                        href={url + share}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-xl text-center font-bold py-4 bg-white/10"
-                      >
-                        {label}
-                      </a>
-                    ))}
-                  </div>
-                  <button className={primary + " w-full"} onClick={() => next(0)}>
+                  <FanPass run={run} />
+                  <button
+                    className={primary + " w-full"}
+                    disabled={busy}
+                    onClick={() => send("start")}
+                  >
                     Play again <ArrowRight />
                   </button>
                 </div>
@@ -145,13 +178,7 @@ function Baraka() {
                   className="space-y-5"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (locked) {
-                      next(index + 1);
-                      return;
-                    }
-                    if (picks.length !== q.key.length || !picks[0].trim()) return;
-                    lock(true);
-                    if (win) points(score + 1);
+                    submit();
                   }}
                 >
                   <div className="flex justify-between gap-2 text-sm">
@@ -161,7 +188,7 @@ function Baraka() {
                     <span>{score} correct</span>
                   </div>
                   <div className="flex gap-1">
-                    {setlist.map((_, i) => (
+                    {Array.from({ length: 15 }).map((_, i) => (
                       <div
                         key={i}
                         className={
@@ -172,19 +199,58 @@ function Baraka() {
                   </div>
                   <p className="text-sm text-cyan-200">
                     {index + 1} / 15 · {q.kind}
+                    <strong
+                      role="timer"
+                      className={
+                        "float-right tabular-nums " + (left <= 5 ? "text-orange-300" : "text-white")
+                      }
+                    >
+                      {locked ? "Locked" : left + "s"}
+                    </strong>
                   </p>
                   <h1 aria-live="polite" className="font-bold text-2xl sm:text-3xl">
                     {q.prompt}
                   </h1>
                   <div className="grid gap-2">
-                    {q.options.length ? (
+                    {q.kind === "Map pin" ? (
+                      <div className="isolate">
+                        <MapPicker
+                          center={[0, 33]}
+                          zoom={5}
+                          height={235}
+                          disabled={locked || busy}
+                          onPick={(x, y) => set([String(x), String(y)])}
+                          guess={picks.length ? { lat: +picks[0], lng: +picks[1] } : null}
+                          correct={reveal ? { lat: +reveal.key[0], lng: +reveal.key[1] } : null}
+                        />
+                      </div>
+                    ) : q.kind === "Match" || q.kind === "Put in order" ? (
+                      <div className="flex gap-2">
+                        {q.targets && (
+                          <div className="grid">
+                            {q.targets.map((t, i) => (
+                              <span className="self-center text-xs text-cyan-200" key={i}>
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <OrderingBoard
+                            disabled={locked || busy}
+                            items={picks.map((label) => ({ label, id: label }))}
+                            onReorder={(rows) => set(rows.map((r) => r.label))}
+                          />
+                        </div>
+                      </div>
+                    ) : q.options.length ? (
                       q.options.map((o) => {
                         const chosen = picks.includes(o);
                         return (
                           <button
                             type="button"
                             key={o}
-                            disabled={locked}
+                            disabled={locked || busy}
                             aria-pressed={chosen}
                             className={
                               "rounded-xl border px-4 py-3 flex gap-3 items-center text-left font-semibold " +
@@ -194,23 +260,18 @@ function Baraka() {
                             }
                             onClick={() =>
                               set(
-                                q.key.length === 1
+                                required === 1
                                   ? [o]
                                   : chosen
                                     ? picks.filter((x) => x !== o)
-                                    : picks.length < q.key.length
+                                    : picks.length < required
                                       ? [...picks, o]
                                       : picks,
                               )
                             }
                           >
                             <span className="size-6 rounded-full border grid place-items-center">
-                              {chosen &&
-                                (q.kind === "Put in order" ? (
-                                  picks.indexOf(o) + 1
-                                ) : (
-                                  <Check size={16} />
-                                ))}
+                              {chosen && <Check size={16} />}
                             </span>
                             {o}
                           </button>
@@ -219,7 +280,7 @@ function Baraka() {
                     ) : (
                       <input
                         aria-label="Your answer"
-                        disabled={locked}
+                        disabled={locked || busy}
                         maxLength={36}
                         autoComplete="off"
                         inputMode={q.kind === "Number" ? "numeric" : "text"}
@@ -230,35 +291,48 @@ function Baraka() {
                       />
                     )}
                   </div>
-                  {locked && (
+                  {reveal && (
                     <div role="status" className="p-4 rounded-xl bg-black/50 text-sm">
-                      <strong className={win ? "text-cyan-200" : "text-[#ffcd78]"}>
-                        {win
+                      <strong className={reveal.win ? "text-cyan-200" : "text-[#ffcd78]"}>
+                        {reveal.win
                           ? "Spot on!"
-                          : "Answer · " + q.key.join(q.kind === "Put in order" ? " → " : " + ")}
+                          : (reveal.expired ? "Time’s up · " : "Answer · ") +
+                            reveal.key.join(q.kind === "Put in order" ? " → " : " + ")}
                       </strong>
-                      <p className="my-2">{q.fact}</p>
+                      <p className="my-2">{reveal.fact}</p>
                       <a
                         className="underline text-white/70"
-                        href={sources[q.source][1]}
+                        href={sources[reveal.source][1]}
                         target="_blank"
                         rel="noreferrer"
                       >
-                        {sources[q.source][0]} ↗
+                        {sources[reveal.source][0]} ↗
                       </a>
                     </div>
                   )}
                   <button
                     className={primary + " w-full"}
-                    disabled={picks.length !== q.key.length || !picks[0]?.trim()}
+                    disabled={
+                      busy ||
+                      (!locked && left > 0 && (picks.length !== required || !picks[0]?.trim()))
+                    }
                   >
-                    {!locked ? "Lock in" : index === 14 ? "Reveal my fan pass" : "Next question"}
+                    {busy
+                      ? "Please wait…"
+                      : !locked
+                        ? left
+                          ? "Lock in"
+                          : "Submit timeout"
+                        : index === 14
+                          ? "Reveal my fan pass"
+                          : "Next question"}
                     <ArrowRight />
                   </button>
                 </form>
               )}
             </div>
           </section>
+          {done && run ? <Board run={run} /> : !run && board ? <Board run={board} /> : null}
         </div>
       </main>
     </>

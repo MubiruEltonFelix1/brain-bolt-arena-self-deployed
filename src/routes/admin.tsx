@@ -1,3 +1,4 @@
+import { BarakaEditor } from "@/components/admin/BarakaEditor";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
 import { useHostStatus } from "@/hooks/use-host-status";
@@ -115,7 +116,12 @@ function renderSection(
     case "health":
       return <HealthSection />;
     case "featured-quizzes":
-      return <FeaturedQuizzesSection />;
+      return (
+        <>
+          <BarakaEditor />
+          <FeaturedQuizzesSection />
+        </>
+      );
     case "arena-stats":
       return <ArenaStatsSection />;
     case "audit":

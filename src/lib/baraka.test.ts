@@ -1,16 +1,20 @@
 import { expect, test } from "bun:test";
-import { correct, setlist, rounds, title, feature, sources } from "./baraka";
-test("every round has three playable questions with a sourced reveal", () => {
-  expect(setlist.length).toBe(rounds.length * 3);
-  expect(setlist.length).toBe(feature.question_count);
-  for (const q of setlist) {
-    expect(correct(q, q.key)).toBe(true);
-    expect(correct(q, [])).toBe(false);
-    expect(sources[q.source][1]).toStartWith("https://");
-    if (q.options.length) for (const k of q.key) expect(q.options).toContain(k);
-    if (q.key.length > 1) expect(correct(q, [...q.key].reverse())).toBe(q.kind === "Pick two");
-  }
-  expect(correct(setlist[4], [" steps "])).toBe(true);
+import { readFileSync } from "node:fs";
+import { question, title, feature } from "./baraka";
+const seed = JSON.parse(
+  readFileSync("supabase/migrations/20261231090000_baraka.sql", "utf8").split("$seed$")[1],
+);
+test("all questions editable and timed", () => {
+  expect(seed.length).toBe(feature.question_count);
+  for (const q of seed) expect(question.safeParse(q).success).toBe(true);
   expect(title(15)).toBe("Baraka Royalty");
-  expect(title(14)).not.toBe(title(15));
+});
+test("reject invalid edits", () => {
+  for (const q of [
+    { ...seed[1], key: ["91", "20"] },
+    { ...seed[8], targets: [] },
+    { ...seed[14], key: ["NANA"] },
+    { ...seed[0], seconds: 0 },
+  ])
+    expect(question.safeParse(q).success).toBe(false);
 });

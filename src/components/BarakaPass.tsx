@@ -1,0 +1,163 @@
+import { useState, useEffect } from "react";
+import { type Run, poster, title } from "@/lib/baraka";
+export function Board({ run: r }: { run: Run }) {
+  return (
+    <section className="rounded-3xl bg-[#081b2e] mt-5 p-5 md:p-8 border border-cyan-100/10">
+      <h2 className="text-2xl font-bold text-cyan-200">
+        Fan leaderboard <span className="text-sm text-white/60">· Edition {r.version}</span>
+      </h2>
+      <p className="mt-2 mb-4 text-sm text-white/75">
+        Top 10 · Best score per browser · Equal scores share a rank
+      </p>
+      {r.best != null && (
+        <p className="bg-[#ffcd78] rounded-lg text-black font-bold p-3 mb-2">
+          Your best · Fan #{r.badge} · Rank {r.rank} · {r.best}/15
+        </p>
+      )}
+      {!r.board.length && <p>Be the first fan to finish this edition.</p>}
+      {r.board.map((row) => (
+        <div key={row.badge} className="flex items-center gap-5 py-3 border-b border-white/10">
+          <strong className={row.rank <= 3 ? "text-[#ffcd78]" : "text-white/60"}>
+            #{row.rank}
+          </strong>{" "}
+          Fan #{row.badge} {r.badge === row.badge && "· You"}
+          <strong className="ml-auto">{row.best}/15</strong>
+        </div>
+      ))}
+    </section>
+  );
+}
+async function draw(r: Run) {
+  const c = document.createElement("canvas");
+  c.width = 1200;
+  c.height = 1350;
+  const g = c.getContext("2d")!;
+  const im = new Image();
+  im.src = poster;
+  await Promise.all([im.decode(), document.fonts.ready]);
+  g.drawImage(im, 0, -80, 1200, 1500);
+  const grad = g.createLinearGradient(0, 0, 0, 1350);
+  for (const [pos, color] of [
+    [0, "#02142599"],
+    [0.29, "#02142500"],
+    [0.58, "#031222ef"],
+    [1, "#020911"],
+  ] as const)
+    grad.addColorStop(pos, color);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 1200, 1350);
+  const gold = "#ffcd78",
+    ice = "#83eaff";
+  function label(t: string, x: number, y: number, size: number, color = "white", limit = 1060) {
+    g.fillStyle = color;
+    g.font = "900 " + size + "px Arial, sans-serif";
+    g.fillText(t, x, y, limit);
+  }
+  label("BRAINBOLT   /   SPOTLIGHT", 68, 90, 32);
+  label("FAN PASS   •   " + String(r.badge).padStart(5, "0"), 820, 90, 30, gold, 320);
+  label("JOSHUA BARAKA", 68, 650, 46, gold);
+  label(title(r.score).toUpperCase(), 64, 760, 97, ice);
+  g.strokeStyle = "#ffffff77";
+  g.lineWidth = 3;
+  g.setLineDash([10, 12]);
+  g.beginPath();
+  g.moveTo(70, 823);
+  g.lineTo(1130, 823);
+  g.stroke();
+  label(String(r.score), 60, 1040, 196);
+  label("/ 15", 330, 1035, 66, ice);
+  label(r.percent === null ? "FIRST FAN" : r.percent + "%", 615, 1038, 148, gold, 510);
+  label("CORRECT", 70, 1105, 32);
+  label(r.percent === null ? "TO FINISH" : "OF OTHER FANS BEATEN", 620, 1105, 31);
+  label("EDITION " + r.version + "    /    CAN YOU BEAT ME?", 70, 1260, 34, ice);
+  label(
+    location.hostname === "127.0.0.1" ? "BRAINBOLT   /   FAN QUIZ" : location.host + "/baraka",
+    725,
+    1260,
+    29,
+    "white",
+    400,
+  );
+  return c.toDataURL("image/png");
+}
+export function FanPass({ run: r }: { run: Run }) {
+  const [url, set] = useState(""),
+    [error, warn] = useState("");
+  const comparison =
+    r.percent === null
+      ? "First fan to finish this edition!"
+      : "I beat " + r.percent + "% of other fans!";
+  useEffect(() => {
+    draw(r)
+      .then(set)
+      .catch(() => warn("Couldn’t create your image. You can still share the score below."));
+  }, [r]);
+  const share = encodeURIComponent(
+    "I scored " +
+      r.score +
+      "/15 on the Joshua Baraka fan challenge. " +
+      title(r.score) +
+      "! " +
+      comparison +
+      " Can you beat me? " +
+      location.origin +
+      "/baraka",
+  );
+  async function send() {
+    try {
+      const file = new File([await (await fetch(url)).blob()], "baraka.png", { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] }))
+        return await navigator.share({ files: [file], text: decodeURIComponent(share) });
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file.name;
+      a.click();
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") warn("Save the image and attach it manually.");
+    }
+  }
+  return (
+    <div className="space-y-3">
+      {url && (
+        <img
+          className="mx-auto rounded-2xl border border-white/20 w-full max-w-sm"
+          src={url}
+          alt={title(r.score) + " · " + r.score + "/15 · " + comparison}
+        />
+      )}
+      <p>
+        {comparison}{" "}
+        {r.others > 0 &&
+          "Compared with " + r.others + " other fans’ best scores. Ties don’t count."}
+      </p>
+      {error && <p role="alert">{error}</p>}
+      <div className="grid grid-cols-2 gap-2 text-center text-sm font-bold">
+        <button
+          type="button"
+          disabled={!url}
+          className="col-span-2 py-3 bg-cyan-200 rounded-xl text-black"
+          onClick={send}
+        >
+          Share or save fan pass
+        </button>
+        {[
+          ["Post on X", "https://twitter.com/intent/tweet?text="],
+          ["WhatsApp", "https://wa.me/?text="],
+        ].map(([label, href]) => (
+          <a
+            className="rounded-xl py-3 bg-white/10"
+            key={label}
+            href={href + share}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {label}
+          </a>
+        ))}
+      </div>
+      <p className="text-xs text-white/70">
+        Choose X from your phone’s share menu, or attach the saved image to your post on X.
+      </p>
+    </div>
+  );
+}

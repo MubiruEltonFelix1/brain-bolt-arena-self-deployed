@@ -176,6 +176,7 @@ export default function MapPickerInner({
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center bg-background/95 backdrop-blur-sm border border-border">
           <p className="mb-3 text-foreground font-mono text-sm uppercase">Map tiles unavailable</p>
           <button
+            type="button"
             onClick={() => {
               setTileError(false);
               setReloadKey((k) => k + 1);
