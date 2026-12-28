@@ -1,3 +1,5 @@
+import { PlayerPassport } from "@/components/PlayerPassport";
+import type { PassportRun } from "@/lib/passport";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,7 +18,6 @@ import {
   ordinal,
   isSoloRun,
   placementLabel,
-  type CompetitionRow,
   type PlayerStats,
 } from "@/lib/player-stats";
 import { toast } from "sonner";
@@ -74,7 +75,7 @@ function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
 
-  const [history, setHistory] = useState<CompetitionRow[]>([]);
+  const [history, setHistory] = useState<PassportRun[]>([]);
   const [stats, setStats] = useState<PlayerStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
   const [myLeagues, setMyLeagues] = useState<MyLeague[]>([]);
@@ -135,10 +136,10 @@ function ProfilePage() {
       setHistory([]);
       // Page by completion time with a stable tie-breaker. Never let old results
       // silently drop off a player's progress when they finish their 201st game.
-      const results = new Map<string, CompetitionRow>();
+      const results = new Map<string, PassportRun>();
       for (let offset = 0; !cancelled; offset += 200) {
         const { data, error } = await supabase.from("competition_results")
-          .select("id,session_id,quiz_id,final_score,final_rank,total_participants,accuracy_percentage,completed_at,quizzes(title)")
+          .select("id,session_id,quiz_id,final_score,final_rank,total_participants,accuracy_percentage,completed_at,quizzes(title,arena_category)")
           .eq("profile_id", user.id)
           .order("completed_at", { ascending: false }).order("id", { ascending: false })
           .range(offset, offset + 199);
@@ -150,6 +151,7 @@ function ProfilePage() {
             total_participants: Number(r.total_participants),
             accuracy_percentage: Number(r.accuracy_percentage ?? 0),
             completed_at: r.completed_at,
+            category: (r.quizzes as unknown as { arena_category?: string } | null)?.arena_category,
             quiz_title: (r.quizzes as { title?: string } | null)?.title ?? "Untitled quiz",
           });
         }
@@ -284,8 +286,8 @@ function ProfilePage() {
   return (
     <HostShell title="Profile">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-7 space-y-7">
-        {/* Identity header */}
-        <header className="relative flex flex-col sm:flex-row items-center gap-5 rounded-3xl border border-white/10 bg-gradient-to-br from-cyan-950 via-[#091b34] to-indigo-950 p-6 text-center sm:text-left">
+        <PlayerPassport key={profile.id} owner={profile.id} name={profile.display_name} avatar={avatarId} editing={editing} rows={statsLoading || historyError ? null : history}>
+        <header className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
           {parseCrew(avatarId) ? <ArenaCrew id={avatarId} size={144} cheer={editing} /> :
             <PlayerAvatar avatarId={avatarId} seed={profile.id} size={96} />}
           <div className="min-w-0 max-w-full flex-1">
@@ -314,6 +316,7 @@ function ProfilePage() {
             {editing ? "Cancel" : "Edit player"}
           </button>
         </header>
+        </PlayerPassport>
 
         {/* Edit panel */}
         {editing && (

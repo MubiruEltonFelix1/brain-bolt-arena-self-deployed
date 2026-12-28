@@ -79,7 +79,7 @@ export function MyArena({ items, saved }: { items: ArenaListItem[]; saved: Arena
             </h2>
             {owner ? (
               <Link to="/profile" className="font-bold text-cyan-200 py-3">
-                View profile →
+                Player passport →
               </Link>
             ) : (
               <Link
