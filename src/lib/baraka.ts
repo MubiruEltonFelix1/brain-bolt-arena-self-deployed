@@ -22,7 +22,8 @@ export const sources = [
   ],
   ["Biography & discography", "https://en.wikipedia.org/wiki/Joshua_Baraka"],
 ];
-export function title(n: number) {
+export function title(score: number, total = 15) {
+  const n = (score / total) * 15;
   return n === 15
     ? "Baraka Royalty"
     : n >= 14
@@ -37,18 +38,20 @@ export function title(n: number) {
 }
 import { z } from "zod";
 const field = z.string().trim().min(1).max(100);
+export const kinds = [
+  "Pick one",
+  "True or false",
+  "Pick two",
+  "Type it",
+  "Number",
+  "Map pin",
+  "Match",
+  "Put in order",
+] as const;
 export const question = z
   .object({
-    kind: z.enum([
-      "Pick one",
-      "True or false",
-      "Pick two",
-      "Type it",
-      "Number",
-      "Map pin",
-      "Match",
-      "Put in order",
-    ]),
+    kind: z.enum(kinds),
+
     prompt: z.string().trim().min(1).max(300),
     fact: z.string().trim().min(1).max(500),
     source: z
@@ -89,6 +92,7 @@ export const question = z
 export type Question = z.infer<typeof question>;
 export type Edition = { questions: Question[]; version: number };
 export type Run = {
+  total: number;
   version: number;
   badge: number | null;
   run: string;
@@ -103,3 +107,38 @@ export type Run = {
   best: number | null;
   rank: number | null;
 };
+
+export function changeKind(q: Question, kind: Question["kind"]): Question {
+  const base = {
+    ...q,
+    kind,
+    key: [] as string[],
+    options: [] as string[],
+    targets: undefined as string[] | undefined,
+  };
+  if (kind === "True or false") return { ...base, options: ["True", "False"] };
+  if (kind === "Map pin") return { ...base, key: ["", ""] };
+  if (kind === "Type it" || kind === "Number") return { ...base, key: [""] };
+  const options =
+    q.options.length >= 2 && q.kind !== "True or false" ? [...q.options] : ["", "", "", ""];
+  if (kind === "Match" || kind === "Put in order") {
+    return {
+      ...base,
+      options,
+      key: [...options],
+      targets: kind === "Match" ? options.map(() => "") : undefined,
+    };
+  }
+  return { ...base, options };
+}
+export function blankSlide(): Question {
+  return {
+    prompt: "",
+    options: ["", "", "", ""],
+    kind: "Pick one",
+    key: [],
+    seconds: 25,
+    fact: "",
+    source: 0,
+  };
+}

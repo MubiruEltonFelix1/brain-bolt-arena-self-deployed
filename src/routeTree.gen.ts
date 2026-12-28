@@ -37,6 +37,7 @@ import { Route as PlaySessionIdRouteImport } from './routes/play.$sessionId'
 import { Route as PrepJobIdRouteImport } from './routes/prep.$jobId'
 import { Route as PrepNewRouteImport } from './routes/prep.new'
 import { Route as QuizzesIdRouteImport } from './routes/quizzes.$id'
+import { Route as QuizzesBarakaRouteImport } from './routes/quizzes.baraka'
 import { Route as ArenaQuizIdIndexRouteImport } from './routes/arena.$quizId.index'
 import { Route as ArenaQuizIdPlayRouteImport } from './routes/arena.$quizId.play'
 import { Route as LeaguesIdIndexRouteImport } from './routes/leagues.$id.index'
@@ -183,6 +184,11 @@ const QuizzesIdRoute = QuizzesIdRouteImport.update({
   path: '/quizzes/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuizzesBarakaRoute = QuizzesBarakaRouteImport.update({
+  id: '/quizzes/baraka',
+  path: '/quizzes/baraka',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ArenaQuizIdIndexRoute = ArenaQuizIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -236,6 +242,7 @@ export interface FileRoutesByFullPath {
   '/prep/$jobId': typeof PrepJobIdRoute
   '/prep/new': typeof PrepNewRoute
   '/quizzes/$id': typeof QuizzesIdRoute
+  '/quizzes/baraka': typeof QuizzesBarakaRoute
   '/arena/': typeof ArenaIndexRoute
   '/leagues/': typeof LeaguesIndexRoute
   '/arena/$quizId/play': typeof ArenaQuizIdPlayRoute
@@ -268,6 +275,7 @@ export interface FileRoutesByTo {
   '/prep/$jobId': typeof PrepJobIdRoute
   '/prep/new': typeof PrepNewRoute
   '/quizzes/$id': typeof QuizzesIdRoute
+  '/quizzes/baraka': typeof QuizzesBarakaRoute
   '/arena': typeof ArenaIndexRoute
   '/leagues': typeof LeaguesIndexRoute
   '/arena/$quizId/play': typeof ArenaQuizIdPlayRoute
@@ -304,6 +312,7 @@ export interface FileRoutesById {
   '/prep/$jobId': typeof PrepJobIdRoute
   '/prep/new': typeof PrepNewRoute
   '/quizzes/$id': typeof QuizzesIdRoute
+  '/quizzes/baraka': typeof QuizzesBarakaRoute
   '/arena/': typeof ArenaIndexRoute
   '/leagues/': typeof LeaguesIndexRoute
   '/arena/$quizId/play': typeof ArenaQuizIdPlayRoute
@@ -341,6 +350,7 @@ export interface FileRouteTypes {
     | '/prep/$jobId'
     | '/prep/new'
     | '/quizzes/$id'
+    | '/quizzes/baraka'
     | '/arena/'
     | '/leagues/'
     | '/arena/$quizId/play'
@@ -373,6 +383,7 @@ export interface FileRouteTypes {
     | '/prep/$jobId'
     | '/prep/new'
     | '/quizzes/$id'
+    | '/quizzes/baraka'
     | '/arena'
     | '/leagues'
     | '/arena/$quizId/play'
@@ -408,6 +419,7 @@ export interface FileRouteTypes {
     | '/prep/$jobId'
     | '/prep/new'
     | '/quizzes/$id'
+    | '/quizzes/baraka'
     | '/arena/'
     | '/leagues/'
     | '/arena/$quizId/play'
@@ -442,6 +454,7 @@ export interface RootRouteChildren {
   PrepJobIdRoute: typeof PrepJobIdRoute
   PrepNewRoute: typeof PrepNewRoute
   QuizzesIdRoute: typeof QuizzesIdRoute
+  QuizzesBarakaRoute: typeof QuizzesBarakaRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -642,6 +655,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuizzesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/quizzes/baraka': {
+      id: '/quizzes/baraka'
+      path: '/quizzes/baraka'
+      fullPath: '/quizzes/baraka'
+      preLoaderRoute: typeof QuizzesBarakaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/arena/$quizId/': {
       id: '/arena/$quizId/'
       path: '/'
@@ -759,6 +779,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrepJobIdRoute: PrepJobIdRoute,
   PrepNewRoute: PrepNewRoute,
   QuizzesIdRoute: QuizzesIdRoute,
+  QuizzesBarakaRoute: QuizzesBarakaRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

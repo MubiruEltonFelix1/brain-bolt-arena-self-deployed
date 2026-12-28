@@ -11,7 +11,7 @@ export function Board({ run: r }: { run: Run }) {
       </p>
       {r.best != null && (
         <p className="bg-[#ffcd78] rounded-lg text-black font-bold p-3 mb-2">
-          Your best · Fan #{r.badge} · Rank {r.rank} · {r.best}/15
+          Your best · Fan #{r.badge} · Rank {r.rank} · {r.best}/{r.total}
         </p>
       )}
       {!r.board.length && <p>Be the first fan to finish this edition.</p>}
@@ -21,7 +21,9 @@ export function Board({ run: r }: { run: Run }) {
             #{row.rank}
           </strong>{" "}
           Fan #{row.badge} {r.badge === row.badge && "· You"}
-          <strong className="ml-auto">{row.best}/15</strong>
+          <strong className="ml-auto">
+            {row.best}/{r.total}
+          </strong>
         </div>
       ))}
     </section>
@@ -56,7 +58,7 @@ async function draw(r: Run) {
   label("BRAINBOLT   /   SPOTLIGHT", 68, 90, 32);
   label("FAN PASS   •   " + String(r.badge).padStart(5, "0"), 820, 90, 30, gold, 320);
   label("JOSHUA BARAKA", 68, 650, 46, gold);
-  label(title(r.score).toUpperCase(), 64, 760, 97, ice);
+  label(title(r.score, r.total).toUpperCase(), 64, 760, 97, ice);
   g.strokeStyle = "#ffffff77";
   g.lineWidth = 3;
   g.setLineDash([10, 12]);
@@ -65,7 +67,7 @@ async function draw(r: Run) {
   g.lineTo(1130, 823);
   g.stroke();
   label(String(r.score), 60, 1040, 196);
-  label("/ 15", 330, 1035, 66, ice);
+  label("/ " + r.total, 330, 1035, 66, ice);
   label(r.percent === null ? "FIRST FAN" : r.percent + "%", 615, 1038, 148, gold, 510);
   label("CORRECT", 70, 1105, 32);
   label(r.percent === null ? "TO FINISH" : "OF OTHER FANS BEATEN", 620, 1105, 31);
@@ -95,8 +97,10 @@ export function FanPass({ run: r }: { run: Run }) {
   const share = encodeURIComponent(
     "I scored " +
       r.score +
-      "/15 on the Joshua Baraka fan challenge. " +
-      title(r.score) +
+      "/" +
+      r.total +
+      " on the Joshua Baraka fan challenge. " +
+      title(r.score, r.total) +
       "! " +
       comparison +
       " Can you beat me? " +
@@ -122,7 +126,7 @@ export function FanPass({ run: r }: { run: Run }) {
         <img
           className="mx-auto rounded-2xl border border-white/20 w-full max-w-sm"
           src={url}
-          alt={title(r.score) + " · " + r.score + "/15 · " + comparison}
+          alt={title(r.score, r.total) + " · " + r.score + "/" + r.total + " · " + comparison}
         />
       )}
       <p>
