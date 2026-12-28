@@ -1,3 +1,4 @@
+import { BoltCoach } from "./BoltCoach";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Bookmark, Flame, Trophy, History } from "lucide-react";
@@ -128,6 +129,15 @@ export function MyArena({ items, saved }: { items: ArenaListItem[]; saved: Arena
         </section>
         {owner && history.data && <LevelCard rows={history.data.rows} />}
       </div>
+      {history.data && (
+        <BoltCoach
+          key={owner ?? "guest"}
+          items={items}
+          rows={history.data.rows}
+          played={[...bests.keys()]}
+          streak={plan.streak}
+        />
+      )}
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="inline-flex gap-2 font-bold text-xl items-center">

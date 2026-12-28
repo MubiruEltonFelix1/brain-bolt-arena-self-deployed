@@ -1,3 +1,5 @@
+import { AskBolt, BoltReview } from "@/components/arena/BoltCoach";
+import type { Card } from "@/lib/bolt-coach";
 import { ResultLinks } from "@/components/arena/DailyBolt";
 import { recordGuest } from "@/lib/daily";
 import { recordIssue } from "@/lib/runtime-health";
@@ -109,6 +111,7 @@ function ArenaPlay() {
   const [answered, setAnswered] = useState(false);
   const [prevBest, setPrevBest] = useState<number | null>(null);
   const runIdRef = useRef<string>(crypto.randomUUID());
+  const [missed, setMissed] = useState<Card[]>([]);
   const answersRef = useRef<ArenaAnswer[]>([]);
 
   const [claimToken, setClaimToken] = useState<string | null>(null);
@@ -231,7 +234,7 @@ function ArenaPlay() {
       const { points, beaten, opponents } = data[0];
       if (ticket) {
         setScore(points);
-        recordGuest(quizId,points);
+        recordGuest(quizId, points);
         writePersonalBest(quizId, points);
       }
       setComparison(
@@ -365,6 +368,10 @@ function ArenaPlay() {
       basePoints: question.q_point_value || 1000,
     });
     const pts = Math.round(base * ratio) * (question.q_double_points ? 2 : 1);
+    if (!isCorrect) {
+      const card = reviewCard(question);
+      if (card.answer && card.answer !== "—") setMissed((prev) => [...prev, card]);
+    }
     setLastPoints(pts);
     setLastCorrect(isCorrect);
     setScore((s) => s + pts);
@@ -392,6 +399,7 @@ function ArenaPlay() {
     trackResultEvent("replay_clicked", { mode: "arena" });
     runIdRef.current = crypto.randomUUID();
     answersRef.current = [];
+    setMissed([]);
     setPrevBest(readPersonalBest(quizId));
 
     setIdx(0);
@@ -549,6 +557,7 @@ function ArenaPlay() {
 
         {phase === "done" && (
           <Completion
+            missed={missed}
             detail={detail}
             identity={identity}
             // `score` is the single shared number: the local accumulator during
@@ -792,19 +801,7 @@ function QuestionCard({
 
 /* ---------------- Reveal ---------------- */
 
-function RevealCard({
-  question,
-  correct,
-  points,
-  isLast,
-  onNext,
-}: {
-  question: ArenaQuestion;
-  correct: boolean;
-  points: number;
-  isLast: boolean;
-  onNext: () => void;
-}) {
+function reviewCard(question: ArenaQuestion): Card {
   const options = optionList(question.q_options);
   let answer = "—";
   switch (question.q_question_type) {
@@ -826,6 +823,29 @@ function RevealCard({
       answer = options[question.q_correct_index] ?? "—";
   }
 
+  return {
+    question: question.q_text,
+    answer,
+    image: question.q_image_url,
+    audio: question.q_audio_url,
+  };
+}
+
+function RevealCard({
+  question,
+  correct,
+  points,
+  isLast,
+  onNext,
+}: {
+  question: ArenaQuestion;
+  correct: boolean;
+  points: number;
+  isLast: boolean;
+  onNext: () => void;
+}) {
+  const card = reviewCard(question);
+  const { answer } = card;
   return (
     <div
       className="p-8 border-2 text-center animate-fade-in"
@@ -842,6 +862,7 @@ function RevealCard({
       <p className="mt-4 font-mono text-sm uppercase text-foreground/80">
         +<span className="text-volt">{points}</span> pts
       </p>
+      {answer !== "—" && <AskBolt card={card} />}
       <button
         onClick={onNext}
         className="mt-6 w-full bg-volt text-background font-display text-lg py-3 skew-cta active:scale-95 transition-transform"
@@ -855,6 +876,7 @@ function RevealCard({
 /* ---------------- Completion ---------------- */
 
 function Completion({
+  missed,
   detail,
   identity,
   score,
@@ -882,6 +904,7 @@ function Completion({
   identity: Identity;
   score: number;
   correct: number;
+  missed: Card[];
   /** Questions that could be graded (excludes ungraded types like Written Answer). */
   gradedCount: number;
   /** The server's accuracy, 0-100. Null while the run is still being graded. */
@@ -999,7 +1022,8 @@ function Completion({
     try {
       trackResultEvent("result_share_clicked", { mode: "arena" });
       const method = await shareShareCard(shareCardRef.current, shareData);
-      if (method) trackResultEvent("result_share_completed", { mode: "arena", shareMethod: method });
+      if (method)
+        trackResultEvent("result_share_completed", { mode: "arena", shareMethod: method });
     } catch (e) {
       toastError(e, { context: "arena share", fallback: "Couldn't share your result." });
     } finally {
@@ -1138,6 +1162,8 @@ function Completion({
         />
       </dl>
 
+      <BoltReview cards={missed} />
+
       {runInsights.length > 0 && (
         <section className="max-w-lg mx-auto bg-card border border-border p-5 space-y-3 text-left">
           <h2 className="font-mono text-[10px] uppercase tracking-widest text-volt">
@@ -1177,8 +1203,12 @@ function Completion({
                 : "Sign in to keep this score on your profile"}
         </p>
         {gradeSaved && signedIn && serverAccuracy != null && (
-          <Link to="/profile" className="flex justify-between items-center gap-3 rounded-xl p-3 bg-volt/10 text-volt font-bold">
-            <span>+{runXP(serverAccuracy)} XP</span><span>View progress →</span>
+          <Link
+            to="/profile"
+            className="flex justify-between items-center gap-3 rounded-xl p-3 bg-volt/10 text-volt font-bold"
+          >
+            <span>+{runXP(serverAccuracy)} XP</span>
+            <span>View progress →</span>
           </Link>
         )}
         {gradeSettled && maxStreak >= 2 && (
@@ -1226,7 +1256,9 @@ function Completion({
             className="overflow-hidden rounded-2xl"
           />
         )}
-        {gradeSettled && (gradeSaved || (claimToken && comparison)) && <ResultLinks id={detail.id} title={detail.title} score={score} />}
+        {gradeSettled && (gradeSaved || (claimToken && comparison)) && (
+          <ResultLinks id={detail.id} title={detail.title} score={score} />
+        )}
         {/* Exporting is the one place a preview number could become a durable
             record, so wait for the grade before enabling the buttons. */}
         <div className="grid grid-cols-2 gap-3">
