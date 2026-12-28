@@ -1,3 +1,4 @@
+import { SpotlightAnalytics } from "@/components/admin/SpotlightAnalytics";
 import { BarakaEditor } from "@/components/admin/BarakaEditor";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
@@ -122,6 +123,8 @@ function renderSection(
           <FeaturedQuizzesSection />
         </>
       );
+    case "spotlight":
+      return <SpotlightAnalytics />;
     case "arena-stats":
       return <ArenaStatsSection />;
     case "audit":

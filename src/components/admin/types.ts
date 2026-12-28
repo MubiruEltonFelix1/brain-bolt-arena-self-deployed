@@ -27,6 +27,7 @@ export type SectionKey =
   | "ai"
   | "health"
   | "featured-quizzes"
+  | "spotlight"
   | "arena-stats"
   | "audit";
 
@@ -81,6 +82,14 @@ export const SECTIONS: Record<SectionKey, SectionDef> = {
     implemented: true,
     icon: Trophy,
   },
+  spotlight: {
+    key: "spotlight",
+    label: "Spotlight Analytics",
+    description: "Fan challenges, question performance and sharing activity.",
+    group: "operations",
+    implemented: true,
+    icon: BarChart3,
+  },
   "arena-stats": {
     key: "arena-stats",
     label: "Arena Stats",
@@ -128,6 +137,7 @@ export const PLATFORM_SECTIONS: SectionKey[] = ["overview", "users", "live", "an
 export const OPERATIONS_SECTIONS: SectionKey[] = [
   "featured-quizzes",
   "arena-stats",
+  "spotlight",
   "email",
   "ai",
   "health",

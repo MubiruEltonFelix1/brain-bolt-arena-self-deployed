@@ -55,3 +55,22 @@ export const editBaraka = createServerFn({ method: "POST" })
     if (gate.error || gate.data !== true) throw new Error("Admin required");
     return rpc(data ? "edit" : "read", context.userId, data ?? {});
   });
+
+export const trackFanPass = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      run: z.string().uuid(),
+      kind: z.enum(["x", "whatsapp", "download", "native"]),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const player = getCookie("baraka_fan");
+    if (!player) return;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await (supabaseAdmin as SupabaseClient).rpc("baraka_engagement", {
+      p_run: data.run,
+      p_player: player,
+      p_kind: data.kind,
+    });
+    if (error) throw new Error("Fan pass tracking unavailable");
+  });

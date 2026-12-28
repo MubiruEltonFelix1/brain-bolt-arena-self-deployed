@@ -1,3 +1,4 @@
+import { trackFanPass } from "@/lib/api/baraka.functions";
 import { useState, useEffect } from "react";
 import { type Run, poster, title } from "@/lib/baraka";
 export function Board({ run: r }: { run: Run }) {
@@ -107,15 +108,21 @@ export function FanPass({ run: r }: { run: Run }) {
       location.origin +
       "/baraka",
   );
+  function track(kind: "x" | "whatsapp" | "native" | "download") {
+    void trackFanPass({ data: { kind, run: r.run } }).catch(() => {});
+  }
   async function send() {
     try {
       const file = new File([await (await fetch(url)).blob()], "baraka.png", { type: "image/png" });
-      if (navigator.canShare?.({ files: [file] }))
-        return await navigator.share({ files: [file], text: decodeURIComponent(share) });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], text: decodeURIComponent(share) });
+        return track("native");
+      }
       const a = document.createElement("a");
       a.href = url;
       a.download = file.name;
       a.click();
+      track("download");
     } catch (e) {
       if ((e as Error).name !== "AbortError") warn("Save the image and attach it manually.");
     }
@@ -152,6 +159,7 @@ export function FanPass({ run: r }: { run: Run }) {
             className="rounded-xl py-3 bg-white/10"
             key={label}
             href={href + share}
+            onClick={() => track(label === "WhatsApp" ? "whatsapp" : "x")}
             target="_blank"
             rel="noreferrer"
           >
