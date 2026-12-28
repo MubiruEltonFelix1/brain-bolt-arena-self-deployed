@@ -13,8 +13,7 @@ import { getRequestUrl } from "@tanstack/react-start/server";
 const coverUrl = createIsomorphicFn()
   .server(() => new URL(poster, getRequestUrl()).href)
   .client(() => new URL(poster, window.location.href).href);
-const description =
-  "Five rounds. Fifteen questions. Earn your Joshua Baraka fan pass and challenge the group chat.";
+const description = "Earn your Joshua Baraka fan pass and challenge the group chat.";
 export const Route = createFileRoute("/baraka")({
   head: () => ({
     meta: [
@@ -48,6 +47,7 @@ function Baraka() {
     reveal = run?.reveal,
     locked = !!reveal,
     score = run?.score ?? 0;
+  const total = run?.total ?? board?.total ?? feature.question_count;
   const required =
     q?.kind === "Pick two" || q?.kind === "Map pin"
       ? 2
@@ -103,7 +103,7 @@ function Baraka() {
   }, [run]);
   function submit() {
     if (!run) return;
-    if (locked && index === 14) {
+    if (locked && index === total - 1) {
       finish(true);
       window.scrollTo(0, 0);
     } else if (locked) void send("next");
@@ -148,11 +148,12 @@ function Baraka() {
                     <span className="text-[#83eaff]">Baraka</span>
                   </h1>
                   <p className="text-base md:text-lg max-w-sm">
-                    You know the hits. Do you know the stories behind them? Go 15 for 15 to earn
-                    Baraka Royalty.
+                    You know the hits. Do you know the stories behind them? Get every answer right
+                    to earn Baraka Royalty.
                   </p>
                   <div className="border-y border-dashed border-white/30 py-3 flex gap-3 items-center text-sm">
-                    <Ticket className="text-[#ffcd78] shrink-0" />5 rounds · 15 questions · ~4 min
+                    <Ticket className="text-[#ffcd78] shrink-0" />
+                    {total} {total === 1 ? "question" : "questions"} · Timed challenge
                   </div>
                   <button className={primary} disabled={busy} onClick={() => send("start")}>
                     Start the challenge <ArrowRight />
@@ -183,12 +184,12 @@ function Baraka() {
                 >
                   <div className="flex justify-between gap-2 text-sm">
                     <span className={small}>
-                      0{1 + Math.floor(index / 3)} / {rounds[Math.floor(index / 3)]}
+                      {total === 15 ? rounds[Math.floor(index / 3)] : "Fan challenge"}
                     </span>
                     <span>{score} correct</span>
                   </div>
                   <div className="flex gap-1">
-                    {Array.from({ length: 15 }).map((_, i) => (
+                    {Array.from({ length: total }).map((_, i) => (
                       <div
                         key={i}
                         className={
@@ -198,7 +199,7 @@ function Baraka() {
                     ))}
                   </div>
                   <p className="text-sm text-cyan-200">
-                    {index + 1} / 15 · {q.kind}
+                    {index + 1} / {total} · {q.kind}
                     <strong
                       role="timer"
                       className={
@@ -323,7 +324,7 @@ function Baraka() {
                         ? left
                           ? "Lock in"
                           : "Submit timeout"
-                        : index === 14
+                        : index === total - 1
                           ? "Reveal my fan pass"
                           : "Next question"}
                     <ArrowRight />

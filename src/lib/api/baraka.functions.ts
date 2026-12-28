@@ -15,7 +15,7 @@ async function rpc(action: string, player_id: string, payload: unknown) {
   if (error || !data) throw new Error("Challenge unavailable");
   return data;
 }
-const move = { run: z.string().uuid(), index: z.number().int().min(0).max(14) };
+const move = { run: z.string().uuid(), index: z.number().int().min(0).max(59) };
 export const playBaraka = createServerFn({ method: "POST" })
   .validator(
     z.discriminatedUnion("action", [
@@ -48,7 +48,7 @@ export const playBaraka = createServerFn({ method: "POST" })
 export const editBaraka = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(
-    z.object({ version: z.number().int(), questions: z.array(question).length(15) }).nullable(),
+    z.object({ version: z.number().int(), questions: z.array(question).min(1).max(60) }).nullable(),
   )
   .handler(async ({ data, context }): Promise<Edition> => {
     const gate = await context.supabase.rpc("is_admin");

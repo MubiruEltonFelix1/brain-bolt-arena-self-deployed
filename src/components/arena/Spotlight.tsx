@@ -1,3 +1,4 @@
+import { useBarakaTotal } from "@/hooks/use-baraka-total";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
@@ -17,7 +18,8 @@ export function Spotlight({
   const [paused, setPaused] = useState(false);
   const [hover, setHover] = useState(false);
   const touch = useRef<number | null>(null);
-  const items = [feature, ...quizzes.slice(0, 7)];
+  const total = useBarakaTotal();
+  const items = [{ ...feature, question_count: total }, ...quizzes.slice(0, 7)];
   const count = items.length;
   const current = index < count ? index : 0;
   const item = items[current];
@@ -84,7 +86,8 @@ export function Spotlight({
             {item.title}
           </h2>
           <p className="text-sm text-white/80">
-            {item.question_count} questions {item.difficulty && " · " + item.difficulty}
+            {item.question_count} {item.question_count === 1 ? "question" : "questions"}{" "}
+            {item.difficulty && " · " + item.difficulty}
             {bests.has(item.id) && " · Best " + bests.get(item.id)?.toLocaleString()}
           </p>
           <span className="mt-5 rounded-xl px-5 min-h-11 inline-flex gap-2 items-center bg-volt text-black font-bold">
