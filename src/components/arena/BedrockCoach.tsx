@@ -6,6 +6,8 @@ import { useAuthUser } from "@/hooks/use-auth-user";
 import type { Card } from "@/lib/bolt-coach";
 
 const errors = {
+  configuration:
+    "Bolt’s AI model is unavailable. The site administrator needs to check Bedrock access.",
   limit: "You’ve reached 12 Bolt requests in the last hour. Try again later.",
   paused: "AI coaching is paused. You can still use the practice tools.",
   invalid: "Bolt couldn’t format this answer. Please try again.",

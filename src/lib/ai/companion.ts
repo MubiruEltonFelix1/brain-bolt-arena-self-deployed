@@ -24,4 +24,5 @@ export const practiceSchema = z.object({
 });
 export type CoachReply = z.infer<typeof replySchema> | z.infer<typeof practiceSchema>;
 export type CoachResult =
-  { answer: CoachReply } | { error: "limit" | "paused" | "unavailable" | "invalid" };
+  | { answer: CoachReply }
+  | { error: "configuration" | "limit" | "paused" | "unavailable" | "invalid" };

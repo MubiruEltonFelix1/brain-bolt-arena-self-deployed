@@ -1,3 +1,4 @@
+import { BedrockRecovery } from "./providers/bedrock-recovery.server";
 import { runCoach } from "./companion.server";
 import type { CoachInput } from "./companion";
 // Brain Bolt AI service.
@@ -86,7 +87,7 @@ export class BrainBoltAiService {
         this.provider = new BedrockDeepSeekV3Provider(modelId);
         break;
       case "bedrock-deepseek":
-        this.provider = new BedrockDeepSeekProvider(modelId);
+        this.provider = new BedrockRecovery(new BedrockDeepSeekProvider(modelId));
         break;
       default:
         throw new Error(`BrainBoltAiService: unknown BRAINBOLT_AI_PROVIDER "${providerName}"`);
