@@ -231,3 +231,11 @@ describe("auth destinations", () => {
     expect(nextOf(b)).toBe(nextOf(c));
   });
 });
+
+test("Play accepts only its hub and exact game paths after authentication", () => {
+  const game = "/bolt/11111111-2222-4333-8444-555555555555";
+  expect(sanitizeReturnPath(game)).toBe(game);
+  expect(sanitizeReturnPath("/bolt/play")).toBe("/bolt/play");
+  expect(sanitizeReturnPath("/bolt/unknown")).toBeNull();
+  expect(sanitizeReturnPath(game + "?next=//example.org")).toBeNull();
+});

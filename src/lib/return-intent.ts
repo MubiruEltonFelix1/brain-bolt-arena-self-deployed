@@ -53,6 +53,7 @@ const CONTROL_CHARS = new RegExp("[\\u0000-\\u001f\\u007f]");
  * to the sign-in page they just completed is the redirect loop we are fixing.
  */
 const ALLOWED_DESTINATIONS: readonly RegExp[] = [
+  new RegExp(`^/bolt/(play|${UUID})$`),
   /^\/$/,
   /^\/admin$/,
   /^\/arena$/,

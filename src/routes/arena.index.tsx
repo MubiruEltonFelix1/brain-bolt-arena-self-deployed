@@ -174,6 +174,7 @@ function ArenaPage() {
               {t.name}
             </Link>
           ))}
+          <Link to="/bolt/$room" params={{room:"play"}} className={tabStyle+" text-volt"}>BrainBolt Play</Link>
           <Link to="/leagues" className={tabStyle}>
             Leagues
           </Link>

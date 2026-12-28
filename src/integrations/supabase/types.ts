@@ -1042,6 +1042,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      bolt_play: {
+        Args: { action: string; game?: string; step?: number; choice?: number };
+        Returns: Json;
+      };
       add_question_time: {
         Args: { p_seconds: number; p_session_id: string };
         Returns: undefined;

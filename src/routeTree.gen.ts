@@ -16,8 +16,8 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BrandingRouteImport } from './routes/branding'
 import { Route as CompetitionsRouteImport } from './routes/competitions'
 import { Route as CreateRouteImport } from './routes/create'
-import { Route as HostingRouteImport } from './routes/hosting'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as HostingRouteImport } from './routes/hosting'
 import { Route as LeaguesRouteImport } from './routes/leagues'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RequestHostingRouteImport } from './routes/request-hosting'
@@ -26,6 +26,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TrainingRouteImport } from './routes/training'
 import { Route as ArenaIndexRouteImport } from './routes/arena.index'
 import { Route as ArenaQuizIdRouteImport } from './routes/arena.$quizId'
+import { Route as BoltRoomRouteImport } from './routes/bolt.$room'
 import { Route as CreateJobIdRouteImport } from './routes/create.$jobId'
 import { Route as DebugMapRouteImport } from './routes/debug.map'
 import { Route as HostSessionIdRouteImport } from './routes/host.$sessionId'
@@ -76,14 +77,14 @@ const CreateRoute = CreateRouteImport.update({
   path: '/create',
   getParentRoute: () => rootRouteImport,
 } as any)
-const HostingRoute = HostingRouteImport.update({
-  id: '/hosting',
-  path: '/hosting',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HostingRoute = HostingRouteImport.update({
+  id: '/hosting',
+  path: '/hosting',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LeaguesRoute = LeaguesRouteImport.update({
@@ -125,6 +126,11 @@ const ArenaQuizIdRoute = ArenaQuizIdRouteImport.update({
   id: '/$quizId',
   path: '/$quizId',
   getParentRoute: () => ArenaRoute,
+} as any)
+const BoltRoomRoute = BoltRoomRouteImport.update({
+  id: '/bolt/$room',
+  path: '/bolt/$room',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const CreateJobIdRoute = CreateJobIdRouteImport.update({
   id: '/$jobId',
@@ -205,8 +211,8 @@ export interface FileRoutesByFullPath {
   '/branding': typeof BrandingRoute
   '/competitions': typeof CompetitionsRoute
   '/create': typeof CreateRouteWithChildren
-  '/hosting': typeof HostingRoute
   '/dashboard': typeof DashboardRoute
+  '/hosting': typeof HostingRoute
   '/leagues': typeof LeaguesRouteWithChildren
   '/profile': typeof ProfileRoute
   '/request-hosting': typeof RequestHostingRoute
@@ -214,6 +220,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/training': typeof TrainingRoute
   '/arena/$quizId': typeof ArenaQuizIdRouteWithChildren
+  '/bolt/$room': typeof BoltRoomRoute
   '/create/$jobId': typeof CreateJobIdRoute
   '/debug/map': typeof DebugMapRoute
   '/host/$sessionId': typeof HostSessionIdRoute
@@ -237,13 +244,14 @@ export interface FileRoutesByTo {
   '/branding': typeof BrandingRoute
   '/competitions': typeof CompetitionsRoute
   '/create': typeof CreateRouteWithChildren
-  '/hosting': typeof HostingRoute
   '/dashboard': typeof DashboardRoute
+  '/hosting': typeof HostingRoute
   '/profile': typeof ProfileRoute
   '/request-hosting': typeof RequestHostingRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/training': typeof TrainingRoute
+  '/bolt/$room': typeof BoltRoomRoute
   '/create/$jobId': typeof CreateJobIdRoute
   '/debug/map': typeof DebugMapRoute
   '/host/$sessionId': typeof HostSessionIdRoute
@@ -269,8 +277,8 @@ export interface FileRoutesById {
   '/branding': typeof BrandingRoute
   '/competitions': typeof CompetitionsRoute
   '/create': typeof CreateRouteWithChildren
-  '/hosting': typeof HostingRoute
   '/dashboard': typeof DashboardRoute
+  '/hosting': typeof HostingRoute
   '/leagues': typeof LeaguesRouteWithChildren
   '/profile': typeof ProfileRoute
   '/request-hosting': typeof RequestHostingRoute
@@ -278,6 +286,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/training': typeof TrainingRoute
   '/arena/$quizId': typeof ArenaQuizIdRouteWithChildren
+  '/bolt/$room': typeof BoltRoomRoute
   '/create/$jobId': typeof CreateJobIdRoute
   '/debug/map': typeof DebugMapRoute
   '/host/$sessionId': typeof HostSessionIdRoute
@@ -304,8 +313,8 @@ export interface FileRouteTypes {
     | '/branding'
     | '/competitions'
     | '/create'
-    | '/hosting'
     | '/dashboard'
+    | '/hosting'
     | '/leagues'
     | '/profile'
     | '/request-hosting'
@@ -313,6 +322,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/training'
     | '/arena/$quizId'
+    | '/bolt/$room'
     | '/create/$jobId'
     | '/debug/map'
     | '/host/$sessionId'
@@ -336,13 +346,14 @@ export interface FileRouteTypes {
     | '/branding'
     | '/competitions'
     | '/create'
-    | '/hosting'
     | '/dashboard'
+    | '/hosting'
     | '/profile'
     | '/request-hosting'
     | '/settings'
     | '/sitemap.xml'
     | '/training'
+    | '/bolt/$room'
     | '/create/$jobId'
     | '/debug/map'
     | '/host/$sessionId'
@@ -367,8 +378,8 @@ export interface FileRouteTypes {
     | '/branding'
     | '/competitions'
     | '/create'
-    | '/hosting'
     | '/dashboard'
+    | '/hosting'
     | '/leagues'
     | '/profile'
     | '/request-hosting'
@@ -376,6 +387,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/training'
     | '/arena/$quizId'
+    | '/bolt/$room'
     | '/create/$jobId'
     | '/debug/map'
     | '/host/$sessionId'
@@ -401,14 +413,15 @@ export interface RootRouteChildren {
   BrandingRoute: typeof BrandingRoute
   CompetitionsRoute: typeof CompetitionsRoute
   CreateRoute: typeof CreateRouteWithChildren
-  HostingRoute: typeof HostingRoute
   DashboardRoute: typeof DashboardRoute
+  HostingRoute: typeof HostingRoute
   LeaguesRoute: typeof LeaguesRouteWithChildren
   ProfileRoute: typeof ProfileRoute
   RequestHostingRoute: typeof RequestHostingRoute
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TrainingRoute: typeof TrainingRoute
+  BoltRoomRoute: typeof BoltRoomRoute
   DebugMapRoute: typeof DebugMapRoute
   HostSessionIdRoute: typeof HostSessionIdRoute
   JoinCodeRoute: typeof JoinCodeRoute
@@ -469,18 +482,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CreateRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/hosting': {
-      id: '/hosting'
-      path: '/hosting'
-      fullPath: '/hosting'
-      preLoaderRoute: typeof HostingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/dashboard': {
       id: '/dashboard'
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hosting': {
+      id: '/hosting'
+      path: '/hosting'
+      fullPath: '/hosting'
+      preLoaderRoute: typeof HostingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/leagues': {
@@ -538,6 +551,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/arena/$quizId'
       preLoaderRoute: typeof ArenaQuizIdRouteImport
       parentRoute: typeof ArenaRoute
+    }
+    '/bolt/$room': {
+      id: '/bolt/$room'
+      path: '/bolt/$room'
+      fullPath: '/bolt/$room'
+      preLoaderRoute: typeof BoltRoomRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/create/$jobId': {
       id: '/create/$jobId'
@@ -702,14 +722,15 @@ const rootRouteChildren: RootRouteChildren = {
   BrandingRoute: BrandingRoute,
   CompetitionsRoute: CompetitionsRoute,
   CreateRoute: CreateRouteWithChildren,
-  HostingRoute: HostingRoute,
   DashboardRoute: DashboardRoute,
+  HostingRoute: HostingRoute,
   LeaguesRoute: LeaguesRouteWithChildren,
   ProfileRoute: ProfileRoute,
   RequestHostingRoute: RequestHostingRoute,
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TrainingRoute: TrainingRoute,
+  BoltRoomRoute: BoltRoomRoute,
   DebugMapRoute: DebugMapRoute,
   HostSessionIdRoute: HostSessionIdRoute,
   JoinCodeRoute: JoinCodeRoute,

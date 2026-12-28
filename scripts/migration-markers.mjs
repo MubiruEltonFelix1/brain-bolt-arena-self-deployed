@@ -1024,5 +1024,12 @@ export function createMarkers({ q, yes }) {
       marker: "24-hour live activity window",
       applied: () => yes("SELECT count(*)=3 FROM pg_proc WHERE oid IN (to_regprocedure('public.admin_platform_stats()'),to_regprocedure('public.list_public_leagues()'),to_regprocedure('public.admin_live_sessions()')) AND prosrc LIKE '%current_question_started_at >= now() - interval ''24 hours''%'"),
     },
+    {
+      file: "20261229090000_brainbolt_play.sql",
+      marker: "BrainBolt Play private games and authenticated RPC",
+      applied: () => yes(`SELECT EXISTS (SELECT FROM pg_class WHERE oid=to_regclass('public.bolt_games') AND relrowsecurity)
+        AND has_function_privilege('authenticated',to_regprocedure('public.bolt_play(text,uuid,integer,integer)'),'execute')
+        AND NOT has_function_privilege('anon',to_regprocedure('public.bolt_play(text,uuid,integer,integer)'),'execute')`),
+    },
   ].sort((a, b) => a.file.localeCompare(b.file));
 }
