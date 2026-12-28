@@ -1042,6 +1042,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      arena_discovery: {
+        Args: Record<never, never>;
+        Returns: { quiz_id: string; creator_key: string; recent_runs: number }[];
+      };
       bolt_play: {
         Args: { action: string; game?: string; step?: number; choice?: number };
         Returns: Json;

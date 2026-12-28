@@ -30,7 +30,8 @@ test("solo export shows the chosen portrait and challenge QR without a fake plac
 });
 
 test("each new challenge resolves to its own local cover", async () => {
-  expect(new Set(Object.values(challenges)).size).toBe(3);
+  expect(Object.keys(challenges)).toHaveLength(9);
+  expect(new Set(Object.values(challenges)).size).toBe(Object.keys(challenges).length);
   for (const [id, path] of Object.entries(challenges)) {
     expect(cover(id, "Renamed")).toBe(path);
     expect(await Bun.file("public" + path).exists()).toBe(true);

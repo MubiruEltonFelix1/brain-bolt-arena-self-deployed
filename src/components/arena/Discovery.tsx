@@ -167,6 +167,15 @@ export function QuizGrid({
                   </p>
                 </article>
               </Link>
+              {item.creator_name && (
+                <Link
+                  to="/arena"
+                  search={{ creator: item.id }}
+                  className="block truncate mt-2 text-xs text-cyan-200 hover:underline"
+                >
+                  By {item.creator_name}
+                </Link>
+              )}
               <SaveQuiz id={item.id} title={item.title} />
             </div>
           );

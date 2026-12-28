@@ -1,5 +1,11 @@
 {
   "bb110000-0000-4000-8000-000000000001": "/arena/knight.webp",
   "bb110000-0000-4000-8000-000000000002": "/arena/web.webp",
-  "bb110000-0000-4000-8000-000000000003": "/arena/pole.webp"
+  "bb110000-0000-4000-8000-000000000003": "/arena/pole.webp",
+  "bb160000-0000-4000-8000-000000000001": "/arena/photos/football.webp",
+  "bb160000-0000-4000-8000-000000000002": "/arena/photos/space.webp",
+  "bb160000-0000-4000-8000-000000000003": "/arena/photos/animals.webp",
+  "bb160000-0000-4000-8000-000000000004": "/arena/photos/basketball.webp",
+  "bb160000-0000-4000-8000-000000000005": "/arena/photos/cinema.webp",
+  "bb160000-0000-4000-8000-000000000006": "/arena/photos/music.webp"
 }

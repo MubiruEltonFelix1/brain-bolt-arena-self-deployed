@@ -96,6 +96,14 @@ export function catalogueSearch(
   },
 ) {
   const f = args.filters ?? {};
+  const tokens = (text: string) =>
+    text
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(/\p{M}/gu, "")
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean);
+  const terms = tokens(args.query ?? "");
   const rows = items.filter(
     (q) =>
       q.question_count > 0 &&
@@ -105,27 +113,39 @@ export function catalogueSearch(
         (q.estimated_duration_minutes ??
           Math.max(1, Math.round((q.question_count * q.time_per_question) / 60))) <=
           f.duration_max) &&
-      [q.title, q.description, q.arena_category, q.tags]
-        .join(" ")
-        .toLowerCase()
-        .includes(args.query?.trim().toLowerCase() ?? ""),
+      terms.every((term) =>
+        tokens([q.title, q.description, q.arena_category, q.tags, q.creator_name].join(" ")).some(
+          (word) => word.includes(term),
+        ),
+      ),
   );
+  if (terms.length && (!f.sort || f.sort === "featured")) {
+    const score = (q: ArenaListItem) =>
+      terms.filter((t) => tokens(q.title).some((w) => w.startsWith(t))).length;
+    rows.sort((a, b) => score(b) - score(a));
+  }
   if (f.sort === "newest")
     rows.sort((a, b) => Date.parse(b.last_updated) - Date.parse(a.last_updated));
   if (f.sort === "most_played") rows.sort((a, b) => b.play_count - a.play_count);
   if (f.sort === "trending") rows.sort((a, b) => b.trend_score - a.trend_score);
   const start = Math.max(0, args.offset ?? 0);
   return rows
-    .slice(start, start + Math.min(60, Math.max(1, args.limit ?? 24)))
+    .slice(start, start + Math.min(items.length, Math.max(1, args.limit ?? 24)))
     .map((q) => ({ ...q, total_count: rows.length }));
 }
 
 // The releases RPC is publication-ordered. Edits to old quizzes shouldn't make them new.
-export function spotlightItems(releases:ArenaListItem[],featured:ArenaListItem[],catalogue:ArenaListItem[]){
- const seen=new Set<string>();
- return [...releases.slice(0,3),...featured.slice(0,3),...releases,...catalogue]
- .filter(q=>{
- if(q.question_count<1||seen.has(q.id))return false;
- seen.add(q.id);return true;
- }).slice(0,8)
+export function spotlightItems(
+  releases: ArenaListItem[],
+  featured: ArenaListItem[],
+  catalogue: ArenaListItem[],
+) {
+  const seen = new Set<string>();
+  return [...releases.slice(0, 3), ...featured.slice(0, 3), ...releases, ...catalogue]
+    .filter((q) => {
+      if (q.question_count < 1 || seen.has(q.id)) return false;
+      seen.add(q.id);
+      return true;
+    })
+    .slice(0, 8);
 }

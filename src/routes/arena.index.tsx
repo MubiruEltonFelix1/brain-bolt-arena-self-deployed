@@ -1,3 +1,7 @@
+import { supabase } from "@/integrations/supabase/client";
+import { Creators, LiveNow, Personalize, Shelves, Trending } from "@/components/arena/Hub";
+import { discovery, collections } from "@/lib/arena-hub";
+import { catalogueSearch } from "@/lib/arena-discovery";
 import { DailyBolt } from "@/components/arena/DailyBolt";
 import { Spotlight } from "@/components/arena/Spotlight";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -10,7 +14,6 @@ import {
   fetchArenaSection,
   fetchArenaPlatformState,
   fetchPersonalBests,
-  searchArenaQuizzes,
   fetchArenaList,
   type ArenaSearchFilters,
   type ArenaSearchResult,
@@ -28,7 +31,18 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 export const Route = createFileRoute("/arena/")({
-  validateSearch: (input: Record<string, unknown>): { topic?: string; tab?: "live" | "saved" } => {
+  validateSearch: (
+    input: Record<string, unknown>,
+  ): {
+    topic?: string;
+    creator?: string;
+    collection?: string;
+    tab?: "live" | "saved" | "creators" | "collections";
+  } => {
+    if (typeof input.creator === "string" && input.creator) return { creator: input.creator };
+    if (typeof input.collection === "string" && input.collection)
+      return { collection: input.collection };
+    if (input.tab === "creators" || input.tab === "collections") return { tab: input.tab };
     if (typeof input.topic === "string" && input.topic.trim())
       return { topic: topicKey(input.topic) };
     return input.tab === "live" || input.tab === "saved" ? { tab: input.tab } : {};
@@ -68,21 +82,21 @@ type JoinGameValues = z.infer<typeof joinGameSchema>;
 /* ------------------------------------------------------------------ */
 
 const tabStyle =
-  "inline-flex items-center min-h-11 border-b-2 border-transparent hover:text-volt aria-[current=page]:border-volt aria-[current=page]:text-volt";
+  "inline-flex justify-center items-center min-h-11 border-b-2 border-transparent hover:text-volt aria-[current=page]:border-volt aria-[current=page]:text-volt";
 function Arena() {
   const { user } = useAuthUser();
   const owner = user?.id ?? "guest";
-  const { topic, tab } = Route.useSearch();
+  const { topic, tab, creator, collection } = Route.useSearch();
   return (
     <Bookmarks key={owner} owner={owner}>
-      <ArenaPage key={JSON.stringify([topic, tab])} />
+      <ArenaPage key={JSON.stringify([topic, tab, creator, collection])} />
     </Bookmarks>
   );
 }
 function ArenaPage() {
   const { user } = useAuthUser();
-  const { topic, tab } = Route.useSearch();
-  const discover = !topic && !tab;
+  const { topic, tab, creator, collection } = Route.useSearch();
+  const discover = !topic && !tab && !creator && !collection;
   const { ids } = useBookmarks();
   const navigate = useNavigate();
 
@@ -106,28 +120,35 @@ function ArenaPage() {
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<ArenaSearchFilters>({});
 
-  const search = useQuery({
-    queryKey: ["arena", "search", query, filters],
-    queryFn: () => searchArenaQuizzes({ query, filters, limit: 24, offset: 0 }),
-    enabled: searchOpen,
+  const directory = useQuery({
+    queryKey: ["arena", "directory"],
+    enabled: tab !== "live",
+    staleTime: 60000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("arena_discovery");
+      if (error) throw error;
+      return data ?? [];
+    },
   });
-
-  const all = sections.catalogue.data ?? [];
+  const { all, creators, trending } = discovery(
+    sections.catalogue.data ?? [],
+    directory.data ?? [],
+  );
+  const shelf = collections(all).find((c) => c.id === collection);
+  const results = searchOpen ? catalogueSearch(all, { query, filters, limit: all.length }) : [];
   const groups = groupTopics(all);
   const category = groups.find((group) => topicKey(group.label) === topic);
   const byId = new Map(all.map((item) => [item.id, item]));
   const saved = ids.flatMap((id) => byId.get(id) ?? []);
   const rows = uniqueRows([
-    ["Featured quizzes", sections.featured.data ?? []],
-    ["Trending now", sections.trending.data ?? []],
+    ["New releases", sections.new.data ?? []],
     ["Continue exploring", sections.continue_exploring.data ?? []],
     ["Beat your best", sections.your_best.data ?? []],
-    ["New releases", sections.new.data ?? []],
     ["Quick Bolts", sections.quick_bolts.data ?? []],
     ["Hard mode", sections.hard_mode.data ?? []],
     ["More quizzes", all],
-  ]);
-  const slides = spotlightItems(sections.new.data ?? [],sections.featured.data ?? [],all);
+  ]).map((row) => ({ ...row, items: row.items.map((q) => byId.get(q.id) ?? q) }));
+  const slides = spotlightItems(sections.new.data ?? [], sections.featured.data ?? [], all);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -142,20 +163,30 @@ function ArenaPage() {
             <button
               aria-label="Search Arena challenges"
               onClick={() => setSearchOpen(true)}
-              className="flex flex-1 items-center gap-3 rounded-xl bg-card px-4 min-h-12 text-foreground/70 min-w-44 hover:text-volt"
+              className="flex flex-1 items-center gap-3 rounded-xl bg-card px-4 min-h-12 text-foreground/70 min-w-44 hover:text-volt text-sm text-left"
             >
               <Search className="size-5" />
-              Search quizzes
+              Search quizzes, topics or creators
             </button>
           )}
         </header>
         <nav
           aria-label="Arena sections"
-          className="flex overflow-x-auto whitespace-nowrap justify-between sm:justify-start gap-x-2 sm:gap-x-5 border-b border-border text-xs sm:text-sm font-semibold text-foreground/70"
+          className="grid grid-cols-4 text-center md:flex md:gap-x-5 border-b border-border text-xs sm:text-sm font-semibold text-foreground/70"
         >
           {(
             [
-              { name: "Discover", search: {}, active: !tab },
+              { name: "Discover", search: {}, active: discover },
+              {
+                name: "Collections",
+                search: { tab: "collections" },
+                active: tab === "collections" || !!collection,
+              },
+              {
+                name: "Creators",
+                search: { tab: "creators" },
+                active: tab === "creators" || !!creator,
+              },
               { name: "Live Games", search: { tab: "live" }, active: tab === "live" },
             ] as const
           ).map((t) => (
@@ -174,7 +205,9 @@ function ArenaPage() {
               {t.name}
             </Link>
           ))}
-          <Link to="/bolt/$room" params={{room:"play"}} className={tabStyle+" text-volt"}>BrainBolt Play</Link>
+          <Link to="/bolt/$room" params={{ room: "play" }} className={tabStyle + " text-volt"}>
+            <span className="hidden md:inline">BrainBolt&nbsp;</span>Play
+          </Link>
           <Link to="/leagues" className={tabStyle}>
             Leagues
           </Link>
@@ -194,11 +227,14 @@ function ArenaPage() {
           <ClosedBanner message={platform.data.arena_closed_message} />
         )}
         {tab === "live" ? (
-          <section className="bg-linear-to-br from-indigo-950 to-card p-5 sm:p-10 rounded-2xl space-y-4">
-            <h2 className="text-3xl font-display uppercase italic">Join a live game</h2>
-            <p>Enter the Game PIN from your host’s screen.</p>
-            <LiveCompetitionsSection onJoinGame={handleJoinGame} />
-          </section>
+          <>
+            <LiveNow />
+            <section className="bg-linear-to-br from-indigo-950 to-card p-5 sm:p-10 rounded-2xl space-y-4">
+              <h2 className="text-3xl font-display uppercase italic">Join a live game</h2>
+              <p>Enter the Game PIN from your host’s screen.</p>
+              <LiveCompetitionsSection onJoinGame={handleJoinGame} />
+            </section>
+          </>
         ) : !discover ? (
           sections.catalogue.isLoading ? (
             <p role="status">{LOADING.loadingArena}</p>
@@ -206,11 +242,27 @@ function ArenaPage() {
             <button className="text-volt" onClick={() => void sections.catalogue.refetch()}>
               Couldn’t load quizzes. Retry
             </button>
+          ) : tab === "creators" || creator ? (
+            directory.isLoading ? (
+              <p role="status">Loading creators…</p>
+            ) : directory.isError ? (
+              <button className="text-volt" onClick={() => void directory.refetch()}>
+                Couldn’t load creators. Retry
+              </button>
+            ) : (
+              <Creators profiles={creators} selected={creator} bests={personalBests} />
+            )
+          ) : tab === "collections" ? (
+            <Shelves items={all} />
           ) : (
             <Collection
               saved={tab === "saved"}
-              title={tab === "saved" ? "Saved quizzes" : (category?.label ?? "Topic unavailable")}
-              items={tab === "saved" ? saved : (category?.items ?? [])}
+              title={
+                tab === "saved"
+                  ? "Saved quizzes"
+                  : (shelf?.name ?? category?.label ?? "Collection unavailable")
+              }
+              items={tab === "saved" ? saved : (shelf?.items ?? category?.items ?? [])}
               bests={personalBests}
             />
           )
@@ -220,9 +272,10 @@ function ArenaPage() {
             setQuery={setQuery}
             filters={filters}
             setFilters={setFilters}
-            result={search.data ?? null}
-            loading={search.isLoading}
-            retry={search.isError ? () => void search.refetch() : undefined}
+            result={results}
+            categories={groups.map((g) => g.label)}
+            loading={sections.catalogue.isLoading}
+            retry={sections.catalogue.isError ? () => void sections.catalogue.refetch() : undefined}
             onClose={() => {
               setSearchOpen(false);
               setFilters({});
@@ -233,7 +286,10 @@ function ArenaPage() {
         ) : (
           <>
             <Spotlight items={slides} bests={personalBests} />
+            <Personalize items={all} owner={user?.id ?? "guest"} bests={personalBests} />
             <DailyBolt items={all} owner={user?.id} />
+            <Trending items={trending} />
+            <Shelves items={all} />
             {sections.catalogue.isError ? (
               <button onClick={() => void sections.catalogue.refetch()} className="text-volt">
                 Topics failed to load. Retry
@@ -282,11 +338,6 @@ function ArenaPage() {
       enabled: discover,
       queryFn: make("featured"),
     });
-    const trending = useQuery({
-      queryKey: ["arena", "section", "trending"],
-      enabled: discover,
-      queryFn: make("trending"),
-    });
     const fresh = useQuery({
       queryKey: ["arena", "section", "new"],
       enabled: discover,
@@ -321,7 +372,6 @@ function ArenaPage() {
     });
     return {
       featured,
-      trending,
       new: fresh,
       quick_bolts,
       hard_mode,
@@ -331,7 +381,6 @@ function ArenaPage() {
       loading: [
         catalogue,
         featured,
-        trending,
         fresh,
         quick_bolts,
         hard_mode,
@@ -399,6 +448,7 @@ function ClosedBanner({ message }: { message: string }) {
 /* ------------------------------------------------------------------ */
 
 function SearchPanel({
+  categories,
   retry,
   query,
   setQuery,
@@ -409,6 +459,7 @@ function SearchPanel({
   onClose,
   personalBests,
 }: {
+  categories: string[];
   query: string;
   setQuery: (v: string) => void;
   filters: ArenaSearchFilters;
@@ -436,7 +487,7 @@ function SearchPanel({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by title, description, category or tag"
+            placeholder="Quiz, creator, topic or tag"
             className="mt-1 w-full min-h-11 bg-background border-2 border-border px-4 py-3 font-mono text-sm focus:outline-none focus:border-volt placeholder:text-muted-foreground"
           />
         </label>
@@ -471,12 +522,16 @@ function SearchPanel({
 
         <label className="block">
           <span className="font-mono text-[10px] uppercase text-foreground/60">Category</span>
-          <input
+          <select
+            className="mt-1 w-full min-h-11 bg-background border border-border px-3"
             value={filters.category ?? ""}
             onChange={(e) => setFilters({ ...filters, category: e.target.value || undefined })}
-            placeholder="Any category"
-            className="mt-1 w-full min-h-11 bg-background border border-border px-3 py-2 font-mono text-xs"
-          />
+          >
+            <option value="">All topics</option>
+            {categories.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
         </label>
 
         <label className="block">
@@ -521,6 +576,15 @@ function SearchPanel({
         </div>
       </fieldset>
 
+      <button
+        className="text-sm text-volt min-h-11"
+        onClick={() => {
+          setQuery("");
+          setFilters({});
+        }}
+      >
+        Clear search and filters
+      </button>
       {retry ? (
         <button onClick={retry} className="text-volt">
           Search failed. Retry
@@ -543,7 +607,7 @@ function SearchPanel({
 
       {result && result.length > 0 && <QuizGrid items={result} personalBests={personalBests} />}
 
-      {result && result.length === 0 && (
+      {!loading && !retry && result && result.length === 0 && (
         <ArenaEmptyState
           title="No matches"
           body={

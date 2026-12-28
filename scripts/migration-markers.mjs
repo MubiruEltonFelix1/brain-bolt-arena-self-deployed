@@ -1031,5 +1031,17 @@ export function createMarkers({ q, yes }) {
         AND has_function_privilege('authenticated',to_regprocedure('public.bolt_play(text,uuid,integer,integer)'),'execute')
         AND NOT has_function_privilege('anon',to_regprocedure('public.bolt_play(text,uuid,integer,integer)'),'execute')`),
     },
+    {
+      file: "20261230090000_arena_discovery.sql",
+      marker: "Public Arena creator groups and recent completions",
+      applied: () => yes("SELECT to_regprocedure('public.arena_discovery()') IS NOT NULL"),
+    },
+    {
+      file: "20261230090100_arena_six_challenges.sql",
+      marker: "Six new Arena quizzes with eight playable questions each",
+      applied: () => yes("SELECT count(*)=6 FROM (SELECT quiz_id FROM public.questions WHERE quiz_id::text LIKE 'bb160000-0000-4000-8000-%' AND is_playable GROUP BY quiz_id HAVING count(*)>=8) q"),
+      guard: () => false,
+      guardNote: "Review editorial content before publishing.",
+    },
   ].sort((a, b) => a.file.localeCompare(b.file));
 }
