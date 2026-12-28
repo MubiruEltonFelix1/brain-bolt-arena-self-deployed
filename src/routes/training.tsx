@@ -17,6 +17,8 @@ import { geoCorrectness, numberRatio, orderingRatio } from "@/lib/question-regis
 import { getQuestionMeta } from "@/lib/question-meta";
 
 export const Route = createFileRoute("/training")({
+  validateSearch: (input: Record<string, unknown>): { mode?: "standard" | "confidence" } =>
+    input.mode === "confidence" || input.mode === "standard" ? { mode: input.mode } : {},
   head: () => ({
     meta: [
       { title: "Training Arena — BrainBolt" },
@@ -34,9 +36,10 @@ type Phase = "guide" | "intro" | "playing" | "reveal" | "done";
 
 function TrainingArena() {
   const navigate = useNavigate();
+  const { mode } = Route.useSearch();
   const [idx, setIdx] = useState(0);
-  const [phase, setPhase] = useState<Phase>("guide");
-  const [confidence, setConfidence] = useState(false);
+  const [phase, setPhase] = useState<Phase>(mode ? "intro" : "guide");
+  const [confidence, setConfidence] = useState(mode === "confidence");
   const [streak, setStreak] = useState(0);
   const [score, setScore] = useState(0);
   const [lastPoints, setLastPoints] = useState(0);
@@ -103,7 +106,11 @@ function TrainingArena() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-40 flex items-center justify-between px-4 py-3 bg-background/80 backdrop-blur-md border-b border-border">
-        <Link to="/" className="font-mono text-xs uppercase text-foreground/60 hover:text-volt">
+        <Link
+          to="/arena"
+          search={{ tab: "play" }}
+          className="font-mono text-xs uppercase text-foreground/60 hover:text-volt"
+        >
           ← Exit training
         </Link>
         <span className="font-mono text-xs uppercase tracking-widest text-volt">

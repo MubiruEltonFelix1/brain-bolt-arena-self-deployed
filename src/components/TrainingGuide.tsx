@@ -66,16 +66,24 @@ function Formats({ ids }: { ids: QuestionTypeId[] }) {
   );
 }
 
-export function TrainingGuide({ start }: { start: (confidence: boolean) => void }) {
+export function TrainingGuide({
+  start,
+  embedded = false,
+}: {
+  embedded?: boolean;
+  start: (confidence: boolean) => void;
+}) {
   const [confidence, select] = useState(false);
   return (
-    <main className="mx-auto max-w-5xl px-4 sm:px-8 pb-10">
-      <nav className="flex justify-between items-center py-4 text-sm font-bold">
-        <Link to="/arena" className="flex gap-2 items-center min-h-11 hover:text-volt">
-          <ArrowLeft size={18} /> Arena
-        </Link>
-        <span className="font-display italic text-volt text-xl">BRAINBOLT</span>
-      </nav>
+    <div className={"mx-auto max-w-5xl pb-10 " + (embedded ? "" : "px-4 sm:px-8")}>
+      {!embedded && (
+        <nav className="flex justify-between items-center py-4 text-sm font-bold">
+          <Link to="/arena" className="flex gap-2 items-center min-h-11 hover:text-volt">
+            <ArrowLeft size={18} /> Arena
+          </Link>
+          <span className="font-display italic text-volt text-xl">BRAINBOLT</span>
+        </nav>
+      )}
       <section
         className="rounded-3xl bg-cover bg-center text-center px-4 py-10 sm:py-14"
         style={{
@@ -149,6 +157,6 @@ export function TrainingGuide({ start }: { start: (confidence: boolean) => void 
           </details>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

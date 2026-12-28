@@ -59,8 +59,8 @@ export function recordGuest(id: string, score: number) {
     const day = dayNumber();
     const rows = guestHistory();
     const prior = rows.find((r) => r.day === day && r.id === id);
-    if (prior) prior.score = Math.max(prior.score, score);
-    else rows.push({ day, id, score });
+    if (prior) rows.splice(rows.indexOf(prior), 1);
+    rows.push({ day, id, score: Math.max(prior?.score ?? score, score) });
     localStorage.setItem(key, JSON.stringify(rows));
   } catch {
     /* Private browsing can disable storage. Results remain playable. */

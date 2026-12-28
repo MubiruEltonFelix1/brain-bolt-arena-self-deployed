@@ -1,77 +1,74 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { PublicShell } from "@/components/public-shell";
-const tabStyle =
-  "inline-flex justify-center items-center min-h-11 border-b-2 border-transparent hover:text-volt aria-[current=page]:border-volt aria-[current=page]:text-volt";
+import { Compass, Zap, Radio, Trophy, UserRound } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { listPublicLeagues } from "@/lib/leagues/api";
 
-export function ArenaTabs({
-  tab,
-  creator,
-  collection,
-  discover,
-  onNavigate,
-}: {
-  tab?: string;
-  creator?: string;
-  collection?: string;
-  discover?: boolean;
-  onNavigate?: () => void;
-}) {
+const destinations = [
+  { label: "Discover", icon: Compass, tab: undefined },
+  { label: "Play", icon: Zap, tab: "play" },
+  { label: "Live Games", icon: Radio, tab: "live" },
+  { label: "Leagues", icon: Trophy, tab: "leagues" },
+  { label: "My Arena", icon: UserRound, tab: "me" },
+] as const;
+
+export function ArenaTabs({ tab, onNavigate }: { tab?: string; onNavigate?: () => void }) {
+  const live = useQuery({
+    queryKey: ["arena", "live-leagues"],
+    queryFn: listPublicLeagues,
+    refetchInterval: 30000,
+    staleTime: 20000,
+    retry: 1,
+  });
+  const active =
+    tab === "training"
+      ? "play"
+      : tab === "saved"
+        ? "me"
+        : destinations.some((d) => d.tab === tab)
+          ? tab
+          : undefined;
+  const showLive = live.isSuccess && live.data.some((l) => l.is_live);
   return (
     <nav
       aria-label="Arena sections"
-      className="grid grid-cols-4 text-center md:flex md:gap-x-5 border-b border-border text-xs sm:text-sm font-semibold text-foreground/70"
+      className="grid grid-cols-5 md:flex md:justify-between border-b border-white/15"
     >
-      {(
-        [
-          { name: "Discover", search: {}, active: discover },
-          {
-            name: "Collections",
-            search: { tab: "collections" },
-            active: tab === "collections" || !!collection,
-          },
-          {
-            name: "Creators",
-            search: { tab: "creators" },
-            active: tab === "creators" || !!creator,
-          },
-          { name: "Live Games", search: { tab: "live" }, active: tab === "live" },
-        ] as const
-      ).map((t) => (
+      {destinations.map(({ label, icon: Icon, tab: key }) => (
         <Link
-          key={t.name}
+          key={label}
           to="/arena"
-          search={t.search}
+          search={key ? { tab: key } : {}}
           activeOptions={{ exact: true }}
-          aria-current={t.active ? "page" : undefined}
-          className={tabStyle}
+          aria-label={label}
+          aria-current={active === key ? "page" : undefined}
           onClick={onNavigate}
+          className="min-w-0 flex items-center justify-center md:px-2 lg:px-6 min-h-16 md:min-h-[72px] border-b-[3px] border-transparent aria-[current=page]:border-volt aria-[current=page]:text-volt hover:text-volt font-bold text-[clamp(10px,2.8vw,12px)] md:text-base lg:text-lg"
         >
-          {t.name}
+          <span
+            className={
+              "flex flex-col md:flex-row gap-1.5 md:gap-2.5 items-center whitespace-nowrap " +
+              (key === "play" ? "md:px-5 md:py-2 md:bg-volt/10 md:rounded-full md:text-volt" : "")
+            }
+          >
+            <Icon
+              aria-hidden
+              className={"size-5 md:size-6 lg:size-7 " + (key === "play" ? "text-volt" : "")}
+            />
+            {key === "live" ? (
+              <span className="inline-flex items-center gap-1">
+                Live<span className="hidden md:inline">Games</span>
+                {showLive && (
+                  <span className="size-2 rounded-full bg-red-500" title="Live matches available" />
+                )}
+              </span>
+            ) : (
+              label
+            )}
+          </span>
         </Link>
       ))}
-      <Link to="/bolt/$room" params={{ room: "play" }} className={tabStyle + " text-volt"}>
-        <span className="hidden md:inline">BrainBolt&nbsp;</span>Play
-      </Link>
-      <Link
-        to="/arena"
-        search={{ tab: "leagues" }}
-        aria-current={tab === "leagues" ? "page" : undefined}
-        className={tabStyle}
-      >
-        Leagues
-      </Link>
-      <Link to="/training" className={tabStyle}>
-        Training
-      </Link>
-      <Link
-        to="/arena"
-        search={{ tab: "saved" }}
-        aria-current={tab === "saved" ? "page" : undefined}
-        className={tabStyle}
-      >
-        Saved
-      </Link>
     </nav>
   );
 }
@@ -79,7 +76,7 @@ export function ArenaTabs({
 export function LeagueShell({ children, path }: { children: ReactNode; path?: string }) {
   return (
     <PublicShell path={path}>
-      <div className="mx-auto max-w-[1400px] px-4 sm:px-8 pt-6 space-y-8">
+      <div className="mx-auto max-w-[1400px] px-4 md:px-8 pt-6 space-y-8">
         <Link to="/arena" className="block font-display italic uppercase text-4xl">
           Arena<span className="text-volt">.</span>
         </Link>

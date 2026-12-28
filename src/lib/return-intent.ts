@@ -83,8 +83,7 @@ const ALLOWED_DESTINATIONS: readonly RegExp[] = [
  * Returns the path only when it is a known internal route, otherwise `null`
  * so the caller can fall back to its own default. Rejects: non-strings,
  * control characters, protocol-relative and scheme-absolute URLs, backslash
- * separators, and anything carrying a query or fragment (no current flow
- * needs one, and it removes a whole class of injection).
+ * separators, and queries or fragments except the exact My Arena link.
  */
 export function sanitizeReturnPath(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
@@ -94,6 +93,8 @@ export function sanitizeReturnPath(raw: unknown): string | null {
   // `//host` is protocol-relative and `/\host` is normalized to `//host` by
   // several browsers. Neither is an internal route.
   if (raw.startsWith("//") || raw.startsWith("/\\")) return null;
+  // Only this literal dashboard destination may carry a query.
+  if (raw === "/arena?tab=me") return raw;
   if (raw.includes("?") || raw.includes("#")) return null;
   if (!ALLOWED_DESTINATIONS.some((re) => re.test(raw))) return null;
   return raw;

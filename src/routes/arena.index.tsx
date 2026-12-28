@@ -1,3 +1,6 @@
+import { PlayHub } from "@/components/arena/PlayHub";
+import { MyArena } from "@/components/arena/MyArena";
+import { TrainingGuide } from "@/components/TrainingGuide";
 import { ArenaTabs } from "@/components/arena/ArenaTabs";
 import { LeagueHub } from "@/components/league/LeagueHub";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,7 +9,7 @@ import { discovery, collections } from "@/lib/arena-hub";
 import { catalogueSearch } from "@/lib/arena-discovery";
 import { DailyBolt } from "@/components/arena/DailyBolt";
 import { Spotlight } from "@/components/arena/Spotlight";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { SiteNav } from "@/components/site-nav";
 import { useQuery } from "@tanstack/react-query";
@@ -39,11 +42,13 @@ export const Route = createFileRoute("/arena/")({
     topic?: string;
     creator?: string;
     collection?: string;
-    tab?: "leagues" | "live" | "saved" | "creators" | "collections";
+    tab?: "me" | "play" | "training" | "leagues" | "live" | "saved" | "creators" | "collections";
   } => {
     if (typeof input.creator === "string" && input.creator) return { creator: input.creator };
     if (typeof input.collection === "string" && input.collection)
       return { collection: input.collection };
+    if (input.tab === "me" || input.tab === "play" || input.tab === "training")
+      return { tab: input.tab };
     if (input.tab === "leagues") return { tab: "leagues" };
     if (input.tab === "creators" || input.tab === "collections") return { tab: input.tab };
     if (typeof input.topic === "string" && input.topic.trim())
@@ -97,6 +102,7 @@ function Arena() {
 function ArenaPage() {
   const { user } = useAuthUser();
   const { topic, tab, creator, collection } = Route.useSearch();
+  const needsCatalogue = !["live", "leagues", "play", "training"].includes(tab ?? "");
   const discover = !topic && !tab && !creator && !collection;
   const { ids } = useBookmarks();
   const navigate = useNavigate();
@@ -111,7 +117,7 @@ function ArenaPage() {
     queryKey: ["arena", "personal-bests", user?.id ?? "anon"],
     queryFn: () =>
       user ? fetchPersonalBests(user.id) : Promise.resolve(new Map<string, number>()),
-    enabled: !!user && tab !== "leagues",
+    enabled: !!user && needsCatalogue && tab !== "me",
   });
   const personalBests = bests.data ?? new Map<string, number>();
 
@@ -123,7 +129,7 @@ function ArenaPage() {
 
   const directory = useQuery({
     queryKey: ["arena", "directory"],
-    enabled: tab !== "live" && tab !== "leagues",
+    enabled: needsCatalogue,
     staleTime: 60000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("arena_discovery");
@@ -153,18 +159,28 @@ function ArenaPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteNav signInPath={tab === "leagues" ? "/leagues" : undefined} />
+      <SiteNav
+        signInPath={
+          tab === "me"
+            ? "/arena?tab=me"
+            : tab === "play"
+              ? "/bolt/play"
+              : tab === "leagues"
+                ? "/leagues"
+                : undefined
+        }
+      />
 
-      <main className="max-w-[1400px] mx-auto px-4 sm:px-8 pt-6 pb-24 space-y-8">
-        <header className="flex flex-wrap items-center gap-4">
-          <h1 className="font-display italic uppercase text-4xl mr-3">
+      <main className="max-w-[1400px] mx-auto px-4 sm:px-8 pt-5 pb-24 space-y-5">
+        <header className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
+          <h1 className="font-display font-black italic uppercase text-4xl md:text-5xl tracking-tight">
             Arena<span className="text-volt">.</span>
           </h1>
           {discover && !searchOpen && (
             <button
               aria-label="Search Arena challenges"
               onClick={() => setSearchOpen(true)}
-              className="flex flex-1 items-center gap-3 rounded-xl bg-card px-4 min-h-12 text-foreground/70 min-w-44 hover:text-volt text-sm text-left"
+              className="flex flex-1 items-center gap-3 rounded-xl bg-white/[.075] border border-white/15 px-4 min-h-12 text-foreground/70 min-w-44 hover:text-volt text-sm text-left"
             >
               <Search className="size-5" />
               Search quizzes, topics or creators
@@ -173,9 +189,6 @@ function ArenaPage() {
         </header>
         <ArenaTabs
           tab={tab}
-          collection={collection}
-          creator={creator}
-          discover={discover}
           onNavigate={() => {
             setSearchOpen(false);
             setFilters({});
@@ -185,7 +198,19 @@ function ArenaPage() {
         {platform.data && !platform.data.arena_open && (
           <ClosedBanner message={platform.data.arena_closed_message} />
         )}
-        {tab === "leagues" ? (
+        {tab === "play" ? (
+          <PlayHub />
+        ) : tab === "training" ? (
+          <TrainingGuide
+            embedded
+            start={(confidence) =>
+              void navigate({
+                to: "/training",
+                search: { mode: confidence ? "confidence" : "standard" },
+              })
+            }
+          />
+        ) : tab === "leagues" ? (
           <LeagueHub />
         ) : tab === "live" ? (
           <>
@@ -203,6 +228,8 @@ function ArenaPage() {
             <button className="text-volt" onClick={() => void sections.catalogue.refetch()}>
               Couldn’t load quizzes. Retry
             </button>
+          ) : tab === "me" ? (
+            <MyArena items={all} saved={saved} />
           ) : tab === "creators" || creator ? (
             directory.isLoading ? (
               <p role="status">Loading creators…</p>
@@ -247,9 +274,17 @@ function ArenaPage() {
         ) : (
           <>
             <Spotlight items={slides} bests={personalBests} />
+            <Trending items={trending} />
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-bold text-volt">
+              <Link to="/arena" search={{ tab: "collections" }} className="py-3">
+                Browse collections →
+              </Link>
+              <Link to="/arena" search={{ tab: "creators" }} className="py-3">
+                Browse creators →
+              </Link>
+            </div>
             <Personalize items={all} owner={user?.id ?? "guest"} bests={personalBests} />
             <DailyBolt items={all} owner={user?.id} />
-            <Trending items={trending} />
             <Shelves items={all} />
             {sections.catalogue.isError ? (
               <button onClick={() => void sections.catalogue.refetch()} className="text-volt">
@@ -328,7 +363,7 @@ function ArenaPage() {
     const catalogue = useQuery({
       queryKey: ["arena", "catalogue"],
       queryFn: () => fetchArenaList(),
-      enabled: tab !== "live" && tab !== "leagues",
+      enabled: needsCatalogue,
       staleTime: 60000,
     });
     return {

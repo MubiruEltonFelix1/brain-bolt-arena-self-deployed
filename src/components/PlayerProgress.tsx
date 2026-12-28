@@ -2,32 +2,11 @@ import { Award, Lock, Trophy, Zap } from "lucide-react";
 import { LEVEL_XP, playerProgress } from "@/lib/progression";
 import type { CompetitionRow } from "@/lib/player-stats";
 
-export function PlayerProgress({ rows }: { rows: CompetitionRow[] }) {
+export function PlayerProgress({ rows,hideLevel=false }: { rows: CompetitionRow[]; hideLevel?: boolean }) {
   const p = playerProgress(rows);
   return (
     <section aria-label="Player progress" className="space-y-6">
-      <div className="rounded-3xl bg-gradient-to-br from-indigo-950 via-[#102343] to-[#062e3b] border border-white/10 p-5 sm:p-7 text-white">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <p className="uppercase text-xs font-bold tracking-widest text-volt">Level {p.level}</p>
-            <h2 className="font-display text-4xl uppercase italic mt-1">{p.title}</h2>
-          </div>
-          <div className="inline-flex items-center gap-2 rounded-full px-4 py-2 bg-black/25 font-bold text-volt">
-            <Zap size={18} fill="currentColor" />{p.xp.toLocaleString()} XP
-          </div>
-        </div>
-        <div role="progressbar" aria-label="Level progress" aria-valuenow={p.progress} aria-valuemin={0} aria-valuemax={LEVEL_XP}
-          className="my-3 h-3 bg-black/35 rounded-full overflow-hidden">
-          <div className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-volt" style={{ width: p.progress / LEVEL_XP * 100 + "%" }} />
-        </div>
-        <p className="text-sm">{LEVEL_XP - p.progress} XP to level {p.level + 1}
-          {p.nextTitle && <span className="text-white/70"> · {p.nextTitle[1]} at level {p.nextTitle[0]}</span>}
-        </p>
-        <details className="mt-3 text-sm text-white/80">
-          <summary className="cursor-pointer py-2 font-bold">How to earn XP</summary>
-          Each saved game earns 50 XP plus 5 XP for every 10% accuracy. Multiplayer wins add 25 XP. Second or third place adds 10 XP. Every {LEVEL_XP} XP unlocks a level.
-        </details>
-      </div>
+      {!hideLevel && <LevelCard rows={rows}/>}
       <div>
         <h2 className="text-xl font-bold">Trophy cabinet</h2>
         <p className="mt-1 text-sm text-foreground/60">Ranked games with at least two players</p>
@@ -59,4 +38,32 @@ export function PlayerProgress({ rows }: { rows: CompetitionRow[] }) {
       </div>
     </section>
   );
+}
+
+export function LevelCard({rows}:{rows:CompetitionRow[]}){
+ const p=playerProgress(rows);
+ return (
+      <div className="rounded-3xl bg-gradient-to-br from-indigo-950 via-[#102343] to-[#062e3b] border border-white/10 p-5 sm:p-7 text-white">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <p className="uppercase text-xs font-bold tracking-widest text-volt">Level {p.level}</p>
+            <h2 className="font-display text-4xl uppercase italic mt-1">{p.title}</h2>
+          </div>
+          <div className="inline-flex items-center gap-2 rounded-full px-4 py-2 bg-black/25 font-bold text-volt">
+            <Zap size={18} fill="currentColor" />{p.xp.toLocaleString()} XP
+          </div>
+        </div>
+        <div role="progressbar" aria-label="Level progress" aria-valuenow={p.progress} aria-valuemin={0} aria-valuemax={LEVEL_XP}
+          className="my-3 h-3 bg-black/35 rounded-full overflow-hidden">
+          <div className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-volt" style={{ width: p.progress / LEVEL_XP * 100 + "%" }} />
+        </div>
+        <p className="text-sm">{LEVEL_XP - p.progress} XP to level {p.level + 1}
+          {p.nextTitle && <span className="text-white/70"> · {p.nextTitle[1]} at level {p.nextTitle[0]}</span>}
+        </p>
+        <details className="mt-3 text-sm text-white/80">
+          <summary className="cursor-pointer py-2 font-bold">How to earn XP</summary>
+          Each saved game earns 50 XP plus 5 XP for every 10% accuracy. Multiplayer wins add 25 XP. Second or third place adds 10 XP. Every {LEVEL_XP} XP unlocks a level.
+        </details>
+      </div>
+ );
 }

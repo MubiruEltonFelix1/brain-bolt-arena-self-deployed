@@ -239,3 +239,9 @@ test("Play accepts only its hub and exact game paths after authentication", () =
   expect(sanitizeReturnPath("/bolt/unknown")).toBeNull();
   expect(sanitizeReturnPath(game + "?next=//example.org")).toBeNull();
 });
+
+test("My Arena returns to the dashboard without allowing arbitrary query strings", () => {
+  expect(sanitizeReturnPath("/arena?tab=me")).toBe("/arena?tab=me");
+  expect(sanitizeReturnPath("/arena?tab=me&next=//example.org")).toBeNull();
+  expect(sanitizeReturnPath("/arena?tab=me#fragment")).toBeNull();
+});
