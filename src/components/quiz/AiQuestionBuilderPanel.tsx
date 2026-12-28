@@ -1,3 +1,4 @@
+import { DraftSlides } from "./DraftSlides";
 import { MobileIcon } from "@/components/MobileIcon";
 // AI Question Builder panel.
 //
@@ -84,6 +85,7 @@ export function AiQuestionBuilderPanel({
   const acceptingRef = useRef(false);
   const regeneratingRef = useRef(false);
 
+  const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [regeneratingIdx, setRegeneratingIdx] = useState<number | null>(null);
   const [draft, setDraft] = useState<DraftState | null>(
@@ -91,6 +93,7 @@ export function AiQuestionBuilderPanel({
   );
   const [error, setError] = useState<AiErrorCode | null>(null);
 
+  const locked = regeneratingIdx !== null || saving;
   function toggleType(t: SupportedAiType) {
     setTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
   }
@@ -100,7 +103,7 @@ export function AiQuestionBuilderPanel({
   }
 
   async function onGenerate() {
-    if (generatingRef.current) return;
+    if (generatingRef.current || locked) return;
     if (!topic.trim()) {
       toast.error("Tell Brain Bolt AI what topic to generate questions about.");
       return;
@@ -233,9 +236,10 @@ export function AiQuestionBuilderPanel({
     // quiz. The ref (not state) is intentional — state updates are
     // batched in React, so two rapid clicks can both pass a state
     // check before the first one renders.
-    if (acceptingRef.current) return;
+    if (acceptingRef.current || regeneratingRef.current) return;
     if (!draft) return;
     acceptingRef.current = true;
+    setSaving(true);
     try {
       const kept = draft.questions.filter((_, i) => !draft.excluded.has(i));
       if (kept.length === 0) {
@@ -293,6 +297,7 @@ export function AiQuestionBuilderPanel({
       }
     } finally {
       acceptingRef.current = false;
+      setSaving(false);
     }
   }
 
@@ -302,7 +307,7 @@ export function AiQuestionBuilderPanel({
   }
 
   return (
-    <div className="border border-border bg-card/40">
+    <div className="rounded-2xl min-w-0 border border-border bg-card/40">
       {!initialReview && (
         <button
           type="button"
@@ -417,7 +422,7 @@ export function AiQuestionBuilderPanel({
                 <button
                   type="button"
                   onClick={onGenerate}
-                  disabled={generating || !topic.trim() || types.length === 0}
+                  disabled={locked || generating || !topic.trim() || types.length === 0}
                   className="bg-volt text-background font-display text-sm uppercase px-5 py-2.5 skew-cta disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
                   aria-live="polite"
                 >
@@ -427,6 +432,7 @@ export function AiQuestionBuilderPanel({
                 {draft && (
                   <button
                     type="button"
+                    disabled={locked}
                     onClick={onDiscard}
                     className="border border-border px-3 py-2 font-mono text-[11px] uppercase hover:border-pink-shock hover:text-pink-shock"
                   >
@@ -444,30 +450,31 @@ export function AiQuestionBuilderPanel({
             </>
           )}
           {draft && (
-            <div className="space-y-3 pt-2">
-              <p className="font-mono text-[11px] uppercase text-foreground/60">
-                Draft · {draft.questions.length} question
-                {draft.questions.length === 1 ? "" : "s"} · {draft.excluded.size} excluded
-              </p>
-              {draft.questions.map((q, i) => (
-                <DraftCard
-                  key={i}
-                  index={i}
-                  question={q}
-                  excluded={draft.excluded.has(i)}
-                  regenerating={regeneratingIdx === i}
-                  onEdit={(patch) => onEditField(i, patch)}
-                  onRegenerate={() => onRegenerate(i)}
-                  onRemove={() => onRemove(i)}
-                  onToggleExcluded={() => onToggleExcluded(i)}
-                />
-              ))}
+            <div className="space-y-4">
+              <DraftSlides questions={draft.questions} excluded={draft.excluded} locked={locked}>
+                {(q, i) => (
+                  <DraftCard
+                    index={i}
+                    question={q}
+                    excluded={draft.excluded.has(i)}
+                    regenerating={regeneratingIdx === i}
+                    onEdit={(patch) => onEditField(i, patch)}
+                    onRegenerate={() => onRegenerate(i)}
+                    onRemove={() => {
+                      onRemove(i);
+                    }}
+                    onToggleExcluded={() => onToggleExcluded(i)}
+                  />
+                )}
+              </DraftSlides>{" "}
               <div className="flex gap-2 flex-wrap items-center pt-2 border-t border-border">
                 <button
                   type="button"
                   onClick={onAcceptAll}
                   disabled={
-                    draft.questions.length === 0 || draft.excluded.size === draft.questions.length
+                    locked ||
+                    draft.questions.length === 0 ||
+                    draft.excluded.size === draft.questions.length
                   }
                   className="bg-volt text-background font-display text-sm uppercase px-5 py-2.5 skew-cta disabled:opacity-40 disabled:cursor-not-allowed"
                 >
@@ -507,11 +514,11 @@ function DraftCard({
   const accent = getQuestionType(question.type).accent;
   return (
     <div
-      className={`border ${excluded ? "border-border/40 opacity-60" : "border-border"} bg-background/40 p-3 space-y-2`}
+      className={`studio-question rounded-2xl border ${excluded ? "border-border/40 opacity-60" : "border-border"} bg-background/40 p-3 sm:p-5 space-y-4`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className={`font-mono text-[10px] uppercase tracking-widest text-${accent}`}>
-          <MobileIcon symbol={getQuestionType(question.type).icon} />{" "}
+          {index + 1} · <MobileIcon symbol={getQuestionType(question.type).icon} />{" "}
           {getQuestionType(question.type).label}
         </span>
         <div className="flex items-center gap-1">
@@ -540,21 +547,21 @@ function DraftCard({
       </div>
 
       <textarea
+        aria-label="Question text"
         value={question.text}
         onChange={(e) => onEdit({ text: e.target.value })}
         rows={2}
-        className="w-full bg-card border border-border p-2 font-sans text-sm focus:outline-none focus:border-volt"
+        className="w-full rounded-xl bg-card border border-border p-4 text-center font-bold text-lg sm:text-2xl focus:outline-none focus:border-volt"
       />
 
-      {/* Per-type mini-editor — kept minimal. The editor's own per-question
-          editor will be the canonical place to fine-tune once the draft is
-          accepted. */}
       {"options" in question && question.options && (
-        <div className="space-y-1">
+        <div className="studio-answers grid sm:grid-cols-2 gap-3">
           {question.options.map((opt, i) => (
-            <label key={i} className="flex items-center gap-2 text-xs">
+            <div key={i} className="flex items-center gap-3 border">
+              <span className="font-bold">{String.fromCharCode(65 + i)}</span>
               <input
                 type="radio"
+                aria-label={`Mark answer ${i + 1} correct`}
                 name={`correct-${index}`}
                 checked={"correctIndex" in question && question.correctIndex === i}
                 onChange={() => onEdit({ correctIndex: i } as Partial<DraftQuestion>)}
@@ -562,6 +569,7 @@ function DraftCard({
               />
               <input
                 type="text"
+                aria-label={`Answer ${i + 1}`}
                 value={opt}
                 onChange={(e) => {
                   if (!("options" in question)) return;
@@ -569,38 +577,30 @@ function DraftCard({
                   next[i] = e.target.value;
                   onEdit({ options: next } as Partial<DraftQuestion>);
                 }}
-                className="flex-1 bg-card border border-border p-1.5 font-sans focus:outline-none focus:border-volt"
+                className="min-w-0 w-full bg-black/20 font-semibold p-2"
               />
-            </label>
+            </div>
           ))}
         </div>
       )}
 
-      {"correct" in question && (
-        <div className="flex gap-2 text-xs">
-          <label className="flex items-center gap-1">
-            <input
-              type="radio"
-              name={`tf-${index}`}
-              checked={question.correct === true}
-              onChange={() => onEdit({ correct: true } as Partial<DraftQuestion>)}
-              className="accent-volt"
-            />
-            True
-          </label>
-          <label className="flex items-center gap-1">
-            <input
-              type="radio"
-              name={`tf-${index}`}
-              checked={question.correct === false}
-              onChange={() => onEdit({ correct: false } as Partial<DraftQuestion>)}
-              className="accent-volt"
-            />
-            False
-          </label>
+      {question.type === "true_false" && (
+        <div className="studio-answers grid grid-cols-2 gap-3">
+          {[true, false].map((v) => (
+            <div key={String(v)} className="flex border">
+              <button
+                type="button"
+                className="w-full font-bold aria-pressed:text-volt"
+                aria-pressed={question.correct === v}
+                onClick={() => onEdit({ correct: v })}
+              >
+                {v ? "True" : "False"}
+                {question.correct === v ? " ✓" : ""}
+              </button>
+            </div>
+          ))}
         </div>
       )}
-
       {question.type === "number" && (
         <div className="grid grid-cols-3 gap-2 text-xs">
           <label className="space-y-0.5">
@@ -646,8 +646,11 @@ function DraftCard({
           </span>
           <input
             type="text"
-            value={question.acceptedAnswers.join("; ")}
+            value={question.acceptedAnswers.join(";")}
             onChange={(e) =>
+              onEdit({ acceptedAnswers: e.target.value.split(";") } as Partial<DraftQuestion>)
+            }
+            onBlur={(e) =>
               onEdit({
                 acceptedAnswers: e.target.value
                   .split(";")
@@ -663,12 +666,13 @@ function DraftCard({
       {question.type === "ordering" && (
         <div className="space-y-1 text-xs">
           <span className="font-mono text-[10px] uppercase text-foreground/60">
-            Order (first → last)
+            Order (semicolon-separated, first → last)
           </span>
           <input
             type="text"
-            value={question.items.join("; ")}
-            onChange={(e) =>
+            value={question.items.join(";")}
+            onChange={(e) => onEdit({ items: e.target.value.split(";") } as Partial<DraftQuestion>)}
+            onBlur={(e) =>
               onEdit({
                 items: e.target.value
                   .split(";")
@@ -710,14 +714,56 @@ function DraftCard({
         </div>
       )}
 
-      <label className="flex items-center gap-2 font-mono text-[10px] uppercase text-foreground/60 cursor-pointer pt-1 border-t border-border/40">
+      <div className="grid grid-cols-2 gap-3 text-sm">
+        <label>
+          Seconds
+          <input
+            type="number"
+            min={5}
+            max={300}
+            placeholder="Quiz default"
+            className="block bg-card border border-border p-2 w-full"
+            value={question.timeLimitSec ?? ""}
+            onChange={(e) =>
+              onEdit({ timeLimitSec: e.target.value === "" ? undefined : Number(e.target.value) })
+            }
+          />
+        </label>
+        {question.type !== "feedback" && (
+          <label>
+            Points
+            <input
+              type="number"
+              min={1}
+              max={100000}
+              placeholder="Default"
+              className="block bg-card border border-border p-2 w-full"
+              value={question.pointValue ?? ""}
+              onChange={(e) =>
+                onEdit({ pointValue: e.target.value === "" ? undefined : Number(e.target.value) })
+              }
+            />
+          </label>
+        )}
+      </div>
+      {question.type !== "feedback" && (
+        <label className="inline-flex items-center gap-2 mr-5 text-sm">
+          <input
+            type="checkbox"
+            checked={question.doublePoints ?? false}
+            onChange={(e) => onEdit({ doublePoints: e.target.checked })}
+          />
+          Double points
+        </label>
+      )}
+      <label className="inline-flex items-center gap-2 text-sm">
         <input
           type="checkbox"
           checked={excluded}
           onChange={onToggleExcluded}
           className="accent-pink-shock"
         />
-        Exclude from play
+        Skip this slide on import
       </label>
     </div>
   );

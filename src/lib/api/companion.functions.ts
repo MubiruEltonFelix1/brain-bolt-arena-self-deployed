@@ -15,3 +15,11 @@ export const askCompanion = createServerFn({ method: "POST" })
       return { error: "unavailable" };
     }
   });
+
+export const getCoachUsage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { coachUsage } = await import("@/lib/ai/companion.server");
+    return (await coachUsage(supabaseAdmin, context.userId)).map((r) => r.time);
+  });

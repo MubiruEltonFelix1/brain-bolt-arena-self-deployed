@@ -1,3 +1,4 @@
+import { turn, styles } from "./bolt-memory";
 import { z } from "zod";
 const short = z.string().trim().min(1).max(400);
 export const coachInput = z
@@ -6,6 +7,8 @@ export const coachInput = z
     topic: short,
     key: z.string().trim().min(1).max(500).optional(),
     message: short.optional(),
+    style: z.enum(styles).optional(),
+    history: z.array(turn).max(4).optional(),
     previous: z.string().max(900).optional(),
     summary: z.string().max(500).optional(),
   })
