@@ -99,7 +99,7 @@ export function LiveNow() {
       ) : games.length === 0 ? (
         <p>
           No public league matches are live right now.{" "}
-          <Link to="/leagues" className="text-volt">
+          <Link to="/arena" search={{ tab: "leagues" }} className="text-volt">
             Browse leagues
           </Link>
         </p>

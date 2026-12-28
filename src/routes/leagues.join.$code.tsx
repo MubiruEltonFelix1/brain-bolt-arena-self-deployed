@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { PublicShell } from "@/components/public-shell";
+import { LeagueShell } from "@/components/arena/ArenaTabs";
 import { EmptyState, SkeletonList } from "@/components/EmptyState";
 import { useAuthState } from "@/lib/auth-state";
 import { authSearch, rememberReturnIntent } from "@/lib/return-intent";
@@ -88,17 +88,17 @@ function LeagueCodePage() {
 
   if (state === "loading") {
     return (
-      <PublicShell>
+      <LeagueShell>
         <div className="max-w-md mx-auto px-5 py-12">
           <SkeletonList rows={1} height="h-64" />
         </div>
-      </PublicShell>
+      </LeagueShell>
     );
   }
 
   if (state !== "ready" || !preview) {
     return (
-      <PublicShell>
+      <LeagueShell>
         <div className="max-w-md mx-auto px-5 py-12">
           {state === "error" ? (
             <EmptyState
@@ -124,7 +124,8 @@ function LeagueCodePage() {
               body="Check the code with your host. Codes look like LG-7KQ2-XMP4, and an old code stops working when the host makes a new one."
             >
               <Link
-                to="/leagues"
+                to="/arena"
+                search={{ tab: "leagues" }}
                 className="bg-volt text-background font-display text-lg px-6 py-3 skew-cta"
               >
                 TRY ANOTHER CODE
@@ -132,7 +133,7 @@ function LeagueCodePage() {
             </EmptyState>
           )}
         </div>
-      </PublicShell>
+      </LeagueShell>
     );
   }
 
@@ -153,7 +154,7 @@ function LeagueCodePage() {
   const live = preview.live_pin;
 
   return (
-    <PublicShell>
+    <LeagueShell>
       <div className="max-w-md mx-auto px-5 py-10 space-y-6">
         <article className="relative overflow-hidden border-2 border-volt bg-card">
           {preview.cover_image_url && (
@@ -253,6 +254,6 @@ function LeagueCodePage() {
           </div>
         </article>
       </div>
-    </PublicShell>
+    </LeagueShell>
   );
 }

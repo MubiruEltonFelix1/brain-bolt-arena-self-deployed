@@ -74,6 +74,9 @@ test.describe.serial("individual league season", () => {
   test("a player joins a private league with its code from the hub", async ({ page }) => {
     const typed = `lg-${seed.privateCode.slice(0, 4)}-${seed.privateCode.slice(4)}`.toLowerCase();
     await page.goto("/leagues");
+    await expect(page).toHaveURL(/\/arena\?tab=leagues$/);
+    const tabs = page.getByRole("navigation", { name: "Arena sections" });
+    await expect(tabs.locator('a[aria-current="page"]')).toHaveText(["Leagues"]);
     await page.getByLabel("League code").fill(typed);
     await page.getByRole("button", { name: /find league/i }).click();
     await expect(page).toHaveURL(new RegExp(`/leagues/join/${seed.privateCode}$`));

@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { PublicShell } from "@/components/public-shell";
+import { LeagueShell } from "@/components/arena/ArenaTabs";
 import { EmptyState, SkeletonList } from "@/components/EmptyState";
 import { StandingsTable } from "@/components/league/standings-table";
 import { LeaguePodium } from "@/components/league/league-podium";
@@ -149,17 +149,17 @@ function LeaguePage() {
 
   if (state === "loading") {
     return (
-      <PublicShell path={`/leagues/${id}`}>
+      <LeagueShell path={`/leagues/${id}`}>
         <div className="max-w-2xl mx-auto px-5 py-10">
           <SkeletonList rows={3} height="h-28" />
         </div>
-      </PublicShell>
+      </LeagueShell>
     );
   }
 
   if (state === "missing" || state === "error" || !league) {
     return (
-      <PublicShell path={`/leagues/${id}`}>
+      <LeagueShell path={`/leagues/${id}`}>
         <div className="max-w-2xl mx-auto px-5 py-12">
           {state === "error" ? (
             <EmptyState
@@ -185,7 +185,8 @@ function LeaguePage() {
               body="It may be private or no longer running. If your host gave you a league code, enter it on the leagues page."
             >
               <Link
-                to="/leagues"
+                to="/arena"
+                search={{ tab: "leagues" }}
                 className="bg-volt text-background font-display text-lg px-6 py-3 skew-cta"
               >
                 GO TO LEAGUES
@@ -193,7 +194,7 @@ function LeaguePage() {
             </EmptyState>
           )}
         </div>
-      </PublicShell>
+      </LeagueShell>
     );
   }
 
@@ -216,10 +217,11 @@ function LeaguePage() {
     "min-h-11 px-2 font-mono text-[11px] uppercase text-foreground/50 hover:text-pink-shock disabled:opacity-50";
 
   return (
-    <PublicShell path={`/leagues/${id}`}>
-      <div className="max-w-2xl mx-auto px-5 py-8 space-y-8">
+    <LeagueShell path={`/leagues/${id}`}>
+      <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
         <Link
-          to="/leagues"
+          to="/arena"
+          search={{ tab: "leagues" }}
           className="inline-flex min-h-11 items-center font-mono text-xs uppercase text-foreground/60 hover:text-volt"
         >
           ← Leagues
@@ -229,11 +231,11 @@ function LeaguePage() {
           <img
             src={league.cover_image_url}
             alt=""
-            className="w-full max-h-48 object-cover border border-border"
+            className="w-full max-h-60 rounded-3xl object-cover"
           />
         )}
 
-        <header className="space-y-2">
+        <header className="rounded-3xl p-6 sm:p-8 bg-linear-to-br from-indigo-950 to-[#082a38] space-y-3">
           <p className="font-mono text-[10px] uppercase tracking-widest text-volt">
             {LEAGUE_STATUS_LABEL[status]} · {league.visibility === "private" ? "Private" : "Public"}
             {dateLabel && ` · ${dateLabel}`}
@@ -253,7 +255,7 @@ function LeaguePage() {
         <section
           aria-label="Your place in this league"
           aria-live="polite"
-          className="bg-card border border-border p-5 space-y-3"
+          className="rounded-2xl bg-card border border-border p-5 space-y-3"
         >
           {league.live_pin && action !== "owner" && (
             <>
@@ -332,7 +334,7 @@ function LeaguePage() {
           {action === "code-required" && (
             <p className="text-sm text-foreground/70">
               This league is private. Ask the host for the league code, then enter it on the{" "}
-              <Link to="/leagues" className="text-volt underline">
+              <Link to="/arena" search={{ tab: "leagues" }} className="text-volt underline">
                 leagues page
               </Link>
               .
@@ -370,6 +372,6 @@ function LeaguePage() {
 
         <MatchdayList matchdays={matchdays} />
       </div>
-    </PublicShell>
+    </LeagueShell>
   );
 }

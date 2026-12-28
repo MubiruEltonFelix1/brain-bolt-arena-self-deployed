@@ -1,10 +1,12 @@
+import { ArenaTabs } from "@/components/arena/ArenaTabs";
+import { LeagueHub } from "@/components/league/LeagueHub";
 import { supabase } from "@/integrations/supabase/client";
 import { Creators, LiveNow, Personalize, Shelves, Trending } from "@/components/arena/Hub";
 import { discovery, collections } from "@/lib/arena-hub";
 import { catalogueSearch } from "@/lib/arena-discovery";
 import { DailyBolt } from "@/components/arena/DailyBolt";
 import { Spotlight } from "@/components/arena/Spotlight";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { SiteNav } from "@/components/site-nav";
 import { useQuery } from "@tanstack/react-query";
@@ -37,11 +39,12 @@ export const Route = createFileRoute("/arena/")({
     topic?: string;
     creator?: string;
     collection?: string;
-    tab?: "live" | "saved" | "creators" | "collections";
+    tab?: "leagues" | "live" | "saved" | "creators" | "collections";
   } => {
     if (typeof input.creator === "string" && input.creator) return { creator: input.creator };
     if (typeof input.collection === "string" && input.collection)
       return { collection: input.collection };
+    if (input.tab === "leagues") return { tab: "leagues" };
     if (input.tab === "creators" || input.tab === "collections") return { tab: input.tab };
     if (typeof input.topic === "string" && input.topic.trim())
       return { topic: topicKey(input.topic) };
@@ -81,8 +84,6 @@ type JoinGameValues = z.infer<typeof joinGameSchema>;
 /* Hero / shell                                                       */
 /* ------------------------------------------------------------------ */
 
-const tabStyle =
-  "inline-flex justify-center items-center min-h-11 border-b-2 border-transparent hover:text-volt aria-[current=page]:border-volt aria-[current=page]:text-volt";
 function Arena() {
   const { user } = useAuthUser();
   const owner = user?.id ?? "guest";
@@ -110,7 +111,7 @@ function ArenaPage() {
     queryKey: ["arena", "personal-bests", user?.id ?? "anon"],
     queryFn: () =>
       user ? fetchPersonalBests(user.id) : Promise.resolve(new Map<string, number>()),
-    enabled: !!user,
+    enabled: !!user && tab !== "leagues",
   });
   const personalBests = bests.data ?? new Map<string, number>();
 
@@ -122,7 +123,7 @@ function ArenaPage() {
 
   const directory = useQuery({
     queryKey: ["arena", "directory"],
-    enabled: tab !== "live",
+    enabled: tab !== "live" && tab !== "leagues",
     staleTime: 60000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("arena_discovery");
@@ -152,7 +153,7 @@ function ArenaPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteNav />
+      <SiteNav signInPath={tab === "leagues" ? "/leagues" : undefined} />
 
       <main className="max-w-[1400px] mx-auto px-4 sm:px-8 pt-6 pb-24 space-y-8">
         <header className="flex flex-wrap items-center gap-4">
@@ -170,63 +171,23 @@ function ArenaPage() {
             </button>
           )}
         </header>
-        <nav
-          aria-label="Arena sections"
-          className="grid grid-cols-4 text-center md:flex md:gap-x-5 border-b border-border text-xs sm:text-sm font-semibold text-foreground/70"
-        >
-          {(
-            [
-              { name: "Discover", search: {}, active: discover },
-              {
-                name: "Collections",
-                search: { tab: "collections" },
-                active: tab === "collections" || !!collection,
-              },
-              {
-                name: "Creators",
-                search: { tab: "creators" },
-                active: tab === "creators" || !!creator,
-              },
-              { name: "Live Games", search: { tab: "live" }, active: tab === "live" },
-            ] as const
-          ).map((t) => (
-            <Link
-              key={t.name}
-              to="/arena"
-              search={t.search}
-              aria-current={t.active ? "page" : undefined}
-              className={tabStyle}
-              onClick={() => {
-                setSearchOpen(false);
-                setFilters({});
-                setQuery("");
-              }}
-            >
-              {t.name}
-            </Link>
-          ))}
-          <Link to="/bolt/$room" params={{ room: "play" }} className={tabStyle + " text-volt"}>
-            <span className="hidden md:inline">BrainBolt&nbsp;</span>Play
-          </Link>
-          <Link to="/leagues" className={tabStyle}>
-            Leagues
-          </Link>
-          <Link to="/training" className={tabStyle}>
-            Training
-          </Link>
-          <Link
-            to="/arena"
-            search={{ tab: "saved" }}
-            aria-current={tab === "saved" ? "page" : undefined}
-            className={tabStyle}
-          >
-            Saved
-          </Link>
-        </nav>
+        <ArenaTabs
+          tab={tab}
+          collection={collection}
+          creator={creator}
+          discover={discover}
+          onNavigate={() => {
+            setSearchOpen(false);
+            setFilters({});
+            setQuery("");
+          }}
+        />
         {platform.data && !platform.data.arena_open && (
           <ClosedBanner message={platform.data.arena_closed_message} />
         )}
-        {tab === "live" ? (
+        {tab === "leagues" ? (
+          <LeagueHub />
+        ) : tab === "live" ? (
           <>
             <LiveNow />
             <section className="bg-linear-to-br from-indigo-950 to-card p-5 sm:p-10 rounded-2xl space-y-4">
@@ -367,7 +328,7 @@ function ArenaPage() {
     const catalogue = useQuery({
       queryKey: ["arena", "catalogue"],
       queryFn: () => fetchArenaList(),
-      enabled: tab !== "live",
+      enabled: tab !== "live" && tab !== "leagues",
       staleTime: 60000,
     });
     return {
