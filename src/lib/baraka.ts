@@ -92,12 +92,13 @@ export const question = z
 export type Question = z.infer<typeof question>;
 export type Edition = { questions: Question[]; version: number };
 export type Run = {
+  maximum?: number;
   total: number;
   version: number;
   badge: number | null;
   run: string;
   index: number;
-  question: Omit<Question, "key" | "fact" | "source">;
+  question: Omit<Question, "key" | "fact" | "source"> & { image?: string; points?: number };
   remaining: number;
   score: number;
   reveal: null | { win: boolean; expired: boolean; key: string[]; fact: string; source: number };

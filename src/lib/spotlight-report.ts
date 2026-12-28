@@ -12,6 +12,7 @@ type Totals = {
 export type Report = {
   version: number;
   size: number;
+  maximum?: number;
   history: { started: number; finished: number; highest: number | null } | null;
   totals: Totals | null;
   daily: { day: string; plays: number; completed: number }[];
@@ -51,7 +52,7 @@ export function timeline(e: Report, today: string, days: number) {
     return byDay.get(day) ?? { day, plays: 0, completed: 0 };
   });
 }
-export function reportCsv(data: Reports, days: number) {
+export function reportCsv(data: Reports, days: number, name = "Joshua Baraka") {
   const lines: string[] = [];
   function row(...values: (string | number | null)[]) {
     lines.push(
@@ -64,7 +65,7 @@ export function reportCsv(data: Reports, days: number) {
         .join(","),
     );
   }
-  row("Joshua Baraka", "Days", days, "Through (EAT)", data.today);
+  row(name, "Days", days, "Through (EAT)", data.today);
   row(
     "Edition",
     "Questions",

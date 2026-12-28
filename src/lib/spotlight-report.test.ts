@@ -42,3 +42,13 @@ test("CSV protects spreadsheet cells, quotes prompts and includes the edition", 
   expect(csv).toContain(`"1","3","'=SUM(1,""2"")"`);
   expect(csv).toContain('"33.3%"');
 });
+
+test("Rewind CSV names the right campaign", () => {
+  const csv = reportCsv(
+    { today: "2026-12-31", editions: [{ ...empty, maximum: 16 }] },
+    30,
+    "2026 Rewind",
+  );
+  expect(csv).toContain("2026 Rewind");
+  expect(csv).not.toContain("Joshua Baraka");
+});

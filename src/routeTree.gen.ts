@@ -22,6 +22,7 @@ import { Route as HostingRouteImport } from './routes/hosting'
 import { Route as LeaguesRouteImport } from './routes/leagues'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RequestHostingRouteImport } from './routes/request-hosting'
+import { Route as RewindRouteImport } from './routes/rewind'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TrainingRouteImport } from './routes/training'
@@ -107,6 +108,11 @@ const ProfileRoute = ProfileRouteImport.update({
 const RequestHostingRoute = RequestHostingRouteImport.update({
   id: '/request-hosting',
   path: '/request-hosting',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RewindRoute = RewindRouteImport.update({
+  id: '/rewind',
+  path: '/rewind',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -229,6 +235,7 @@ export interface FileRoutesByFullPath {
   '/leagues': typeof LeaguesRouteWithChildren
   '/profile': typeof ProfileRoute
   '/request-hosting': typeof RequestHostingRoute
+  '/rewind': typeof RewindRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/training': typeof TrainingRoute
@@ -263,6 +270,7 @@ export interface FileRoutesByTo {
   '/hosting': typeof HostingRoute
   '/profile': typeof ProfileRoute
   '/request-hosting': typeof RequestHostingRoute
+  '/rewind': typeof RewindRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/training': typeof TrainingRoute
@@ -299,6 +307,7 @@ export interface FileRoutesById {
   '/leagues': typeof LeaguesRouteWithChildren
   '/profile': typeof ProfileRoute
   '/request-hosting': typeof RequestHostingRoute
+  '/rewind': typeof RewindRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/training': typeof TrainingRoute
@@ -337,6 +346,7 @@ export interface FileRouteTypes {
     | '/leagues'
     | '/profile'
     | '/request-hosting'
+    | '/rewind'
     | '/settings'
     | '/sitemap.xml'
     | '/training'
@@ -371,6 +381,7 @@ export interface FileRouteTypes {
     | '/hosting'
     | '/profile'
     | '/request-hosting'
+    | '/rewind'
     | '/settings'
     | '/sitemap.xml'
     | '/training'
@@ -406,6 +417,7 @@ export interface FileRouteTypes {
     | '/leagues'
     | '/profile'
     | '/request-hosting'
+    | '/rewind'
     | '/settings'
     | '/sitemap.xml'
     | '/training'
@@ -443,6 +455,7 @@ export interface RootRouteChildren {
   LeaguesRoute: typeof LeaguesRouteWithChildren
   ProfileRoute: typeof ProfileRoute
   RequestHostingRoute: typeof RequestHostingRoute
+  RewindRoute: typeof RewindRoute
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TrainingRoute: typeof TrainingRoute
@@ -548,6 +561,13 @@ declare module '@tanstack/react-router' {
       path: '/request-hosting'
       fullPath: '/request-hosting'
       preLoaderRoute: typeof RequestHostingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rewind': {
+      id: '/rewind'
+      path: '/rewind'
+      fullPath: '/rewind'
+      preLoaderRoute: typeof RewindRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -768,6 +788,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaguesRoute: LeaguesRouteWithChildren,
   ProfileRoute: ProfileRoute,
   RequestHostingRoute: RequestHostingRoute,
+  RewindRoute: RewindRoute,
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TrainingRoute: TrainingRoute,

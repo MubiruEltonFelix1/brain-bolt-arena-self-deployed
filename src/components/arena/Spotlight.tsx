@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { playBaraka } from "@/lib/api/baraka.functions";
 import { useBarakaTotal } from "@/hooks/use-baraka-total";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -19,7 +21,27 @@ export function Spotlight({
   const [hover, setHover] = useState(false);
   const touch = useRef<number | null>(null);
   const total = useBarakaTotal();
-  const items = [{ ...feature, question_count: total }, ...quizzes.slice(0, 7)];
+  const rewind = useQuery({
+    queryKey: ["rewind", "published-count"],
+    queryFn: async () => (await playBaraka({ data: { action: "board", rewind: true } })).total,
+    staleTime: 30000,
+    retry: false,
+  }).data;
+  const items = [
+    ...(rewind
+      ? [
+          {
+            id: "rewind",
+            title: "2026 Rewind: Were you even online?",
+            arena_category: "Year in review",
+            difficulty: "Timed challenge",
+            question_count: rewind,
+          },
+        ]
+      : []),
+    { ...feature, question_count: total },
+    ...quizzes.slice(0, 7),
+  ];
   const count = items.length;
   const current = index < count ? index : 0;
   const item = items[current];
@@ -64,18 +86,28 @@ export function Spotlight({
       <img
         key={item.id}
         className="absolute right-0 top-0 w-full h-[57%] md:w-[65%] md:h-full object-cover motion-safe:animate-fade-in"
-        style={current === 0 ? { objectPosition: "center 24%" } : undefined}
-        src={current === 0 ? poster : cover(item.id, item.title, item.arena_category ?? "")}
+        style={item.id === "baraka" ? { objectPosition: "center 24%" } : undefined}
+        src={
+          item.id === "rewind"
+            ? "/rewind.webp"
+            : item.id === "baraka"
+              ? poster
+              : cover(item.id, item.title, item.arena_category ?? "")
+        }
         alt=""
       />
       <div className="absolute inset-0 bg-[linear-gradient(0deg,#071423_45%,transparent_86%)] md:bg-[linear-gradient(90deg,#071423_37%,transparent_90%),linear-gradient(0deg,#071423,transparent_25%)]" />
       <div className="absolute right-2 top-2 size-14 z-10">
-        {current !== 0 && <SaveQuiz id={item.id} title={item.title} />}
+        {item.id !== "baraka" && item.id !== "rewind" && (
+          <SaveQuiz id={item.id} title={item.title} />
+        )}
       </div>
       <Link
-        {...(current === 0
-          ? { to: "/baraka" as const }
-          : { to: "/arena/$quizId" as const, params: { quizId: item.id } })}
+        {...(item.id === "rewind"
+          ? { to: "/rewind" as const }
+          : item.id === "baraka"
+            ? { to: "/baraka" as const }
+            : { to: "/arena/$quizId" as const, params: { quizId: item.id } })}
         className="relative flex flex-col justify-end min-h-[370px] pt-36 md:pt-10 md:min-h-[270px] px-5 md:px-9 pb-4 focus-visible:outline-inset focus-visible:outline-volt"
       >
         <div className="md:w-[55%]" aria-live={paused ? "polite" : "off"}>

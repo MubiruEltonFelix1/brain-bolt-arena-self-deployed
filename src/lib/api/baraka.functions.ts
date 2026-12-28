@@ -5,36 +5,41 @@ import { question, type Run, type Edition } from "@/lib/baraka";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-async function rpc(action: string, player_id: string, payload: unknown) {
+async function rpc(action: string, player_id: string, payload: unknown, rewind = false) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await (supabaseAdmin as SupabaseClient).rpc("baraka_game", {
-    action,
-    player_id,
-    payload,
-  });
+  const { data, error } = await (supabaseAdmin as SupabaseClient).rpc(
+    rewind ? "rewind_game" : "baraka_game",
+    {
+      action,
+      player_id,
+      payload,
+    },
+  );
   if (error || !data) throw new Error("Challenge unavailable");
   return data;
 }
 const move = { run: z.string().uuid(), index: z.number().int().min(0).max(59) };
 export const playBaraka = createServerFn({ method: "POST" })
   .validator(
-    z.discriminatedUnion("action", [
-      z.object({ action: z.literal("board") }),
-      z.object({ action: z.literal("start") }),
-      z.object({ action: z.literal("next"), ...move }),
-      z.object({
-        action: z.literal("answer"),
-        ...move,
-        picks: z.array(z.string().trim().max(100)).max(6),
-      }),
-    ]),
+    z
+      .discriminatedUnion("action", [
+        z.object({ action: z.literal("board") }),
+        z.object({ action: z.literal("start") }),
+        z.object({ action: z.literal("next"), ...move }),
+        z.object({
+          action: z.literal("answer"),
+          ...move,
+          picks: z.array(z.string().trim().max(100)).max(6),
+        }),
+      ])
+      .and(z.object({ rewind: z.boolean().optional() })),
   )
   .handler(async ({ data }): Promise<Run> => {
-    let id = getCookie("baraka_fan");
+    let id = getCookie(data.rewind ? "rewind_player" : "baraka_fan");
     if (!id || !z.string().uuid().safeParse(id).success) {
       id = crypto.randomUUID();
-      if (data.action === "board") return rpc(data.action, id, data);
-      setCookie("baraka_fan", id, {
+      if (data.action === "board") return rpc(data.action, id, data, data.rewind);
+      setCookie(data.rewind ? "rewind_player" : "baraka_fan", id, {
         httpOnly: true,
         path: "/",
         sameSite: "lax",
@@ -43,7 +48,7 @@ export const playBaraka = createServerFn({ method: "POST" })
       });
     }
     if (data.action === "answer" && data.picks.some((v) => !v)) throw new Error("Empty answer");
-    return rpc(data.action, id, data);
+    return rpc(data.action, id, data, data.rewind);
   });
 export const editBaraka = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -60,17 +65,21 @@ export const trackFanPass = createServerFn({ method: "POST" })
   .validator(
     z.object({
       run: z.string().uuid(),
+      rewind: z.boolean().optional(),
       kind: z.enum(["x", "whatsapp", "download", "native"]),
     }),
   )
   .handler(async ({ data }) => {
-    const player = getCookie("baraka_fan");
+    const player = getCookie(data.rewind ? "rewind_player" : "baraka_fan");
     if (!player) return;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await (supabaseAdmin as SupabaseClient).rpc("baraka_engagement", {
-      p_run: data.run,
-      p_player: player,
-      p_kind: data.kind,
-    });
+    const { error } = await (supabaseAdmin as SupabaseClient).rpc(
+      data.rewind ? "rewind_engagement" : "baraka_engagement",
+      {
+        p_run: data.run,
+        p_player: player,
+        p_kind: data.kind,
+      },
+    );
     if (error) throw new Error("Fan pass tracking unavailable");
   });

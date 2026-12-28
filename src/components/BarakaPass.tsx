@@ -1,29 +1,43 @@
 import { trackFanPass } from "@/lib/api/baraka.functions";
 import { useState, useEffect } from "react";
 import { type Run, poster, title } from "@/lib/baraka";
+function cardTitle(r: Run) {
+  if (!r.maximum) return title(r.score, r.total);
+  const fraction = r.score / r.maximum;
+  return fraction === 1
+    ? "Human archive"
+    : fraction >= 0.8
+      ? "Headline hunter"
+      : fraction >= 0.5
+        ? "In the loop"
+        : "Offline in 2026";
+}
+const route = (r: Run) => (r.maximum ? "/rewind" : "/baraka");
 export function Board({ run: r }: { run: Run }) {
   return (
     <section className="rounded-3xl bg-[#081b2e] mt-5 p-5 md:p-8 border border-cyan-100/10">
       <h2 className="text-2xl font-bold text-cyan-200">
-        Fan leaderboard <span className="text-sm text-white/60">· Edition {r.version}</span>
+        {r.maximum ? "Rewind" : "Fan"} leaderboard{" "}
+        <span className="text-sm text-white/60">· Edition {r.version}</span>
       </h2>
       <p className="mt-2 mb-4 text-sm text-white/75">
         Top 10 · Best score per browser · Equal scores share a rank
       </p>
       {r.best != null && (
         <p className="bg-[#ffcd78] rounded-lg text-black font-bold p-3 mb-2">
-          Your best · Fan #{r.badge} · Rank {r.rank} · {r.best}/{r.total}
+          Your best · {r.maximum ? "Player" : "Fan"} #{r.badge} · Rank {r.rank} · {r.best}/
+          {r.maximum ?? r.total}
         </p>
       )}
-      {!r.board.length && <p>Be the first fan to finish this edition.</p>}
+      {!r.board.length && <p>Be the first to finish this edition.</p>}
       {r.board.map((row) => (
         <div key={row.badge} className="flex items-center gap-5 py-3 border-b border-white/10">
           <strong className={row.rank <= 3 ? "text-[#ffcd78]" : "text-white/60"}>
             #{row.rank}
           </strong>{" "}
-          Fan #{row.badge} {r.badge === row.badge && "· You"}
+          {r.maximum ? "Player" : "Fan"} #{row.badge} {r.badge === row.badge && "· You"}
           <strong className="ml-auto">
-            {row.best}/{r.total}
+            {row.best}/{r.maximum ?? r.total}
           </strong>
         </div>
       ))}
@@ -36,9 +50,10 @@ async function draw(r: Run) {
   c.height = 1350;
   const g = c.getContext("2d")!;
   const im = new Image();
-  im.src = poster;
+  im.src = r.maximum ? "/rewind.webp" : poster;
   await Promise.all([im.decode(), document.fonts.ready]);
-  g.drawImage(im, 0, -80, 1200, 1500);
+  if (r.maximum) g.drawImage(im, 0, -240, 1200, 1200);
+  else g.drawImage(im, 0, -80, 1200, 1500);
   const grad = g.createLinearGradient(0, 0, 0, 1350);
   for (const [pos, color] of [
     [0, "#02142599"],
@@ -49,17 +64,24 @@ async function draw(r: Run) {
     grad.addColorStop(pos, color);
   g.fillStyle = grad;
   g.fillRect(0, 0, 1200, 1350);
-  const gold = "#ffcd78",
-    ice = "#83eaff";
+  const gold = r.maximum ? "#fff21c" : "#ffcd78",
+    ice = r.maximum ? "#fff21c" : "#83eaff";
   function label(t: string, x: number, y: number, size: number, color = "white", limit = 1060) {
     g.fillStyle = color;
     g.font = "900 " + size + "px Arial, sans-serif";
     g.fillText(t, x, y, limit);
   }
   label("BRAINBOLT   /   SPOTLIGHT", 68, 90, 32);
-  label("FAN PASS   •   " + String(r.badge).padStart(5, "0"), 820, 90, 30, gold, 320);
-  label("JOSHUA BARAKA", 68, 650, 46, gold);
-  label(title(r.score, r.total).toUpperCase(), 64, 760, 97, ice);
+  label(
+    (r.maximum ? "REPLAY   •   " : "FAN PASS   •   ") + String(r.badge).padStart(5, "0"),
+    820,
+    90,
+    30,
+    gold,
+    320,
+  );
+  label(r.maximum ? "2026 REWIND" : "JOSHUA BARAKA", 68, 650, 46, gold);
+  label(cardTitle(r).toUpperCase(), 64, 760, 97, ice);
   g.strokeStyle = "#ffffff77";
   g.lineWidth = 3;
   g.setLineDash([10, 12]);
@@ -68,13 +90,22 @@ async function draw(r: Run) {
   g.lineTo(1130, 823);
   g.stroke();
   label(String(r.score), 60, 1040, 196);
-  label("/ " + r.total, 330, 1035, 66, ice);
-  label(r.percent === null ? "FIRST FAN" : r.percent + "%", 615, 1038, 148, gold, 510);
-  label("CORRECT", 70, 1105, 32);
-  label(r.percent === null ? "TO FINISH" : "OF OTHER FANS BEATEN", 620, 1105, 31);
+  label("/ " + (r.maximum ?? r.total), 330, 1035, 66, ice);
+  label(r.percent === null ? "FIRST" : r.percent + "%", 615, 1038, 148, gold, 510);
+  label(r.maximum ? "POINTS" : "CORRECT", 70, 1105, 32);
+  label(
+    r.percent === null ? "TO FINISH" : r.maximum ? "OF PLAYERS BEATEN" : "OF OTHER FANS BEATEN",
+    620,
+    1105,
+    31,
+  );
   label("EDITION " + r.version + "    /    CAN YOU BEAT ME?", 70, 1260, 34, ice);
   label(
-    location.hostname === "127.0.0.1" ? "BRAINBOLT   /   FAN QUIZ" : location.host + "/baraka",
+    location.hostname === "127.0.0.1"
+      ? r.maximum
+        ? "BRAINBOLT   /   REWIND"
+        : "BRAINBOLT   /   FAN QUIZ"
+      : location.host + route(r),
     725,
     1260,
     29,
@@ -88,8 +119,8 @@ export function FanPass({ run: r }: { run: Run }) {
     [error, warn] = useState("");
   const comparison =
     r.percent === null
-      ? "First fan to finish this edition!"
-      : "I beat " + r.percent + "% of other fans!";
+      ? "First to finish this edition!"
+      : "I beat " + r.percent + "% of other players!";
   useEffect(() => {
     draw(r)
       .then(set)
@@ -99,21 +130,25 @@ export function FanPass({ run: r }: { run: Run }) {
     "I scored " +
       r.score +
       "/" +
-      r.total +
-      " on the Joshua Baraka fan challenge. " +
-      title(r.score, r.total) +
+      (r.maximum ?? r.total) +
+      (r.maximum ? " on 2026 Rewind. " : " on the Joshua Baraka fan challenge. ") +
+      cardTitle(r) +
       "! " +
       comparison +
       " Can you beat me? " +
       location.origin +
-      "/baraka",
+      route(r),
   );
   function track(kind: "x" | "whatsapp" | "native" | "download") {
-    void trackFanPass({ data: { kind, run: r.run } }).catch(() => {});
+    void trackFanPass({ data: { kind, rewind: !!r.maximum, run: r.run } }).catch(() => {});
   }
   async function send() {
     try {
-      const file = new File([await (await fetch(url)).blob()], "baraka.png", { type: "image/png" });
+      const file = new File(
+        [await (await fetch(url)).blob()],
+        r.maximum ? "2026-rewind.png" : "baraka.png",
+        { type: "image/png" },
+      );
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], text: decodeURIComponent(share) });
         return track("native");
@@ -133,13 +168,13 @@ export function FanPass({ run: r }: { run: Run }) {
         <img
           className="mx-auto rounded-2xl border border-white/20 w-full max-w-sm"
           src={url}
-          alt={title(r.score, r.total) + " · " + r.score + "/" + r.total + " · " + comparison}
+          alt={cardTitle(r) + " · " + r.score + "/" + (r.maximum ?? r.total) + " · " + comparison}
         />
       )}
       <p>
         {comparison}{" "}
         {r.others > 0 &&
-          "Compared with " + r.others + " other fans’ best scores. Ties don’t count."}
+          "Compared with " + r.others + " other players’ best scores. Ties don’t count."}
       </p>
       {error && <p role="alert">{error}</p>}
       <div className="grid grid-cols-2 gap-2 text-center text-sm font-bold">
@@ -149,7 +184,7 @@ export function FanPass({ run: r }: { run: Run }) {
           className="col-span-2 py-3 bg-cyan-200 rounded-xl text-black"
           onClick={send}
         >
-          Share or save fan pass
+          Share or save {r.maximum ? "scorecard" : "fan pass"}
         </button>
         {[
           ["Post on X", "https://twitter.com/intent/tweet?text="],

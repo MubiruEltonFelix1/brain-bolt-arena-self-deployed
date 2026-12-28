@@ -17,17 +17,38 @@ import {
 } from "./ui";
 
 export function SpotlightAnalytics() {
+  const [rewind, choose] = useState(false);
+  return (
+    <>
+      <div className="flex gap-2 mb-5">
+        {["Joshua Baraka", "2026 Rewind"].map((name, i) => (
+          <button
+            key={name}
+            aria-pressed={rewind === !!i}
+            onClick={() => choose(!!i)}
+            className="rounded-full border px-4 py-2 font-bold aria-pressed:bg-volt aria-pressed:text-black"
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <Campaign key={String(rewind)} rewind={rewind} />
+    </>
+  );
+}
+function Campaign({ rewind }: { rewind: boolean }) {
+  const name = rewind ? "2026 Rewind" : "Joshua Baraka";
   const { user } = useAuthUser();
   const [days, period] = useState(30),
     [version, select] = useState(0);
   const stats = useQuery({
-    queryKey: ["admin-spotlight", user?.id, days],
+    queryKey: ["admin-spotlight", user?.id, rewind, days],
     enabled: !!user,
     gcTime: 0,
     retry: false,
     queryFn: async () => {
       const { data, error } = await supabase.rpc(
-        "admin_spotlight_stats" as never,
+        (rewind ? "admin_rewind_stats" : "admin_spotlight_stats") as never,
         { p_days: days } as never,
       );
       if (error || !data) throw new Error("Report unavailable");
@@ -54,9 +75,9 @@ export function SpotlightAnalytics() {
   function download() {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(
-      new Blob(["\uFEFF", reportCsv(data!, days)], { type: "text/csv;charset=utf-8" }),
+      new Blob(["\uFEFF", reportCsv(data!, days, name)], { type: "text/csv;charset=utf-8" }),
     );
-    link.download = "baraka-" + days + "days-" + data!.today + ".csv";
+    link.download = (rewind ? "rewind-" : "baraka-") + days + "days-" + data!.today + ".csv";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 2000);
   }
@@ -82,12 +103,13 @@ export function SpotlightAnalytics() {
         </button>
       </Toolbar>
       <div className="flex flex-wrap gap-4 items-center rounded-2xl border border-white/10 bg-gradient-to-r from-cyan-950 to-card p-4">
-        <img src={poster} alt="" className="w-16 rounded-xl" />
+        <img src={rewind ? "/rewind.webp" : poster} alt="" className="w-16 rounded-xl" />
         <div className="flex-1 min-w-44">
-          <h2 className="text-xl font-bold">Joshua Baraka</h2>
+          <h2 className="text-xl font-bold">{name}</h2>
           <p className="text-sm text-white/75">
             All time · {e.history?.started ?? 0} browsers started · {e.history?.finished ?? 0}{" "}
-            finished · Best {e.history?.highest == null ? "—" : e.history.highest + "/" + e.size}
+            finished · Best{" "}
+            {e.history?.highest == null ? "—" : e.history.highest + "/" + (e.maximum ?? e.size)}
           </p>
         </div>
         <select
@@ -123,7 +145,7 @@ export function SpotlightAnalytics() {
         />
         <StatCard
           label="Average score"
-          value={t.average == null ? "—" : t.average + "/" + e.size}
+          value={t.average == null ? "—" : t.average + "/" + (e.maximum ?? e.size)}
           hint="Completed plays"
         />
         <StatCard
@@ -170,7 +192,7 @@ export function SpotlightAnalytics() {
             {e.scores.map((s) => (
               <div className="flex gap-3 items-center text-sm" key={s.score}>
                 <span className="w-12">
-                  {s.score}/{e.size}
+                  {s.score}/{e.maximum ?? e.size}
                 </span>
                 <div className="flex-1">
                   <div
@@ -184,7 +206,10 @@ export function SpotlightAnalytics() {
           </div>
         </Panel>
       </div>
-      <Panel title="Fan pass activity" eyebrow="Button clicks do not confirm posts">
+      <Panel
+        title={rewind ? "Scorecard activity" : "Fan pass activity"}
+        eyebrow="Button clicks do not confirm posts"
+      >
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
           {[
             ["X clicks", t.x],
@@ -260,8 +285,12 @@ export function SpotlightAnalytics() {
                   <td>{a.plays}</td>
                   <td>{a.fans}</td>
                   <td>{rate(a.completed, a.plays)}</td>
-                  <td>{a.average == null ? "—" : a.average + "/" + x.size}</td>
-                  <td>{x.history?.highest == null ? "—" : x.history.highest + "/" + x.size}</td>
+                  <td>{a.average == null ? "—" : a.average + "/" + (x.maximum ?? x.size)}</td>
+                  <td>
+                    {x.history?.highest == null
+                      ? "—"
+                      : x.history.highest + "/" + (x.maximum ?? x.size)}
+                  </td>
                 </tr>
               );
             })}
