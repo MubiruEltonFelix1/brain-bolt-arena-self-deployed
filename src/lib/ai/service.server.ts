@@ -1,3 +1,5 @@
+import { runCoach } from "./companion.server";
+import type { CoachInput } from "./companion";
 // Brain Bolt AI service.
 //
 // Single entry point for AI-powered question generation. Server-only (.server.ts).
@@ -56,6 +58,9 @@ export type AiServiceCallOptions = {
  * serverless bind env at request time).
  */
 export class BrainBoltAiService {
+  coach(db: SupabaseClient, userId: string, input: CoachInput) {
+    return runCoach(db, userId, this.provider, input);
+  }
   private provider: import("@/lib/ai/types").AiProvider;
   private router: ModelRouter | null = null;
 

@@ -1,3 +1,5 @@
+import { BedrockCoach } from "./BedrockCoach";
+import { useAuthUser } from "@/hooks/use-auth-user";
 import { Link } from "@tanstack/react-router";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { ArrowRight, RefreshCw } from "lucide-react";
@@ -42,7 +44,17 @@ export function BoltCoach({
   played: string[];
   streak: number;
 }) {
-  const [goal, setGoal] = useState<Goal>("Practice");
+  const owner = useAuthUser().user?.id;
+  const memory = "bolt-goal:" + (owner ?? "guest");
+  const [goal, setGoal] = useState<Goal>(() => {
+    try {
+      const g = localStorage.getItem(memory);
+      if (g === "Explore" || g === "Quick game") return g;
+    } catch {
+      /* optional */
+    }
+    return "Practice";
+  });
   const [index, setIndex] = useState(0);
   const picks = coachPicks(items, rows, played, goal);
   const pick = picks[index % picks.length];
@@ -55,6 +67,11 @@ export function BoltCoach({
             key={g}
             onClick={() => {
               setGoal(g);
+              try {
+                localStorage.setItem(memory, g);
+              } catch {
+                /* optional */
+              }
               setIndex(0);
             }}
             aria-pressed={goal === g}
@@ -85,11 +102,22 @@ export function BoltCoach({
           </button>
         )}
       </div>
+      <BedrockCoach
+        key={goal + pick.q.id}
+        topic={pick.q.title}
+        summary={goal + " · " + streak + " day streak. " + pick.reason}
+      />
     </Bolt>
   );
 }
 
 export function AskBolt({ card }: { card: Card }) {
+  const { user } = useAuthUser();
+  if (user && !user.is_anonymous && !card.audio && !card.image)
+    return <BedrockCoach card={card} topic={card.question} />;
+  return <LocalBolt card={card} />;
+}
+function LocalBolt({ card }: { card: Card }) {
   const [ready, setReady] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
