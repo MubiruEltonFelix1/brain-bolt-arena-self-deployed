@@ -1,3 +1,4 @@
+import {DraftSlides} from "./DraftSlides";
 import { MobileIcon } from "@/components/MobileIcon";
 // Shared question-review interface used by both AI preparation paths:
 //
@@ -126,7 +127,7 @@ export function SharedQuestionReview({
       )}
 
       <div className="space-y-3 px-4 pb-4">
-        {questions.map((q, i) => {
+        <DraftSlides questions={questions.map((q,i)=>({...q,text:editedTexts[i]??q.text}))} excluded={excluded} locked={generating||regeneratingIdx!==null}>{(q,i)=>{
           const kept = !excluded.has(i);
           const accent = getQuestionType(q.type).accent;
           const src = sources?.get(i);
@@ -136,7 +137,7 @@ export function SharedQuestionReview({
           return (
             <div
               key={i}
-              className={`border rounded-sm p-4 mb-2 ${
+              className={`studio-question border rounded-2xl p-4 mb-2 ${
                 kept ? "bg-background/40 border-border" : "bg-background/20 border-border/40 opacity-70"
               }`}
             >
@@ -196,7 +197,7 @@ export function SharedQuestionReview({
                   value={editedTexts[i] ?? q.text}
                   onChange={(e) => handleEditText(i, e.target.value)}
                   rows={2}
-                  className="w-full bg-background border border-border p-3 font-sans text-sm focus:border-volt"
+                  className="w-full bg-background border border-border p-3 text-center text-xl font-bold focus:border-volt"
                 />
               </div>
 
@@ -207,8 +208,8 @@ export function SharedQuestionReview({
                   <label className="font-mono text-[10px] uppercase text-foreground/60 block mb-1">
                     Options
                   </label>
-                  {q.options.map((opt, oi) => (
-                    <label
+                  <div className="studio-answers grid sm:grid-cols-2 gap-3">{q.options.map((opt, oi) => (
+                    <div
                       key={oi}
                       className="flex items-center gap-2 text-xs border p-2 rounded bg-background cursor-default hover:border-volt/30"
                     >
@@ -222,8 +223,8 @@ export function SharedQuestionReview({
                       <span className={`text-foreground/70 ${"correctIndex" in q && q.correctIndex === oi ? "font-bold text-volt" : ""}`}>
                         {opt}
                       </span>
-                    </label>
-                  ))}
+                    </div>
+                  ))}</div>
                 </div>
               )}
 
@@ -359,7 +360,7 @@ export function SharedQuestionReview({
               </div>
             </div>
           );
-        })}
+        }}</DraftSlides>
       </div>
 
       {questions.length > 0 && (

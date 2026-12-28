@@ -5,6 +5,10 @@ import { coachInput, practiceSchema } from "./companion";
 import type { AiProvider } from "./types";
 
 function fixture(count: number, paused = false, output = '{"reply":"A tip"}') {
+  const entries = Array.from({ length: count }, (_, i) => ({
+    id: String(i),
+    created_at: new Date(Date.now() - (i + 1) * 30000).toISOString(),
+  }));
   const events: Record<string, unknown>[] = [];
   let calls = 0;
   const db = createClient("http://localhost:9999", "fixture", {
@@ -12,12 +16,12 @@ function fixture(count: number, paused = false, output = '{"reply":"A tip"}') {
     global: {
       fetch: (async (url, init) => {
         const req = new Request(url, init);
-        if (req.method === "HEAD")
-          return new Response(null, { headers: { "Content-Range": "*/" + count } });
+        if (req.method === "GET" && req.url.includes("ai.bolt_coach"))
+          return Response.json(entries);
         if (req.method === "GET") return Response.json([{ estimated_cost_usd: paused ? 1 : 0 }]);
         events.push(await req.json());
         if (req.method === "POST") {
-          count++;
+          entries.push({ id: "slot", created_at: new Date().toISOString() });
           return Response.json({ id: "slot" });
         }
         return new Response(null, { status: 204 });
@@ -76,4 +80,10 @@ test("practice validation rejects duplicates and invalid keys", () => {
   expect(
     coachInput.safeParse({ mode: "chat", topic: "Geography", message: "x".repeat(401) }).success,
   ).toBe(false);
+});
+test("cooldown rejects an immediate repeat before inference", async () => {
+  const f = fixture(0);
+  await f.run();
+  expect(await f.run()).toEqual({ error: "limit" });
+  expect(f.calls()).toBe(1);
 });
