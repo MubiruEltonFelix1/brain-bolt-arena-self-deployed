@@ -1,3 +1,5 @@
+import { ResultLinks } from "@/components/arena/DailyBolt";
+import { recordGuest } from "@/lib/daily";
 import { recordIssue } from "@/lib/runtime-health";
 import { trackResultEvent } from "@/lib/result-analytics";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -229,6 +231,7 @@ function ArenaPlay() {
       const { points, beaten, opponents } = data[0];
       if (ticket) {
         setScore(points);
+        recordGuest(quizId,points);
         writePersonalBest(quizId, points);
       }
       setComparison(
@@ -1223,6 +1226,7 @@ function Completion({
             className="overflow-hidden rounded-2xl"
           />
         )}
+        {gradeSettled && (gradeSaved || (claimToken && comparison)) && <ResultLinks id={detail.id} title={detail.title} score={score} />}
         {/* Exporting is the one place a preview number could become a durable
             record, so wait for the grade before enabling the buttons. */}
         <div className="grid grid-cols-2 gap-3">

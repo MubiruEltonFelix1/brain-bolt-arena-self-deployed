@@ -1,3 +1,4 @@
+import { DailyBolt } from "@/components/arena/DailyBolt";
 import { Spotlight } from "@/components/arena/Spotlight";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -231,6 +232,7 @@ function ArenaPage() {
         ) : (
           <>
             <Spotlight items={slides} bests={personalBests} />
+            <DailyBolt items={all} owner={user?.id} />
             {sections.catalogue.isError ? (
               <button onClick={() => void sections.catalogue.refetch()} className="text-volt">
                 Topics failed to load. Retry
