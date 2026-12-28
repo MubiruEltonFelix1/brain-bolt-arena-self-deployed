@@ -1,3 +1,4 @@
+import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmAction } from "@/components/league/confirm-action";
@@ -76,6 +77,25 @@ export function LeagueCodeCard({
         </p>
       </div>
 
+      {link && (
+        <div className="flex flex-wrap items-center gap-5">
+          <QRCodeSVG
+            title="Scan to join this league"
+            value={link}
+            size={156}
+            marginSize={4}
+            className="rounded-xl"
+          />
+          <a
+            className="font-semibold text-volt underline underline-offset-4"
+            href={"https://wa.me/?text=" + encodeURIComponent("Join my BrainBolt league " + link)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Share via WhatsApp
+          </a>
+        </div>
+      )}
       {failed ? (
         <p className="text-sm text-foreground/60">
           We couldn't load the code. Refresh the page to try again.
@@ -83,7 +103,7 @@ export function LeagueCodeCard({
       ) : (
         <p
           aria-live="polite"
-          className="font-display text-4xl sm:text-5xl italic tracking-[0.12em] text-volt select-all break-all"
+          className="font-display text-[6vw] sm:text-4xl italic tracking-wider text-volt select-all break-all"
         >
           {display ?? "LG-····-····"}
         </p>

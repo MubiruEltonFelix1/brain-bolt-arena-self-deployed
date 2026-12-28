@@ -1,3 +1,4 @@
+import { downloadTable } from "@/lib/leagues/export";
 import { useEffect, useState } from "react";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { SkeletonList } from "@/components/EmptyState";
@@ -19,12 +20,14 @@ export function StandingsTable({
   leagueId,
   scoring,
   viewerId,
+  downloadable = false,
   reloadKey = 0,
 }: {
   leagueId: string;
   scoring: Scoring;
   viewerId?: string | null;
   /** Bump to refetch, e.g. when a game in the league finishes. */
+  downloadable?: boolean;
   reloadKey?: number;
 }) {
   const [view, setView] = useState<View>("all");
@@ -66,6 +69,27 @@ export function StandingsTable({
         <h2 id="standings-heading" className="font-display text-2xl italic uppercase">
           Standings
         </h2>
+        {downloadable && rows?.length ? (
+          <button
+            className="min-h-11 font-bold text-volt"
+            onClick={() =>
+              downloadTable("standings-" + view, [
+                ["Rank", "Player", "Points", "Games", "Wins", "Podiums", "Score"],
+                ...rows.map((r) => [
+                  r.standing_position,
+                  r.display_name,
+                  r.league_points,
+                  r.competitions_played,
+                  r.wins,
+                  r.podiums,
+                  r.total_score,
+                ]),
+              ])
+            }
+          >
+            Export CSV
+          </button>
+        ) : null}
         <div
           role="group"
           aria-label="Standings view"

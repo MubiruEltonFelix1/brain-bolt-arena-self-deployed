@@ -67,7 +67,7 @@ export function SeasonCard({
 
       <p className="text-sm text-foreground/70">
         {league.archived_at
-          ? "This league is archived. Restore it below to make changes."
+          ? "This league is archived. Restore it in Settings to make changes."
           : HELP[effective]}
       </p>
 
@@ -117,7 +117,7 @@ export function SeasonCard({
               onConfirm={() =>
                 void moveTo("completed", "Season complete. The champion is crowned.")
               }
-              className={primary}
+              className={quiet}
             >
               End season
             </ConfirmAction>

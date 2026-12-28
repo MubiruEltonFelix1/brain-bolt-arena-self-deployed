@@ -51,7 +51,17 @@ const REFRESH_MS = 30_000;
 function ManageLeague() {
   const { id } = Route.useParams();
   const { user } = useAuthUser();
+  return <Workspace key={id + user?.id} id={id} user={user} />;
+}
+
+const sections = ["Overview", "Matchdays", "Players", "Standings", "Settings"] as const;
+function Workspace({ id, user }: { id: string; user: ReturnType<typeof useAuthUser>["user"] }) {
   const navigate = useNavigate();
+  const [section, select] = useState<(typeof sections)[number]>("Overview");
+  const [failed, setFailed] = useState(false);
+  const overview = section === "Overview";
+  const games = section === "Matchdays";
+
   const [league, setLeague] = useState<LeagueRow | null>(null);
   const [info, setInfo] = useState<LeaguePublic | null>(null);
   const [matchdays, setMatchdays] = useState<LeagueMatchday[]>([]);
@@ -61,30 +71,44 @@ function ManageLeague() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const load = useCallback(async () => {
+    if (!user) return;
     const { data: l, error } = await supabase
       .from("leagues")
       .select("*")
       .eq("id", id)
       .maybeSingle();
-    if (error) return toastError(error, { context: "load league" });
+    if (error) {
+      setFailed(true);
+      return;
+    }
     // Only the owner manages; everyone else sees the public page.
     if (!l || (user && (l as LeagueRow).owner_principal_id !== user.id)) {
       void navigate({ to: "/leagues/$id", params: { id }, replace: true });
       return;
     }
-    setLeague(l as LeagueRow);
-    const [pub, md, { data: lq }] = await Promise.all([
-      getLeaguePublic(id).catch(() => null),
-      getLeagueMatchdays(id).catch(() => [] as LeagueMatchday[]),
-      supabase
-        .from("league_quizzes")
-        .select("id,quiz_id,position,quiz:quizzes(id,title,archived_at)")
-        .eq("league_id", id)
-        .order("position"),
-    ]);
-    setInfo(pub);
-    setMatchdays(md);
-    setLeagueQuizzes((lq as unknown as LeagueQuiz[] | null) ?? []);
+    try {
+      const [pub, md, { data: lq, error: scheduleError }] = await Promise.all([
+        getLeaguePublic(id),
+        getLeagueMatchdays(id),
+        supabase
+          .from("league_quizzes")
+          .select("id,quiz_id,position,quiz:quizzes(id,title,archived_at)")
+          .eq("league_id", id)
+          .order("position"),
+      ]);
+      if (scheduleError) throw scheduleError;
+      if (!pub?.is_owner) {
+        void navigate({ to: "/leagues/$id", params: { id }, replace: true });
+        return;
+      }
+      setFailed(false);
+      setLeague(l as LeagueRow);
+      setInfo(pub);
+      setMatchdays(md);
+      setLeagueQuizzes((lq as unknown as LeagueQuiz[] | null) ?? []);
+    } catch {
+      setFailed(true);
+    }
   }, [id, user, navigate]);
 
   useEffect(() => {
@@ -147,9 +171,20 @@ function ManageLeague() {
     const { error } = await supabase.from("leagues").delete().eq("id", id);
     if (error) return toastError(error, { context: "delete league" });
     toast.success("League deleted");
-    void navigate({ to: "/leagues" });
+    void navigate({ to: "/arena", search: { tab: "leagues" } });
   }
 
+  if (failed)
+    return (
+      <HostShell title="League">
+        <div role="alert" className="max-w-xl mx-auto p-8">
+          Couldn’t refresh the league.{" "}
+          <button className="text-volt font-bold" onClick={refresh}>
+            Retry
+          </button>
+        </div>
+      </HostShell>
+    );
   if (!league) {
     return (
       <HostShell title="League">
@@ -170,134 +205,197 @@ function ManageLeague() {
 
   return (
     <HostShell title="Manage league">
-      <div className="max-w-3xl mx-auto px-5 py-8 space-y-8">
-        <Link
-          to="/leagues/$id"
-          params={{ id }}
-          className="inline-flex min-h-11 items-center font-mono text-xs uppercase text-foreground/60 hover:text-volt"
-        >
-          ← View league page
-        </Link>
-
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="font-mono text-[10px] uppercase tracking-widest text-volt">
-              {league.archived_at ? "Archived" : LEAGUE_STAGE_LABEL[effective]} ·{" "}
-              {league.visibility === "private" ? "Private" : "Public"} ·{" "}
-              {info?.registered_count ?? 0} registered
-            </p>
-            <h1 className="font-display text-5xl italic uppercase leading-[0.95] break-words">
-              {league.name}
-            </h1>
+      <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
+        <div className="flex justify-between items-center text-sm font-bold text-white/70">
+          <Link to="/arena" search={{ tab: "leagues" }} className="hover:text-volt">
+            ← Arena leagues
+          </Link>
+          <Link to="/leagues/$id" params={{ id }} className="hover:text-volt">
+            Player view →
+          </Link>
+        </div>
+        <header className="overflow-hidden rounded-3xl bg-linear-to-br from-[#18364a] via-[#101f32] to-[#11261f] border border-white/10 relative p-5 sm:p-8">
+          {league.cover_image_url && (
+            <img
+              src={league.cover_image_url}
+              alt=""
+              className="absolute inset-0 w-full h-full object-cover opacity-15"
+            />
+          )}
+          <div className="relative space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-volt text-xs font-bold tracking-wider uppercase">
+                  {league.archived_at ? "Archived" : LEAGUE_STAGE_LABEL[effective]} ·{" "}
+                  {league.visibility} {league.season && " · " + league.season}
+                </p>
+                <h1 className="font-display text-4xl sm:text-6xl uppercase italic break-words mt-2">
+                  {league.name}
+                </h1>
+              </div>
+              <button
+                className="bg-volt text-black rounded-xl px-4 min-h-11 font-bold"
+                onClick={() => select("Players")}
+              >
+                Invite players
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  ["Players", info?.registered_count, "Registered"],
+                  ["Matchdays", leagueQuizzes.length, "Quizzes"],
+                  ["Standings", info?.matchdays_played, "Played"],
+                ] as const
+              ).map(([target, n, label]) => (
+                <button
+                  key={target}
+                  className="bg-black/30 hover:bg-black/50 text-left rounded-xl px-3 py-2"
+                  onClick={() => select(target)}
+                >
+                  <b className="text-2xl block">{n ?? "—"}</b>
+                  <span className="text-white/70 text-xs">{label}</span>
+                </button>
+              ))}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setEditing((e) => !e)}
-            aria-expanded={editing}
-            className="min-h-11 border border-border px-4 font-mono text-xs uppercase hover:border-volt hover:text-volt"
-          >
-            {editing ? "Close editor" : "Edit details"}
-          </button>
         </header>
-
-        {editing && (
-          <EditLeagueForm
-            league={league}
-            onSaved={() => {
-              setEditing(false);
-              refresh();
-            }}
-          />
-        )}
-
-        {expiredByDate && (
-          <div
-            role="status"
-            className="border border-amber-spark/40 bg-amber-spark/10 px-4 py-3 text-sm text-foreground/80"
-          >
-            The season ended on {league.end_date}. Extend the end date in Edit details to reopen it.
-          </div>
-        )}
-
-        <SeasonCard league={league} effective={effective} onChanged={refresh} />
-
-        {!league.archived_at && effective === "active" && (
-          <MatchdayPanel
-            leagueId={id}
-            schedule={leagueQuizzes}
-            quizzes={myQuizzes}
-            playedQuizIds={playedQuizIds}
-            openMatchday={openMatchday}
-            livePin={info?.live_pin ?? null}
-            onChanged={refresh}
-          />
-        )}
-
-        <LeagueCodeCard leagueId={id} visibility={league.visibility} />
-
-        <RegistrantsPanel leagueId={id} reloadKey={reloadKey} onChanged={refresh} />
-
-        <StandingsTable
-          leagueId={id}
-          viewerId={user?.id ?? null}
-          reloadKey={reloadKey}
-          scoring={{
-            first: league.points_first,
-            second: league.points_second,
-            third: league.points_third,
-            participation: league.points_participation,
-          }}
-        />
-
-        <QuizSchedule
-          leagueId={id}
-          items={leagueQuizzes}
-          myQuizzes={myQuizzes}
-          onChanged={() => void load()}
-        />
-
-        <MatchdayList
-          matchdays={matchdays}
-          emptyText={
-            effective === "active"
-              ? "No matchdays yet. Start the first one above."
-              : "No matchdays yet. Start the season to run one."
-          }
-        />
-
-        <section aria-labelledby="danger-heading" className="pt-6 border-t border-border space-y-3">
-          <h2
-            id="danger-heading"
-            className="font-mono text-[10px] uppercase tracking-widest text-foreground/50"
-          >
-            League settings
-          </h2>
-          <div className="flex flex-wrap gap-3">
-            <ConfirmAction
-              title={league.archived_at ? "Restore this league?" : "Archive this league?"}
-              body={
-                league.archived_at
-                  ? "It shows up on the leagues page again and players can register if the season is open."
-                  : "It disappears from the leagues page and no one can register or play new matchdays. Standings are kept."
-              }
-              confirmLabel={league.archived_at ? "Restore" : "Archive"}
-              onConfirm={() => void toggleArchive()}
-              className="min-h-11 border border-border px-4 font-mono text-xs uppercase text-foreground/70 hover:border-volt hover:text-volt"
+        <nav
+          aria-label="League management"
+          className="flex overflow-x-auto gap-x-3 sm:gap-x-7 border-b border-white/15"
+        >
+          {sections.map((item) => (
+            <button
+              key={item}
+              aria-pressed={section === item}
+              onClick={() => select(item)}
+              className="min-h-11 shrink-0 text-[11px] sm:text-sm font-bold text-white/70 border-b-2 border-transparent aria-pressed:text-volt aria-pressed:border-volt"
             >
-              {league.archived_at ? "Restore league" : "Archive league"}
-            </ConfirmAction>
-            <ConfirmAction
-              title="Delete this league?"
-              body="Registrations, the league code and the quiz schedule are deleted. Game results stay on players' profiles."
-              confirmLabel="Delete league"
-              danger
-              onConfirm={() => void deleteLeague()}
-              className="min-h-11 border border-border px-4 font-mono text-xs uppercase text-pink-shock hover:border-pink-shock"
+              {item}
+            </button>
+          ))}
+        </nav>
+        <div className="space-y-6 [&>section]:rounded-2xl [&>section]:border [&>section]:border-white/10 [&>section]:bg-white/[.035] [&>section]:p-4">
+          {section === "Settings" && (
+            <>
+              <button
+                onClick={() => setEditing(!editing)}
+                aria-expanded={editing}
+                className="rounded-xl min-h-11 bg-volt px-5 font-bold text-black"
+              >
+                {editing ? "Close editor" : "Edit details"}
+              </button>
+              {editing && (
+                <EditLeagueForm
+                  league={league}
+                  onSaved={() => {
+                    setEditing(false);
+                    refresh();
+                  }}
+                />
+              )}
+            </>
+          )}
+          {expiredByDate && (
+            <div
+              role="status"
+              className="border border-amber-spark/40 bg-amber-spark/10 px-4 py-3 text-sm text-foreground/80"
             >
-              Delete league
-            </ConfirmAction>
-          </div>
-        </section>
+              The season ended on {league.end_date}. Extend the end date in Settings → Edit details
+              to reopen it.
+            </div>
+          )}
+          {overview && <SeasonCard league={league} effective={effective} onChanged={refresh} />}
+          {(overview || games) && !league.archived_at && effective === "active" && (
+            <MatchdayPanel
+              leagueId={id}
+              schedule={leagueQuizzes}
+              quizzes={myQuizzes}
+              playedQuizIds={playedQuizIds}
+              openMatchday={openMatchday}
+              livePin={info?.live_pin ?? null}
+              onChanged={refresh}
+            />
+          )}
+          {section === "Players" && (
+            <>
+              {" "}
+              <LeagueCodeCard leagueId={id} visibility={league.visibility} />
+              <RegistrantsPanel leagueId={id} reloadKey={reloadKey} onChanged={refresh} />
+            </>
+          )}{" "}
+          {section === "Standings" && (
+            <StandingsTable
+              downloadable
+              leagueId={id}
+              viewerId={user?.id ?? null}
+              reloadKey={reloadKey}
+              scoring={{
+                first: league.points_first,
+                second: league.points_second,
+                third: league.points_third,
+                participation: league.points_participation,
+              }}
+            />
+          )}{" "}
+          {games && (
+            <>
+              {" "}
+              <QuizSchedule
+                leagueId={id}
+                items={leagueQuizzes}
+                myQuizzes={myQuizzes}
+                onChanged={() => void load()}
+              />
+              <MatchdayList
+                matchdays={matchdays}
+                emptyText={
+                  effective === "active"
+                    ? "No matchdays yet. Start the first one above."
+                    : "No matchdays yet. Start the season to run one."
+                }
+              />
+            </>
+          )}{" "}
+          {section === "Settings" && (
+            <section
+              aria-labelledby="danger-heading"
+              className="pt-6 border-t border-border space-y-3"
+            >
+              <h2
+                id="danger-heading"
+                className="font-mono text-[10px] uppercase tracking-widest text-foreground/50"
+              >
+                League settings
+              </h2>
+              <div className="flex flex-wrap gap-3">
+                <ConfirmAction
+                  title={league.archived_at ? "Restore this league?" : "Archive this league?"}
+                  body={
+                    league.archived_at
+                      ? "It shows up on the leagues page again and players can register if the season is open."
+                      : "It disappears from the leagues page and no one can register or play new matchdays. Standings are kept."
+                  }
+                  confirmLabel={league.archived_at ? "Restore" : "Archive"}
+                  onConfirm={() => void toggleArchive()}
+                  className="min-h-11 border border-border px-4 font-mono text-xs uppercase text-foreground/70 hover:border-volt hover:text-volt"
+                >
+                  {league.archived_at ? "Restore league" : "Archive league"}
+                </ConfirmAction>
+                <ConfirmAction
+                  title="Delete this league?"
+                  body="Registrations, the league code and the quiz schedule are deleted. Game results stay on players' profiles."
+                  confirmLabel="Delete league"
+                  danger
+                  onConfirm={() => void deleteLeague()}
+                  className="min-h-11 border border-border px-4 font-mono text-xs uppercase text-pink-shock hover:border-pink-shock"
+                >
+                  Delete league
+                </ConfirmAction>
+              </div>
+            </section>
+          )}
+        </div>
       </div>
     </HostShell>
   );
