@@ -22,7 +22,7 @@ export function ArenaTabs({ tab, onNavigate }: { tab?: string; onNavigate?: () =
     retry: 1,
   });
   const active =
-    tab === "training"
+    tab === "training" || tab === "ai"
       ? "play"
       : tab === "saved"
         ? "me"
@@ -60,7 +60,10 @@ export function ArenaTabs({ tab, onNavigate }: { tab?: string; onNavigate?: () =
               <span className="inline-flex items-center gap-1">
                 Live<span className="hidden md:inline">Games</span>
                 {showLive && (
-                  <span className="size-1.5 rounded-full bg-red-500" title="Live matches available" />
+                  <span
+                    className="size-1.5 rounded-full bg-red-500"
+                    title="Live matches available"
+                  />
                 )}
               </span>
             ) : (

@@ -1,3 +1,4 @@
+import { MachineBanner } from "./MachineMatch";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Swords, Trophy, GraduationCap } from "lucide-react";
@@ -19,6 +20,7 @@ export function PlayHub() {
   const { user, loading, status, retry } = useAuthUser();
   return (
     <div className="space-y-6">
+      <MachineBanner />
       <Link
         to="/arena"
         search={{ tab: "training" }}

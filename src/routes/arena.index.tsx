@@ -1,3 +1,4 @@
+import { MachineMatch } from "@/components/arena/MachineMatch";
 import { PlayHub } from "@/components/arena/PlayHub";
 import { MyArena } from "@/components/arena/MyArena";
 import { TrainingGuide } from "@/components/TrainingGuide";
@@ -42,11 +43,15 @@ export const Route = createFileRoute("/arena/")({
     topic?: string;
     creator?: string;
     collection?: string;
-    tab?: "me" | "play" | "training" | "leagues" | "live" | "saved" | "creators" | "collections";
+    round?: string;
+    tab?:
+      "ai" | "me" | "play" | "training" | "leagues" | "live" | "saved" | "creators" | "collections";
   } => {
     if (typeof input.creator === "string" && input.creator) return { creator: input.creator };
     if (typeof input.collection === "string" && input.collection)
       return { collection: input.collection };
+    if (input.tab === "ai")
+      return { tab: "ai", round: typeof input.round === "string" ? input.round : undefined };
     if (input.tab === "me" || input.tab === "play" || input.tab === "training")
       return { tab: input.tab };
     if (input.tab === "leagues") return { tab: "leagues" };
@@ -92,17 +97,17 @@ type JoinGameValues = z.infer<typeof joinGameSchema>;
 function Arena() {
   const { user } = useAuthUser();
   const owner = user?.id ?? "guest";
-  const { topic, tab, creator, collection } = Route.useSearch();
+  const { topic, tab, creator, collection, round } = Route.useSearch();
   return (
     <Bookmarks key={owner} owner={owner}>
-      <ArenaPage key={JSON.stringify([topic, tab, creator, collection])} />
+      <ArenaPage key={JSON.stringify([topic, tab, creator, collection, round])} />
     </Bookmarks>
   );
 }
 function ArenaPage() {
   const { user } = useAuthUser();
-  const { topic, tab, creator, collection } = Route.useSearch();
-  const needsCatalogue = !["live", "leagues", "play", "training"].includes(tab ?? "");
+  const { topic, tab, creator, collection, round } = Route.useSearch();
+  const needsCatalogue = !["live", "leagues", "play", "training", "ai"].includes(tab ?? "");
   const discover = !topic && !tab && !creator && !collection;
   const { ids } = useBookmarks();
   const navigate = useNavigate();
@@ -198,7 +203,9 @@ function ArenaPage() {
         {platform.data && !platform.data.arena_open && (
           <ClosedBanner message={platform.data.arena_closed_message} />
         )}
-        {tab === "play" ? (
+        {tab === "ai" ? (
+          <MachineMatch round={round} />
+        ) : tab === "play" ? (
           <PlayHub />
         ) : tab === "training" ? (
           <TrainingGuide

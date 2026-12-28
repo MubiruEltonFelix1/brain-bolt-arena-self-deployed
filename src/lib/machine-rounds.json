@@ -1,0 +1,128 @@
+[
+  {
+    "id": "africa",
+    "title": "East Africa unlocked",
+    "questions": [
+      [
+        "Which city sits on the shores of Lake Victoria?",
+        ["Kigali", "Kisumu", "Arusha", "Nairobi"],
+        1,
+        "Kisumu lies on the lake’s northeastern shore in Kenya."
+      ],
+      [
+        "What does the Swahili word kesho mean?",
+        ["Yesterday", "Now", "Today", "Tomorrow"],
+        3,
+        "Today is leo. Tomorrow is kesho."
+      ],
+      [
+        "Which country borders both Uganda and Somalia?",
+        ["Kenya", "Ethiopia", "Sudan", "Tanzania"],
+        0,
+        "Kenya borders Uganda to the west and Somalia to the east."
+      ],
+      [
+        "Which Ugandan city is known for the source of the Victoria Nile?",
+        ["Gulu", "Mbarara", "Jinja", "Fort Portal"],
+        2,
+        "The Victoria Nile flows out of Lake Victoria at Jinja."
+      ],
+      [
+        "Which mountain range straddles Uganda and DR Congo?",
+        ["Atlas", "Simien", "Rwenzori", "Drakensberg"],
+        2,
+        "Margherita Peak in the Rwenzori rises on the Uganda–DR Congo border."
+      ],
+      [
+        "Which island is part of Tanzania?",
+        ["Zanzibar", "Mahé", "Mauritius", "Madagascar"],
+        0,
+        "Tanganyika and Zanzibar united in 1964 to form Tanzania."
+      ]
+    ]
+  },
+  {
+    "id": "logic",
+    "title": "Mind traps",
+    "questions": [
+      [
+        "You pass the runner in second place. What place are you in now?",
+        ["First", "Second", "Third", "Fourth"],
+        1,
+        "You take the position of the runner you pass."
+      ],
+      [
+        "A clock strikes four times in six seconds. With equal gaps, how long for seven strikes?",
+        ["12 seconds", "9 seconds", "14 seconds", "10 seconds"],
+        0,
+        "Three gaps take six seconds. Six gaps take twelve."
+      ],
+      [
+        "Which number comes next if the gaps double? 3, 5, 9, 17",
+        ["25", "31", "34", "33"],
+        3,
+        "The gaps are 2, 4, 8 and then 16."
+      ],
+      [
+        "A fair coin lands heads five times in a row. What is the chance of heads next?",
+        ["25%", "10%", "50%", "75%"],
+        2,
+        "Independent flips have no memory."
+      ],
+      [
+        "How many different pairs can four players form?",
+        ["4", "6", "8", "12"],
+        1,
+        "Four choices times three partners counts every pair twice."
+      ],
+      [
+        "If yesterday was two days before Friday, what day is tomorrow?",
+        ["Wednesday", "Thursday", "Friday", "Saturday"],
+        2,
+        "Yesterday was Wednesday, so today is Thursday."
+      ]
+    ]
+  },
+  {
+    "id": "sport",
+    "title": "Beyond the scoreboard",
+    "questions": [
+      [
+        "Which chess piece can jump over other pieces in an ordinary move?",
+        ["Bishop", "Rook", "Queen", "Knight"],
+        3,
+        "Knights move in an L and can leap over occupied squares."
+      ],
+      [
+        "How many points is a try worth in rugby union?",
+        ["3", "5", "6", "7"],
+        1,
+        "A try earns five points before the conversion attempt."
+      ],
+      [
+        "Which country hosted the 2010 men's FIFA World Cup?",
+        ["South Africa", "Brazil", "Germany", "Japan"],
+        0,
+        "It was the first edition hosted on the African continent."
+      ],
+      [
+        "What does a yellow flag mean in Formula One?",
+        ["Race finished", "Faster car behind", "Danger ahead", "Return to pits"],
+        2,
+        "Drivers must slow down and avoid overtaking in the flagged zone."
+      ],
+      [
+        "In tennis, what is the score called at 40–40?",
+        ["Love", "Break", "Advantage", "Deuce"],
+        3,
+        "In standard scoring a player needs two consecutive points from deuce to win."
+      ],
+      [
+        "How far is an official marathon?",
+        ["42.195 km", "40 km", "42.5 km", "45 km"],
+        0,
+        "The standard distance is 42 kilometres and 195 metres."
+      ]
+    ]
+  }
+]
