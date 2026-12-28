@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ArenaRouteImport } from './routes/arena'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BarakaRouteImport } from './routes/baraka'
 import { Route as BrandingRouteImport } from './routes/branding'
 import { Route as CompetitionsRouteImport } from './routes/competitions'
 import { Route as CreateRouteImport } from './routes/create'
@@ -60,6 +61,11 @@ const ArenaRoute = ArenaRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BarakaRoute = BarakaRouteImport.update({
+  id: '/baraka',
+  path: '/baraka',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BrandingRoute = BrandingRouteImport.update({
@@ -208,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/arena': typeof ArenaRouteWithChildren
   '/auth': typeof AuthRoute
+  '/baraka': typeof BarakaRoute
   '/branding': typeof BrandingRoute
   '/competitions': typeof CompetitionsRoute
   '/create': typeof CreateRouteWithChildren
@@ -241,6 +248,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
+  '/baraka': typeof BarakaRoute
   '/branding': typeof BrandingRoute
   '/competitions': typeof CompetitionsRoute
   '/create': typeof CreateRouteWithChildren
@@ -274,6 +282,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/arena': typeof ArenaRouteWithChildren
   '/auth': typeof AuthRoute
+  '/baraka': typeof BarakaRoute
   '/branding': typeof BrandingRoute
   '/competitions': typeof CompetitionsRoute
   '/create': typeof CreateRouteWithChildren
@@ -310,6 +319,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/arena'
     | '/auth'
+    | '/baraka'
     | '/branding'
     | '/competitions'
     | '/create'
@@ -343,6 +353,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/auth'
+    | '/baraka'
     | '/branding'
     | '/competitions'
     | '/create'
@@ -375,6 +386,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/arena'
     | '/auth'
+    | '/baraka'
     | '/branding'
     | '/competitions'
     | '/create'
@@ -410,6 +422,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   ArenaRoute: typeof ArenaRouteWithChildren
   AuthRoute: typeof AuthRoute
+  BarakaRoute: typeof BarakaRoute
   BrandingRoute: typeof BrandingRoute
   CompetitionsRoute: typeof CompetitionsRoute
   CreateRoute: typeof CreateRouteWithChildren
@@ -459,6 +472,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/baraka': {
+      id: '/baraka'
+      path: '/baraka'
+      fullPath: '/baraka'
+      preLoaderRoute: typeof BarakaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/branding': {
@@ -719,6 +739,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   ArenaRoute: ArenaRouteWithChildren,
   AuthRoute: AuthRoute,
+  BarakaRoute: BarakaRoute,
   BrandingRoute: BrandingRoute,
   CompetitionsRoute: CompetitionsRoute,
   CreateRoute: CreateRouteWithChildren,

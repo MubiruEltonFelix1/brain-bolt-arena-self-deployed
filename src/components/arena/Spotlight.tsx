@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import type { ArenaListItem } from "@/lib/arena";
 import { cover } from "@/lib/arena-discovery";
+import { feature, poster } from "@/lib/baraka";
 import { SaveQuiz } from "./Bookmarks";
 
 export function Spotlight({
-  items,
+  items: quizzes,
   bests,
 }: {
   items: ArenaListItem[];
@@ -16,6 +17,7 @@ export function Spotlight({
   const [paused, setPaused] = useState(false);
   const [hover, setHover] = useState(false);
   const touch = useRef<number | null>(null);
+  const items = [feature, ...quizzes.slice(0, 7)];
   const count = items.length;
   const current = index < count ? index : 0;
   const item = items[current];
@@ -60,16 +62,18 @@ export function Spotlight({
       <img
         key={item.id}
         className="absolute right-0 top-0 w-full h-[57%] md:w-[65%] md:h-full object-cover motion-safe:animate-fade-in"
-        src={cover(item.id, item.title, item.arena_category ?? "")}
+        style={current === 0 ? { objectPosition: "center 24%" } : undefined}
+        src={current === 0 ? poster : cover(item.id, item.title, item.arena_category ?? "")}
         alt=""
       />
       <div className="absolute inset-0 bg-[linear-gradient(0deg,#071423_45%,transparent_86%)] md:bg-[linear-gradient(90deg,#071423_37%,transparent_90%),linear-gradient(0deg,#071423,transparent_25%)]" />
       <div className="absolute right-2 top-2 size-14 z-10">
-        <SaveQuiz id={item.id} title={item.title} />
+        {current !== 0 && <SaveQuiz id={item.id} title={item.title} />}
       </div>
       <Link
-        to="/arena/$quizId"
-        params={{ quizId: item.id }}
+        {...(current === 0
+          ? { to: "/baraka" as const }
+          : { to: "/arena/$quizId" as const, params: { quizId: item.id } })}
         className="relative flex flex-col justify-end min-h-[370px] pt-36 md:pt-10 md:min-h-[270px] px-5 md:px-9 pb-4 focus-visible:outline-inset focus-visible:outline-volt"
       >
         <div className="md:w-[55%]" aria-live={paused ? "polite" : "off"}>
