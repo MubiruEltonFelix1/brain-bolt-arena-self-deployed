@@ -180,17 +180,10 @@
 }
 
 .studio-tools {
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 0.75rem;
-  & summary {
-    cursor: pointer;
-    font-size: 0.875rem;
-    font-weight: 600;
-  }
-  & summary:hover {
-    color: var(--volt);
-  }
-  &[open] > * + * {
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1rem;
+  & > * + * {
     margin-top: 1rem;
   }
 }
