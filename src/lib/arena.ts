@@ -159,6 +159,7 @@ export type ArenaPlayerHistory = {
   lastPlayedAt: string;
   /** Best accuracy across the player's runs on this challenge, 0-100. */
   bestAccuracy: number | null;
+  lastAccuracy?: number | null;
 };
 
 /**
@@ -199,6 +200,7 @@ export async function fetchArenaHistory(
     best: best.final_score,
     attempts: rows.length,
     lastScore: rows[0].final_score,
+    lastAccuracy: rows[0].accuracy_percentage,
     lastPlayedAt: rows[0].completed_at,
     bestAccuracy,
   };

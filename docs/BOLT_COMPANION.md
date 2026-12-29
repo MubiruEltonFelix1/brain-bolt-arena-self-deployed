@@ -1,6 +1,6 @@
 # Bolt Companion
 
-Under **Arena → My Arena**, signed-in players can request a short study plan, a practice question or coaching chat. Chat and practice use up to four recent exchanges. This per-account memory and the selected coaching style stay in the current tab for 15 minutes of inactivity. Clear memory resets both. Practice does not submit a score. After answering a text question, players can request an explanation of the answer key. Media questions stay in manual review.
+Under **Arena → My Arena**, signed-in players can request a short study plan, a practice question or coaching chat. Chat and practice use up to four recent exchanges. This per-account memory and the selected coaching style stay in the current tab for 15 minutes of inactivity. Clear memory resets the conversation and restores any account defaults. Practice does not submit a score. After answering a text question, players can request an explanation of the answer key. Media questions stay in manual review.
 
 The server uses the same BrainBoltAiService provider selection as the quiz generator. Set the server's existing Supabase URL, publishable key and service role key, and provide AWS credentials through the SDK credential chain. Use BRAINBOLT_BEDROCK_REGION for the Bedrock region. The default adapter uses DeepSeek R1 via InvokeModel. For V3.2 use BRAINBOLT_AI_PROVIDER=bedrock-deepseek-v3 and BRAINBOLT_AI_MODEL=deepseek.v3.2. Keep AWS credentials and service keys out of client variables.
 
@@ -21,6 +21,14 @@ Sign in with a test player, request a study plan and submit one practice answer.
 Open **Ask Bolt AI** from My Arena or **Warm up with Bolt AI** from a playable quiz. The warm-up uses the title and, for returning players, available best accuracy. It never loads the upcoming question bank. During play, coaching is available only after the answer is revealed. The review deck also offers explanations after reveal. Audio and image prompts retain manual review.
 
 Opening the panel reads the balance without starting inference. Selecting an action sends a request immediately. A missed practice question offers a breakdown or memory tip. A correct one offers a deeper explanation. Follow-up chips leave typed drafts alone. Open the style and memory controls above the composer to change tone or clear exchanges.
+
+## Phase 21 — Memory and performance
+
+Open the style and memory controls in Bolt to choose a learning focus and save your preferred style across devices. The next-reply buttons adjust the current conversation without another AI call. The private account record holds only the style, focus and result-sharing choice. Saving with result sharing turned off after it was on clears the current chat. Forget preferences and chat deletes the account record and clears this tab. Neither action deletes quiz results or the local Arena goal.
+
+My Arena calculates insights locally from solo results. Recent accuracy averages up to five attempts and compares consecutive groups of five only after ten valid runs. Topic scores use the latest attempt on each of the last 20 distinct matching quizzes, with at least two different quizzes per category. The highest category at or above 80% is highlighted as strong. The lowest category below 80% links to its lowest-scoring quiz. These thresholds are coaching suggestions.
+
+Result summaries are opt-in. With permission, My Arena includes its summary and pre-game coaching uses best and latest accuracy where available. Players can inspect the summary in the panel. Conversation history is never synced to the preferences table.
 
 ## Agreed Bolt AI sequence
 
