@@ -11,7 +11,7 @@
 
 ## Pick a challenge
 
-| [![Chess pieces facing off](public/arena/knight.webp)](https://brain-bolt-arena-self-deployed.vercel.app/arena/bb110000-0000-4000-8000-000000000001) | [![Formula 1 car on track](public/arena/pole.webp)](https://brain-bolt-arena-self-deployed.vercel.app/arena/bb110000-0000-4000-8000-000000000003) | [![A web over New York](public/arena/web.webp)](https://brain-bolt-arena-self-deployed.vercel.app/arena/bb110000-0000-4000-8000-000000000002) |
+| [![Chess pieces facing off](public/arena/editorial/knight.webp)](https://brain-bolt-arena-self-deployed.vercel.app/arena/bb110000-0000-4000-8000-000000000001) | [![Formula 1 car on track](public/arena/editorial/pole.webp)](https://brain-bolt-arena-self-deployed.vercel.app/arena/bb110000-0000-4000-8000-000000000003) | [![Brooklyn Bridge at night](public/arena/editorial/web.webp)](https://brain-bolt-arena-self-deployed.vercel.app/arena/bb110000-0000-4000-8000-000000000002) |
 | :--- | :--- | :--- |
 | [**How Well Do You Know Chess?**](https://brain-bolt-arena-self-deployed.vercel.app/arena/bb110000-0000-4000-8000-000000000001) | [**Formula 1 · Last Lap Legends**](https://brain-bolt-arena-self-deployed.vercel.app/arena/bb110000-0000-4000-8000-000000000003) | [**Spider-Man · Avengers Challenge**](https://brain-bolt-arena-self-deployed.vercel.app/arena/bb110000-0000-4000-8000-000000000002) |
 | Spot a fork and escape a four-move trap. | Read the flags and time your pit stop. | Recall the suits, spells and team-ups. |

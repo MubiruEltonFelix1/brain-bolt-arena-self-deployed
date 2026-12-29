@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { arenaArtwork, arenaCategoryArt, categoryAccentVar, difficultyTheme, isOfficial } from "@/lib/arena-visuals";
+import { arenaArtwork, categoryAccentVar, difficultyTheme, isOfficial } from "@/lib/arena-visuals";
 import { estimatedMinutes, type ArenaListItem } from "@/lib/arena";
 import { challengeMetaLine } from "@/lib/terminology";
 
@@ -32,15 +32,11 @@ export function ArenaArtwork({
       aria-hidden={false}
     >
       <img
-        src={arenaArtwork(quizId, artwork, category)}
+        src={arenaArtwork(quizId, artwork, category, title)}
         alt={`${title} artwork`}
         loading="lazy"
         decoding="async"
-        className={
-          artwork || arenaCategoryArt(category)
-            ? "h-full w-full object-cover object-center"
-            : "h-full w-full object-contain object-center p-4 drop-shadow-[0_10px_25px_rgba(0,0,0,0.45)]"
-        }
+        className="h-full w-full object-cover object-center"
       />
       <span
         className="pointer-events-none absolute inset-0"

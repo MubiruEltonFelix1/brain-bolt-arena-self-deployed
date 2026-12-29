@@ -141,6 +141,7 @@ function ArenaDetail() {
         >
           <ArenaArtwork
             quizId={detail.id}
+            category={detail.arena_category}
             title={detail.title}
             difficulty={detail.difficulty}
             className="h-40 md:h-full min-h-[160px]"

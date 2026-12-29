@@ -93,7 +93,7 @@ export function Spotlight({
           item.id === "premier-league"
             ? "/premier.jpg"
             : item.id === "rewind"
-              ? "/rewind.webp"
+              ? "/arena/editorial/rewind.webp"
               : item.id === "baraka"
                 ? poster
                 : cover(item.id, item.title, item.arena_category ?? "")

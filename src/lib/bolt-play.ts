@@ -5,19 +5,19 @@ export const modes = {
     title: "Quick match",
     description: "Find a rival for a ranked Bolt Duel. Five questions, 60 seconds.",
     icon: Swords,
-    art: "/arena/knight.webp",
+    art: "/arena/editorial/knight.webp",
   },
   friend: {
     title: "Challenge a friend",
     description: "Share a private link. Same five questions, no ranking pressure.",
     icon: Users,
-    art: "/arena/web.webp",
+    art: "/arena/editorial/web.webp",
   },
   blitz: {
     title: "Blitz",
     description: "30 seconds. Answer as many as you can before time runs out.",
     icon: Zap,
-    art: "/arena/pole.webp",
+    art: "/arena/editorial/pole.webp",
   },
   survival: {
     title: "Survival",

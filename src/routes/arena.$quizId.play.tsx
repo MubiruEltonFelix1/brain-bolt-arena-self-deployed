@@ -637,6 +637,7 @@ function PreGame({
         <div className="space-y-3">
           <ArenaArtwork
             quizId={detail.id}
+            category={detail.arena_category}
             title={detail.title}
             difficulty={detail.difficulty}
             className="mx-auto size-24"

@@ -12,7 +12,8 @@ export function spotlightHead(
   description: string,
 ) {
   const origin = pageOrigin();
-  const image = new URL("/share/" + slug + "-v1.jpg", origin).href;
+  const image = new URL("/share/" + slug + (slug === "rewind" ? "-v2.jpg" : "-v1.jpg"), origin)
+    .href;
   return {
     meta: [
       { title: title + " | BrainBolt" },

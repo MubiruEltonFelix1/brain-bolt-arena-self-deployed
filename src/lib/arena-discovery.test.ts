@@ -94,3 +94,23 @@ test("spotlight leads with new releases then featured picks without duplicates",
  expect(spotlightItems([],[],[{...quiz("empty"),question_count:0}])).toEqual([]);
  expect(spotlightItems([],[],Array.from({length:15},(_,i)=>quiz(String(i))))).toHaveLength(8);
 });
+
+test("all 64 Arena quizzes and three Spotlights have distinct local photographs", async () => {
+  const { default: originals } = await import("./original-covers.json");
+  const { default: classics } = await import("./classic-covers.json");
+  const { default: challenges } = await import("./challenge-covers.json");
+  const catalogue = { ...originals, ...classics, ...challenges };
+  expect(Object.keys(catalogue)).toHaveLength(64);
+  const paths = Object.entries(catalogue).map(([id, path]) => {
+    expect(path).toMatch(/^\/arena\/(editorial|photos)\/.+\.webp$/);
+    expect(cover(id, "Renamed")).toBe(path);
+    return path;
+  });
+  paths.push("/baraka.png", "/premier.jpg", "/arena/editorial/rewind.webp");
+  const hashes = new Set<string>();
+  for (const path of paths) {
+    const bytes = await Bun.file("public" + path).arrayBuffer();
+    hashes.add(new Bun.CryptoHasher("sha256").update(bytes).digest("hex"));
+  }
+  expect(hashes.size).toBe(paths.length);
+});
