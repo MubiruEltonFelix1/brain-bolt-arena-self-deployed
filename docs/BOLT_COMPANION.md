@@ -44,3 +44,14 @@ Result summaries are opt-in. With permission, My Arena includes its summary and 
 | 27 | AI Host and voice commentary | Medium |
 | 28 | Advanced model routing, monetisation and cost analytics | High |
 | 29 | BrainBolt Bench and AI evaluation infrastructure | Strategic |
+
+## Phase 22 — Bolt AI Studio
+
+Open **Bolt AI Studio** on an expanded quiz question or a generated draft slide. Ask for a change, then refine the preview with a follow-up such as “Keep that wording and give players 30 seconds.” The current preview and up to four exchanges provide context. Quick actions fill the composer and sending starts the request.
+
+- Switch between **Original** and **Preview** to check wording, settings and answers. Highlighted fields have changed.
+- **Apply to draft** updates the unsaved review. Use the existing Add to Quiz action to insert it. **Apply to slide** writes changed fields on the existing question and checks the original text, choices, correct index, type, timer and points in the same update.
+- **Discard** drops the proposal. **Undo last edit** restores the previous version while the slide editor remains mounted. Conversations and undo history are local to that editor instance.
+- All ten question types support wording and timer edits. Scored questions support base points. Multiple-choice variants also support distractor edits. Review accuracy before applying. The answer key, media, sequence, type, section and playability are protected. Use the manual editor for those changes.
+
+Studio uses the quiz generation permission and existing AI pause switch. It reserves one of 30 Studio requests per account per rolling hour before generation. Failed attempts can use a slot. Usage appears under question regeneration with prompt version `bolt_studio_v1`. No schema migration is needed. Requests include slide text, answer details, settings and recent edit exchanges. Media URLs, raw files and account IDs are excluded from the model prompt.

@@ -1,3 +1,5 @@
+import {editSlide} from "./studio.server";
+import type {StudioInput} from "./studio";
 import { BedrockRecovery } from "./providers/bedrock-recovery.server";
 import { runCoach } from "./companion.server";
 import type { CoachInput } from "./companion";
@@ -59,6 +61,9 @@ export type AiServiceCallOptions = {
  * serverless bind env at request time).
  */
 export class BrainBoltAiService {
+  editSlide(db: SupabaseClient, userId: string, input: StudioInput) {
+    return editSlide(db, userId, this.provider, input);
+  }
   coach(db: SupabaseClient, userId: string, input: CoachInput) {
     return runCoach(db, userId, this.provider, input);
   }
