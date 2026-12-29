@@ -4,6 +4,14 @@ import { type Run, poster, title } from "@/lib/baraka";
 function cardTitle(r: Run) {
   if (!r.maximum) return title(r.score, r.total);
   const fraction = r.score / r.maximum;
+  if (r.premier)
+    return fraction === 1
+      ? "Invincible"
+      : fraction >= 0.8
+        ? "Title contender"
+        : fraction >= 0.5
+          ? "Top half"
+          : "Relegation battle";
   return fraction === 1
     ? "Human archive"
     : fraction >= 0.8
@@ -12,12 +20,12 @@ function cardTitle(r: Run) {
         ? "In the loop"
         : "Offline in 2026";
 }
-const route = (r: Run) => (r.maximum ? "/rewind" : "/baraka");
+const route = (r: Run) => (r.premier ? "/premier-league" : r.maximum ? "/rewind" : "/baraka");
 export function Board({ run: r }: { run: Run }) {
   return (
     <section className="rounded-3xl bg-[#081b2e] mt-5 p-5 md:p-8 border border-cyan-100/10">
       <h2 className="text-2xl font-bold text-cyan-200">
-        {r.maximum ? "Rewind" : "Fan"} leaderboard{" "}
+        {r.premier ? "Premier League" : r.maximum ? "Rewind" : "Fan"} leaderboard{" "}
         <span className="text-sm text-white/60">· Edition {r.version}</span>
       </h2>
       <p className="mt-2 mb-4 text-sm text-white/75">
@@ -50,9 +58,10 @@ async function draw(r: Run) {
   c.height = 1350;
   const g = c.getContext("2d")!;
   const im = new Image();
-  im.src = r.maximum ? "/rewind.webp" : poster;
+  im.src = r.premier ? "/premier.jpg" : r.maximum ? "/rewind.webp" : poster;
   await Promise.all([im.decode(), document.fonts.ready]);
-  if (r.maximum) g.drawImage(im, 0, -240, 1200, 1200);
+  if (r.premier) g.drawImage(im, 0, 0, 1200, 675);
+  else if (r.maximum) g.drawImage(im, 0, -240, 1200, 1200);
   else g.drawImage(im, 0, -80, 1200, 1500);
   const grad = g.createLinearGradient(0, 0, 0, 1350);
   for (const [pos, color] of [
@@ -80,7 +89,13 @@ async function draw(r: Run) {
     gold,
     320,
   );
-  label(r.maximum ? "2026 REWIND" : "JOSHUA BARAKA", 68, 650, 46, gold);
+  label(
+    r.premier ? "PREMIER LEAGUE 2026" : r.maximum ? "2026 REWIND" : "JOSHUA BARAKA",
+    68,
+    650,
+    46,
+    gold,
+  );
   label(cardTitle(r).toUpperCase(), 64, 760, 97, ice);
   g.strokeStyle = "#ffffff77";
   g.lineWidth = 3;
@@ -102,9 +117,11 @@ async function draw(r: Run) {
   label("EDITION " + r.version + "    /    CAN YOU BEAT ME?", 70, 1260, 34, ice);
   label(
     location.hostname === "127.0.0.1"
-      ? r.maximum
-        ? "BRAINBOLT   /   REWIND"
-        : "BRAINBOLT   /   FAN QUIZ"
+      ? r.premier
+        ? "BRAINBOLT / FOOTBALL"
+        : r.maximum
+          ? "BRAINBOLT   /   REWIND"
+          : "BRAINBOLT   /   FAN QUIZ"
       : location.host + route(r),
     725,
     1260,
@@ -131,7 +148,11 @@ export function FanPass({ run: r }: { run: Run }) {
       r.score +
       "/" +
       (r.maximum ?? r.total) +
-      (r.maximum ? " on 2026 Rewind. " : " on the Joshua Baraka fan challenge. ") +
+      (r.premier
+        ? " on Premier League 2026. "
+        : r.maximum
+          ? " on 2026 Rewind. "
+          : " on the Joshua Baraka fan challenge. ") +
       cardTitle(r) +
       "! " +
       comparison +
@@ -140,13 +161,15 @@ export function FanPass({ run: r }: { run: Run }) {
       route(r),
   );
   function track(kind: "x" | "whatsapp" | "native" | "download") {
-    void trackFanPass({ data: { kind, rewind: !!r.maximum, run: r.run } }).catch(() => {});
+    void trackFanPass({
+      data: { kind, premier: r.premier, rewind: !!r.maximum, run: r.run },
+    }).catch(() => {});
   }
   async function send() {
     try {
       const file = new File(
         [await (await fetch(url)).blob()],
-        r.maximum ? "2026-rewind.png" : "baraka.png",
+        r.premier ? "premier-league-2026.png" : r.maximum ? "2026-rewind.png" : "baraka.png",
         { type: "image/png" },
       );
       if (navigator.canShare?.({ files: [file] })) {

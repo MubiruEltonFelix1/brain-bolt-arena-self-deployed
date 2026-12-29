@@ -4,14 +4,21 @@ import { Board, FanPass } from "@/components/BarakaPass";
 import { MapPicker } from "@/components/MapPicker";
 import { OrderingBoard } from "@/components/OrderingBoard";
 import { useState, useEffect, useRef } from "react";
-import { ArrowRight, Ticket, Check, Headphones } from "lucide-react";
+import { Trophy, ArrowRight, Ticket, Check, Headphones } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { type Run, poster, rounds, sources, feature } from "@/lib/baraka";
 
 const primary =
   "flex items-center justify-center gap-4 bg-[#ffcd78] text-black min-h-14 rounded-xl px-6 font-bold hover:bg-white disabled:opacity-40";
 const small = "font-mono text-xs tracking-widest uppercase text-[#ffcd78]";
-export function SpotlightGame({ rewind = false }: { rewind?: boolean }) {
+export function SpotlightGame({
+  rewind: year = false,
+  premier = false,
+}: {
+  rewind?: boolean;
+  premier?: boolean;
+}) {
+  const rewind = year || premier;
   const [run, update] = useState<Run>(),
     [board, show] = useState<Run>(),
     [done, finish] = useState(false);
@@ -33,10 +40,10 @@ export function SpotlightGame({ rewind = false }: { rewind?: boolean }) {
         ? q.options.length
         : 1;
   useEffect(() => {
-    playBaraka({ data: { action: "board", rewind } })
+    playBaraka({ data: { action: "board", rewind: year, premier } })
       .then(show)
       .catch(() => warn("Leaderboard offline. Try starting again."));
-  }, [rewind]);
+  }, [year, premier]);
   async function send(action: "answer" | "next" | "start", answers: string[] = []) {
     if (guard.current) return;
     guard.current = true;
@@ -47,10 +54,10 @@ export function SpotlightGame({ rewind = false }: { rewind?: boolean }) {
       const r = await playBaraka({
         data:
           action === "start"
-            ? { action, rewind }
+            ? { action, rewind: year, premier }
             : action === "answer"
-              ? { action, rewind, ...move, picks: answers }
-              : { action, rewind, ...move },
+              ? { action, rewind: year, premier, ...move, picks: answers }
+              : { action, rewind: year, premier, ...move },
       });
       if (action !== "answer") {
         set(["Match", "Put in order"].includes(r.question.kind) ? r.question.options : []);
@@ -96,20 +103,25 @@ export function SpotlightGame({ rewind = false }: { rewind?: boolean }) {
             <Link to="/arena" className="py-2">
               ← Arena
             </Link>
-            <span className={small}>BrainBolt / Spotlight {rewind ? "02" : "01"}</span>
+            <span className={small}>
+              BrainBolt / Spotlight {premier ? "03" : rewind ? "02" : "01"}
+            </span>
           </div>
           <section className="relative isolate overflow-hidden rounded-3xl border border-white/15 bg-[#061526]">
             <img
-              src={rewind ? "/rewind.webp" : poster}
+              src={premier ? "/premier.jpg" : rewind ? "/rewind.webp" : poster}
               alt=""
               className={
-                rewind
-                  ? "absolute -z-20 object-contain top-0 right-0 md:w-[55%] md:h-full w-full " +
-                    (q
-                      ? "opacity-10 md:opacity-70 h-full"
-                      : "h-[min(68vw,340px)] object-cover object-[50%_32%] md:object-contain md:h-full")
-                  : "absolute -z-20 object-cover object-[62%_18%] top-0 right-0 md:w-[64%] md:h-full w-full " +
-                    (q ? "opacity-20 h-full md:opacity-90" : "h-[56%]")
+                premier
+                  ? "absolute -z-20 object-cover object-[65%_center] top-0 right-0 w-full md:w-[65%] md:h-full " +
+                    (q ? "opacity-10 md:opacity-70 h-full" : "h-[min(68vw,340px)]")
+                  : rewind
+                    ? "absolute -z-20 object-contain top-0 right-0 md:w-[55%] md:h-full w-full " +
+                      (q
+                        ? "opacity-10 md:opacity-70 h-full"
+                        : "h-[min(68vw,340px)] object-cover object-[50%_32%] md:object-contain md:h-full")
+                    : "absolute -z-20 object-cover object-[62%_18%] top-0 right-0 md:w-[64%] md:h-full w-full " +
+                      (q ? "opacity-20 h-full md:opacity-90" : "h-[56%]")
               }
             />
             <div
@@ -133,8 +145,16 @@ export function SpotlightGame({ rewind = false }: { rewind?: boolean }) {
               {!run ? (
                 <>
                   <div className={small}>
-                    <Headphones className="inline mr-2" size={17} />{" "}
-                    {rewind ? "2026 REWIND • Year in review" : "The ultimate fan challenge"}
+                    {premier ? (
+                      <Trophy className="inline mr-2" size={17} />
+                    ) : (
+                      <Headphones className="inline mr-2" size={17} />
+                    )}{" "}
+                    {premier
+                      ? "Football • 2026 in review"
+                      : rewind
+                        ? "2026 REWIND • Year in review"
+                        : "The ultimate fan challenge"}
                   </div>
                   <h1
                     className={
@@ -144,7 +164,13 @@ export function SpotlightGame({ rewind = false }: { rewind?: boolean }) {
                         : "text-[clamp(4rem,16vw,7.6rem)] md:text-[clamp(5rem,9vw,7.6rem)]")
                     }
                   >
-                    {rewind ? (
+                    {premier ? (
+                      <>
+                        Premier
+                        <br />
+                        League <span className="text-rose-300">2026</span>
+                      </>
+                    ) : rewind ? (
                       <>
                         Were you
                         <br />
@@ -159,7 +185,9 @@ export function SpotlightGame({ rewind = false }: { rewind?: boolean }) {
                     )}
                   </h1>
                   <p className="text-base md:text-lg max-w-sm">
-                    {rewind ? (
+                    {premier ? (
+                      "Two seasons. One calendar year. From the Manchester derby to Boxing Day weekend, how much do you remember? Double points at the final whistle."
+                    ) : rewind ? (
                       "From Kampala to the Moon. Music, sport, film and tech. Double points on the final timeline."
                     ) : (
                       <>
@@ -220,7 +248,15 @@ export function SpotlightGame({ rewind = false }: { rewind?: boolean }) {
                       {rewind
                         ? q.points === 2
                           ? "Double points"
-                          : "2026 Rewind"
+                          : premier
+                            ? [
+                                "Derby days",
+                                "Comeback kings",
+                                "The run-in",
+                                "Back in action",
+                                "Stoppage time",
+                              ][Math.floor(index / 3)]
+                            : "2026 Rewind"
                         : total === 15
                           ? rounds[Math.floor(index / 3)]
                           : "Fan challenge"}

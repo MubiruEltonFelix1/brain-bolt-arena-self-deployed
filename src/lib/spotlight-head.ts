@@ -6,7 +6,11 @@ const pageOrigin = createIsomorphicFn()
   .client(() => window.location.origin);
 
 // Link crawlers read the initial HTML. Keep these small JPEGs independent of gameplay art.
-export function spotlightHead(slug: "baraka" | "rewind", title: string, description: string) {
+export function spotlightHead(
+  slug: "baraka" | "rewind" | "premier-league",
+  title: string,
+  description: string,
+) {
   const origin = pageOrigin();
   const image = new URL("/share/" + slug + "-v1.jpg", origin).href;
   return {

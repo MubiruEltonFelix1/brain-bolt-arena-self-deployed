@@ -5,10 +5,16 @@ import { question, type Run, type Edition } from "@/lib/baraka";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-async function rpc(action: string, player_id: string, payload: unknown, rewind = false) {
+async function rpc(
+  action: string,
+  player_id: string,
+  payload: unknown,
+  rewind = false,
+  premier = false,
+) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await (supabaseAdmin as SupabaseClient).rpc(
-    rewind ? "rewind_game" : "baraka_game",
+    premier ? "premier_game" : rewind ? "rewind_game" : "baraka_game",
     {
       action,
       player_id,
@@ -32,23 +38,29 @@ export const playBaraka = createServerFn({ method: "POST" })
           picks: z.array(z.string().trim().max(100)).max(6),
         }),
       ])
-      .and(z.object({ rewind: z.boolean().optional() })),
+      .and(z.object({ premier: z.boolean().optional(), rewind: z.boolean().optional() })),
   )
   .handler(async ({ data }): Promise<Run> => {
-    let id = getCookie(data.rewind ? "rewind_player" : "baraka_fan");
+    let id = getCookie(
+      data.premier ? "premier_player" : data.rewind ? "rewind_player" : "baraka_fan",
+    );
     if (!id || !z.string().uuid().safeParse(id).success) {
       id = crypto.randomUUID();
-      if (data.action === "board") return rpc(data.action, id, data, data.rewind);
-      setCookie(data.rewind ? "rewind_player" : "baraka_fan", id, {
-        httpOnly: true,
-        path: "/",
-        sameSite: "lax",
-        maxAge: 31536000,
-        secure: import.meta.env.PROD,
-      });
+      if (data.action === "board") return rpc(data.action, id, data, data.rewind, data.premier);
+      setCookie(
+        data.premier ? "premier_player" : data.rewind ? "rewind_player" : "baraka_fan",
+        id,
+        {
+          httpOnly: true,
+          path: "/",
+          sameSite: "lax",
+          maxAge: 31536000,
+          secure: import.meta.env.PROD,
+        },
+      );
     }
     if (data.action === "answer" && data.picks.some((v) => !v)) throw new Error("Empty answer");
-    return rpc(data.action, id, data, data.rewind);
+    return rpc(data.action, id, data, data.rewind, data.premier);
   });
 export const editBaraka = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -65,16 +77,19 @@ export const trackFanPass = createServerFn({ method: "POST" })
   .validator(
     z.object({
       run: z.string().uuid(),
+      premier: z.boolean().optional(),
       rewind: z.boolean().optional(),
       kind: z.enum(["x", "whatsapp", "download", "native"]),
     }),
   )
   .handler(async ({ data }) => {
-    const player = getCookie(data.rewind ? "rewind_player" : "baraka_fan");
+    const player = getCookie(
+      data.premier ? "premier_player" : data.rewind ? "rewind_player" : "baraka_fan",
+    );
     if (!player) return;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await (supabaseAdmin as SupabaseClient).rpc(
-      data.rewind ? "rewind_engagement" : "baraka_engagement",
+      data.premier ? "premier_engagement" : data.rewind ? "rewind_engagement" : "baraka_engagement",
       {
         p_run: data.run,
         p_player: player,

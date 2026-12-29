@@ -17,38 +17,44 @@ import {
 } from "./ui";
 
 export function SpotlightAnalytics() {
-  const [rewind, choose] = useState(false);
+  const [selected, choose] = useState(0);
   return (
     <>
-      <div className="flex gap-2 mb-5">
-        {["Joshua Baraka", "2026 Rewind"].map((name, i) => (
+      <div className="flex flex-wrap gap-2 mb-5">
+        {["Joshua Baraka", "2026 Rewind", "Premier League 2026"].map((name, i) => (
           <button
             key={name}
-            aria-pressed={rewind === !!i}
-            onClick={() => choose(!!i)}
+            aria-pressed={selected === i}
+            onClick={() => choose(i)}
             className="rounded-full border px-4 py-2 font-bold aria-pressed:bg-volt aria-pressed:text-black"
           >
             {name}
           </button>
         ))}
       </div>
-      <Campaign key={String(rewind)} rewind={rewind} />
+      <Campaign key={selected} selected={selected} />
     </>
   );
 }
-function Campaign({ rewind }: { rewind: boolean }) {
-  const name = rewind ? "2026 Rewind" : "Joshua Baraka";
+function Campaign({ selected }: { selected: number }) {
+  const rewind = selected === 1,
+    premier = selected === 2;
+  const name = premier ? "Premier League 2026" : rewind ? "2026 Rewind" : "Joshua Baraka";
   const { user } = useAuthUser();
   const [days, period] = useState(30),
     [version, select] = useState(0);
   const stats = useQuery({
-    queryKey: ["admin-spotlight", user?.id, rewind, days],
+    queryKey: ["admin-spotlight", user?.id, selected, days],
     enabled: !!user,
     gcTime: 0,
     retry: false,
     queryFn: async () => {
       const { data, error } = await supabase.rpc(
-        (rewind ? "admin_rewind_stats" : "admin_spotlight_stats") as never,
+        (premier
+          ? "admin_premier_stats"
+          : rewind
+            ? "admin_rewind_stats"
+            : "admin_spotlight_stats") as never,
         { p_days: days } as never,
       );
       if (error || !data) throw new Error("Report unavailable");
@@ -77,7 +83,12 @@ function Campaign({ rewind }: { rewind: boolean }) {
     link.href = URL.createObjectURL(
       new Blob(["\uFEFF", reportCsv(data!, days, name)], { type: "text/csv;charset=utf-8" }),
     );
-    link.download = (rewind ? "rewind-" : "baraka-") + days + "days-" + data!.today + ".csv";
+    link.download =
+      (premier ? "premier-" : rewind ? "rewind-" : "baraka-") +
+      days +
+      "days-" +
+      data!.today +
+      ".csv";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 2000);
   }
@@ -103,7 +114,11 @@ function Campaign({ rewind }: { rewind: boolean }) {
         </button>
       </Toolbar>
       <div className="flex flex-wrap gap-4 items-center rounded-2xl border border-white/10 bg-gradient-to-r from-cyan-950 to-card p-4">
-        <img src={rewind ? "/rewind.webp" : poster} alt="" className="w-16 rounded-xl" />
+        <img
+          src={premier ? "/premier.jpg" : rewind ? "/rewind.webp" : poster}
+          alt=""
+          className="w-16 rounded-xl"
+        />
         <div className="flex-1 min-w-44">
           <h2 className="text-xl font-bold">{name}</h2>
           <p className="text-sm text-white/75">
@@ -207,7 +222,7 @@ function Campaign({ rewind }: { rewind: boolean }) {
         </Panel>
       </div>
       <Panel
-        title={rewind ? "Scorecard activity" : "Fan pass activity"}
+        title={rewind || premier ? "Scorecard activity" : "Fan pass activity"}
         eyebrow="Button clicks do not confirm posts"
       >
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">

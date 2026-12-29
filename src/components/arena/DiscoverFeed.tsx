@@ -1,3 +1,4 @@
+import { spotlightPicks } from "@/lib/spotlight-picks";
 import { Link } from "@tanstack/react-router";
 import { useState, useRef, useEffect } from "react";
 import { ArrowUpRight, Bot, Check, ChevronDown, SlidersHorizontal, Zap } from "lucide-react";
@@ -15,28 +16,60 @@ export function DiscoverList({
   bests,
   title,
   ranked = false,
-}: ListProps & { title?: string; ranked?: boolean }) {
+  pinned = false,
+}: ListProps & { title?: string; ranked?: boolean; pinned?: boolean }) {
   const [expanded, expand] = useState(false);
-  if (!items.length) return null;
-  const visible = expanded || !title ? items : items.slice(0, 5);
+  if (!items.length && !pinned) return null;
+  const limit = pinned ? 5 - spotlightPicks.length : 5;
+  const visible = expanded || !title ? items : items.slice(0, limit);
   let previous: string | undefined;
   return (
     <section className="space-y-3">
       {title && (
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xl sm:text-2xl tracking-tight font-bold">{title}</h2>
-          {items.length > 5 && (
+          {items.length > limit && (
             <button
               className="min-h-11 text-volt text-sm font-bold"
               aria-expanded={expanded}
               onClick={() => expand(!expanded)}
             >
-              {expanded ? "Show less" : "View all (" + items.length + ") →"}
+              {expanded
+                ? "Show less"
+                : "View all (" + (items.length + (pinned ? spotlightPicks.length : 0)) + ") →"}
             </button>
           )}
         </div>
       )}
       <div className="grid gap-2 md:grid-cols-3 md:gap-4 xl:grid-cols-5">
+        {pinned &&
+          spotlightPicks.map((p) => (
+            <Link
+              key={p.to}
+              to={p.to}
+              className="group min-w-0 max-md:flex max-md:items-center max-md:gap-3 max-md:bg-white/[.055] rounded-xl overflow-hidden focus-visible:outline-volt"
+            >
+              <div className="relative overflow-hidden rounded-xl max-md:w-[5.25rem] max-md:shrink-0 max-md:self-stretch max-md:min-h-20 md:aspect-[1.65] md:mb-3">
+                <img
+                  src={p.image}
+                  alt=""
+                  className="absolute size-full object-cover object-[60%_35%] motion-safe:transition-transform group-hover:scale-105"
+                />
+                <span className="hidden md:block absolute top-2 left-2 text-xs font-bold bg-volt text-black px-2 py-1 rounded-md">
+                  Spotlight
+                </span>
+              </div>
+              <div className="max-md:py-2 max-md:pr-3">
+                <h3 className="font-bold text-sm md:text-base leading-tight group-hover:text-volt">
+                  {p.title}
+                </h3>
+                <p className="text-xs text-foreground/70 mt-1">
+                  <span className="md:hidden text-volt">Spotlight · </span>
+                  {p.category} · Timed challenge
+                </p>
+              </div>
+            </Link>
+          ))}
         {visible.map((q, i) => {
           const image = cover(q.id, q.title, q.arena_category ?? "", previous);
           previous = image;
@@ -136,7 +169,7 @@ export function DiscoverFeed({
   const popular = trending.length
     ? trending
     : [...items].sort((a, b) => b.play_count - a.play_count);
-  const excluded = new Set([...popular.slice(0, 5), ...slides.slice(0, 7)].map((q) => q.id));
+  const excluded = new Set([...popular.slice(0, 5), ...slides.slice(0, 6)].map((q) => q.id));
   const freshPicks = picks.filter((q) => !excluded.has(q.id));
   const suggestions = freshPicks.length ? freshPicks : picks;
   const recommended = suggestions.length
@@ -217,7 +250,8 @@ export function DiscoverFeed({
           <DiscoverList
             key={trending.length ? "trending" : "popular"}
             items={popular}
-            title={trending.length ? "Trending now" : "Popular quizzes"}
+            title="Trending now"
+            pinned
             ranked={!!trending.length}
             bests={bests}
           />

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.use({ userAgent: "WhatsApp/2.24.10.15 A" });
 
-for (const slug of ["baraka", "rewind"]) {
+for (const slug of ["baraka", "rewind", "premier-league"]) {
   test(slug + " exposes a lightweight link preview without JavaScript", async ({ request }) => {
     const page = await request.get("/" + slug);
     expect(page.ok()).toBeTruthy();

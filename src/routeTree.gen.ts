@@ -20,6 +20,7 @@ import { Route as CreateRouteImport } from './routes/create'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as HostingRouteImport } from './routes/hosting'
 import { Route as LeaguesRouteImport } from './routes/leagues'
+import { Route as PremierLeagueRouteImport } from './routes/premier-league'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RequestHostingRouteImport } from './routes/request-hosting'
 import { Route as RewindRouteImport } from './routes/rewind'
@@ -98,6 +99,11 @@ const HostingRoute = HostingRouteImport.update({
 const LeaguesRoute = LeaguesRouteImport.update({
   id: '/leagues',
   path: '/leagues',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PremierLeagueRoute = PremierLeagueRouteImport.update({
+  id: '/premier-league',
+  path: '/premier-league',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -233,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/hosting': typeof HostingRoute
   '/leagues': typeof LeaguesRouteWithChildren
+  '/premier-league': typeof PremierLeagueRoute
   '/profile': typeof ProfileRoute
   '/request-hosting': typeof RequestHostingRoute
   '/rewind': typeof RewindRoute
@@ -268,6 +275,7 @@ export interface FileRoutesByTo {
   '/create': typeof CreateRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/hosting': typeof HostingRoute
+  '/premier-league': typeof PremierLeagueRoute
   '/profile': typeof ProfileRoute
   '/request-hosting': typeof RequestHostingRoute
   '/rewind': typeof RewindRoute
@@ -305,6 +313,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/hosting': typeof HostingRoute
   '/leagues': typeof LeaguesRouteWithChildren
+  '/premier-league': typeof PremierLeagueRoute
   '/profile': typeof ProfileRoute
   '/request-hosting': typeof RequestHostingRoute
   '/rewind': typeof RewindRoute
@@ -344,6 +353,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/hosting'
     | '/leagues'
+    | '/premier-league'
     | '/profile'
     | '/request-hosting'
     | '/rewind'
@@ -379,6 +389,7 @@ export interface FileRouteTypes {
     | '/create'
     | '/dashboard'
     | '/hosting'
+    | '/premier-league'
     | '/profile'
     | '/request-hosting'
     | '/rewind'
@@ -415,6 +426,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/hosting'
     | '/leagues'
+    | '/premier-league'
     | '/profile'
     | '/request-hosting'
     | '/rewind'
@@ -453,6 +465,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   HostingRoute: typeof HostingRoute
   LeaguesRoute: typeof LeaguesRouteWithChildren
+  PremierLeagueRoute: typeof PremierLeagueRoute
   ProfileRoute: typeof ProfileRoute
   RequestHostingRoute: typeof RequestHostingRoute
   RewindRoute: typeof RewindRoute
@@ -547,6 +560,13 @@ declare module '@tanstack/react-router' {
       path: '/leagues'
       fullPath: '/leagues'
       preLoaderRoute: typeof LeaguesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/premier-league': {
+      id: '/premier-league'
+      path: '/premier-league'
+      fullPath: '/premier-league'
+      preLoaderRoute: typeof PremierLeagueRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -786,6 +806,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   HostingRoute: HostingRoute,
   LeaguesRoute: LeaguesRouteWithChildren,
+  PremierLeagueRoute: PremierLeagueRoute,
   ProfileRoute: ProfileRoute,
   RequestHostingRoute: RequestHostingRoute,
   RewindRoute: RewindRoute,

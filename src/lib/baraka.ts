@@ -92,6 +92,7 @@ export const question = z
 export type Question = z.infer<typeof question>;
 export type Edition = { questions: Question[]; version: number };
 export type Run = {
+  premier?: boolean;
   maximum?: number;
   total: number;
   version: number;
