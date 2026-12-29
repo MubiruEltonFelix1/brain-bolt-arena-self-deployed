@@ -1,3 +1,4 @@
+import { ArenaArtwork } from "./ArenaVisuals";
 import { BedrockCoach } from "./BedrockCoach";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { Link } from "@tanstack/react-router";
@@ -18,13 +19,13 @@ function Bolt({ children }: { children: ReactNode }) {
   return (
     <section
       aria-label="Bolt companion"
-      className="text-left rounded-3xl border border-cyan-300/20 bg-linear-to-br from-[#103648] via-[#0b2134] to-[#181638] p-4 sm:p-6 space-y-4"
+      className="text-left rounded-3xl border border-cyan-300/20 bg-linear-to-br from-[#153544] via-[#0b1a29] to-[#0c1222] p-4 sm:p-6 space-y-4"
     >
       <div className="flex items-center gap-3">
-        <img src="/crew/000.webp" alt="" className="size-16 rounded-full bg-cyan-300/10" />
+        <img src="/crew/000.webp" alt="" className="size-14 rounded-2xl bg-cyan-300/10" />
         <div>
-          <p className="text-volt text-xs font-bold tracking-widest uppercase">BrainBolt</p>
-          <h2 className="text-2xl font-bold">Bolt • Your coach</h2>
+          <p className="text-volt text-xs font-bold tracking-widest uppercase">Personal coach</p>
+          <h2 className="text-2xl font-bold">Bolt AI</h2>
         </div>
       </div>
       {children}
@@ -75,46 +76,62 @@ export function BoltCoach({
               setIndex(0);
             }}
             aria-pressed={goal === g}
-            className="text-sm font-bold rounded-full min-h-11 px-3 bg-white/5 aria-pressed:bg-cyan-200 aria-pressed:text-black"
+            className="text-sm font-bold rounded-xl min-h-11 px-3 bg-white/5 aria-pressed:bg-volt aria-pressed:text-black"
           >
             {g}
           </button>
         ))}
       </div>
-      <div aria-live="polite">
-        <p className="text-sm text-white/80">
-          {streak >= 2 && `${streak} days in a row! `}
-          {pick.reason}
-        </p>
-        <h3 className="font-bold text-xl mt-2 break-words">{pick.q.title}</h3>
+      <div
+        className="grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)] items-center rounded-2xl bg-black/20 p-3"
+        aria-live="polite"
+      >
+        <ArenaArtwork
+          quizId={pick.q.id}
+          title={pick.q.title}
+          category={pick.q.arena_category}
+          className="h-28 rounded-xl overflow-hidden"
+        />
+        <div>
+          <p className="text-xs font-semibold text-cyan-200">
+            {pick.q.question_count} questions {streak >= 2 && ` · ${streak} day streak`}
+          </p>
+          <h3 className="font-bold text-xl mt-1 break-words">{pick.q.title}</h3>
+          <p className="text-sm text-white/75 mt-1">{pick.reason}</p>
+        </div>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid sm:grid-cols-2 gap-2">
         <Link to="/arena/$quizId" params={{ quizId: pick.q.id }} className={action}>
           View quiz <ArrowRight size={18} />
         </Link>
-        {picks.length > 1 && (
-          <button
-            className="flex items-center gap-2 font-bold px-3 min-h-11"
-            onClick={() => setIndex(index + 1)}
-          >
-            <RefreshCw size={16} />
-            Another pick
-          </button>
-        )}
+        <BedrockCoach
+          key={goal + pick.q.id}
+          topic={pick.q.title}
+          summary={goal + " · " + streak + " day streak. " + pick.reason}
+        />
       </div>
-      <BedrockCoach
-        key={goal + pick.q.id}
-        topic={pick.q.title}
-        summary={goal + " · " + streak + " day streak. " + pick.reason}
-      />
+      {picks.length > 1 && (
+        <button
+          className="flex mx-auto items-center gap-2 font-semibold text-sm text-cyan-100 min-h-11"
+          onClick={() => setIndex(index + 1)}
+        >
+          <RefreshCw size={15} /> Another pick
+        </button>
+      )}
     </Bolt>
   );
 }
 
-export function AskBolt({ card }: { card: Card }) {
+export function AskBolt({ card, correct }: { card: Card; correct?: boolean }) {
   const { user } = useAuthUser();
   if (user && !user.is_anonymous && !card.audio && !card.image)
-    return <BedrockCoach card={card} topic={card.question} />;
+    return (
+      <BedrockCoach
+        scene={correct === undefined ? "review" : correct ? "correct" : "missed"}
+        card={card}
+        topic={card.question}
+      />
+    );
   return <LocalBolt card={card} />;
 }
 function LocalBolt({ card }: { card: Card }) {

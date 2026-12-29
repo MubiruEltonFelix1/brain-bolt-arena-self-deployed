@@ -15,3 +15,24 @@ The server uses the same BrainBoltAiService provider selection as the quiz gener
 ## Deployment check
 
 Sign in with a test player, request a study plan and submit one practice answer. Check for new successful ai.bolt_coach rows with the expected model. Repeating the same plan immediately should not create a second row. Confirm that a guest can still finish a quiz and review missed questions.
+
+## Phase 20 — Interface and contextual actions
+
+Open **Ask Bolt AI** from My Arena or **Warm up with Bolt AI** from a playable quiz. The warm-up uses the title and, for returning players, available best accuracy. It never loads the upcoming question bank. During play, coaching is available only after the answer is revealed. The review deck also offers explanations after reveal. Audio and image prompts retain manual review.
+
+Opening the panel reads the balance without starting inference. Selecting an action sends a request immediately. A missed practice question offers a breakdown or memory tip. A correct one offers a deeper explanation. Follow-up chips leave typed drafts alone. Open the style and memory controls above the composer to change tone or clear exchanges.
+
+## Agreed Bolt AI sequence
+
+| Phase | Scope | Priority |
+| --- | --- | --- |
+| 20 | Bolt AI interface redesign and contextual actions | Critical |
+| 21 | Memory, personalisation and performance intelligence | Critical |
+| 22 | Bolt AI Studio and conversational slide editing | Critical |
+| 23 | Document uploads and knowledge retrieval | High |
+| 24 | Adaptive challenges and personal training | High |
+| 25 | Humans vs AI 2.0 | High |
+| 26 | Bolt Newsroom and automated Spotlight drafts | High |
+| 27 | AI Host and voice commentary | Medium |
+| 28 | Advanced model routing, monetisation and cost analytics | High |
+| 29 | BrainBolt Bench and AI evaluation infrastructure | Strategic |

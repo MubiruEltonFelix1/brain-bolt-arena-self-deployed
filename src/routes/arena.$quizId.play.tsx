@@ -863,7 +863,7 @@ function RevealCard({
       <p className="mt-4 font-mono text-sm uppercase text-foreground/80">
         +<span className="text-volt">{points}</span> pts
       </p>
-      {answer !== "—" && <AskBolt card={card} />}
+      {answer !== "—" && <AskBolt card={card} correct={correct} />}
       <button
         onClick={onNext}
         className="mt-6 w-full bg-volt text-background font-display text-lg py-3 skew-cta active:scale-95 transition-transform"
