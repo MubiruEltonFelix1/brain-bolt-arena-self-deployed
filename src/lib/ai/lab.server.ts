@@ -8,6 +8,8 @@ import {
   grade,
   price,
   reserve,
+  outputLimit,
+  isGpt,
   type Model,
   type Run,
   type Result,
@@ -47,7 +49,16 @@ export async function infer(run: Run, model: Model, client = runtime): Promise<R
       new ConverseCommand({
         modelId: models[model][1],
         messages: [{ role: "user", content: [{ text: run.prompt }] }],
-        inferenceConfig: { maxTokens: run.limit },
+        inferenceConfig: { maxTokens: outputLimit(model, run.limit) },
+        ...(isGpt(model)
+          ? {
+              system: [
+                {
+                  text: "Reasoning: low\nKeep deliberation brief. Give only the requested final answer.",
+                },
+              ],
+            }
+          : {}),
         ...(model === "deepseek"
           ? { additionalModelRequestFields: { reasoning_effort: "none" } }
           : {}),
@@ -81,7 +92,14 @@ export async function infer(run: Run, model: Model, client = runtime): Promise<R
       text,
       latency: Date.now() - start,
       outcome,
-      grade: outcome === "ok" ? grade(run, text) : "—",
+      grade:
+        outcome === "ok"
+          ? grade(run, text)
+          : outcome === "Truncated"
+            ? text
+              ? "Partial answer"
+              : "No final text"
+            : "—",
     };
   } catch (e) {
     const name = e instanceof Error ? e.name : "";

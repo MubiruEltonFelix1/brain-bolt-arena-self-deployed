@@ -8,6 +8,9 @@ import {
   taskKeys,
   price,
   reserve,
+  outputLimit,
+  quizFormat,
+  isGpt,
   bytes,
   type Status,
   type Result,
@@ -32,7 +35,7 @@ export function AiLab() {
   const [message, setMessage] = useState("");
   const [task, setTask] = useState<Task>("quiz");
   const [prompt, setPrompt] = useState<string>(tasks.quiz[1]);
-  const [limit, setLimit] = useState<Run["limit"]>(512);
+  const [limit, setLimit] = useState<Run["limit"]>("auto");
   const [selected, select] = useState<Model[]>(["lite", "oss20"]);
   const [access, setAccess] = useState<Record<string, string>>({});
   const [results, setResults] = useState<Result[]>([]);
@@ -80,7 +83,10 @@ export function AiLab() {
     );
   const remaining = Math.max(0, status.cap - status.used);
   const hold = selected.reduce((n, m) => n + reserve(m, limit), 0);
-  const estimate = selected.reduce((n, m) => n + price(m, Math.ceil(bytes(prompt) / 4), limit), 0);
+  const estimate = selected.reduce(
+    (n, m) => n + price(m, Math.ceil(bytes(prompt) / 4), outputLimit(m, limit)),
+    0,
+  );
   const blocked = status.paused
     ? "AI paused"
     : !selected.length
@@ -201,11 +207,14 @@ export function AiLab() {
               className="rounded-lg bg-card p-2 text-foreground"
               value={limit}
               onChange={(e) => {
-                setLimit(Number(e.target.value) as Run["limit"]);
+                setLimit(
+                  e.target.value === "auto" ? "auto" : (Number(e.target.value) as Run["limit"]),
+                );
                 setResults([]);
               }}
             >
-              {[256, 512, 1024].map((n) => (
+              <option value="auto">Auto · by model</option>
+              {[256, 512, 1024, 2048].map((n) => (
                 <option key={n} value={n}>
                   {n} tokens
                 </option>
@@ -236,6 +245,8 @@ export function AiLab() {
           </button>
         </div>
         <p className={muted}>
+          {selected.some(isGpt) && "GPT-OSS reasoning counts toward the output limit. "}
+          {limit === "auto" && "Auto allows 2,048 tokens for GPT-OSS and 512 for other models. "}
           Estimates assume four bytes per input token and the full output limit. Holds cover 8,192
           input tokens plus output and remain if usage is unknown.
         </p>
@@ -255,7 +266,20 @@ export function AiLab() {
                 {r.latency} ms · {r.input ?? "?"} in / {r.output ?? "?"} out ·{" "}
                 {r.cost === null ? "Held" : money(r.cost)}
               </p>
-              <div className="whitespace-pre-wrap break-words text-sm leading-6">{r.text}</div>
+              {r.outcome === "Truncated" && (
+                <p className="text-sm text-amber-300">
+                  Output limit reached.{" "}
+                  {outputLimit(r.model, limit) < 2048
+                    ? "Select 2,048 tokens and run again."
+                    : "Try a shorter task or request a more concise answer."}
+                </p>
+              )}
+              {r.grade.startsWith("Invalid") && (
+                <p className="text-sm text-amber-300">{quizFormat(r.text).detail}</p>
+              )}
+              <div className="whitespace-pre-wrap break-words text-sm leading-6">
+                {r.grade === "Valid JSON in Markdown" ? quizFormat(r.text).json : r.text}
+              </div>
             </article>
           ))}
         </section>

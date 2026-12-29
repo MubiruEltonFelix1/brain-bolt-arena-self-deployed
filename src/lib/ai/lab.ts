@@ -13,7 +13,7 @@ export const models = {
 export const tasks = {
   quiz: [
     "Quiz JSON",
-    "Write one challenging question on Ugandan geography. Return only JSON with keys question (string), choices (four distinct strings), correct (zero-based integer index), explanation (short string).",
+    'Write one challenging but unambiguous question on Ugandan geography. Return a single JSON object only. No Markdown, code fences or preamble. Follow this exact shape: {"question":"...","choices":["A","B","C","D"],"correct":0,"explanation":"..."}. Replace the placeholders with four distinct answers (each at most 140 characters), a numeric zero-based index from 0 to 3 and a one-sentence explanation. Keep question and explanation under 400 characters each.',
   ],
   coach: [
     "Coaching",
@@ -65,7 +65,13 @@ export const request = z.discriminatedUnion("action", [
       .min(1)
       .max(4000)
       .refine((s) => bytes(s) <= 4000),
-    limit: z.union([z.literal(256), z.literal(512), z.literal(1024)]),
+    limit: z.union([
+      z.literal(256),
+      z.literal(512),
+      z.literal(1024),
+      z.literal(2048),
+      z.literal("auto"),
+    ]),
   }),
 ]);
 export type RequestData = z.infer<typeof request>;
@@ -74,17 +80,30 @@ export function price(m: Model, input: number, output: number) {
   const [, , i, o] = models[m];
   return Math.ceil((Math.round(i * 1000) * input + Math.round(o * 1000) * output) / 1000);
 }
-export const reserve = (m: Model, limit: number) => price(m, 8192, limit);
+export const isGpt = (m: Model) => m === "oss20" || m === "oss120";
+export const outputLimit = (m: Model, limit: Run["limit"]) =>
+  limit === "auto" ? (isGpt(m) ? 2048 : 512) : limit;
+export const reserve = (m: Model, limit: Run["limit"]) => price(m, 8192, outputLimit(m, limit));
+export function quizFormat(text: string) {
+  const fence = /^`{3}(?:json)?\s*([\s\S]*?)\s*`{3}$/i.exec(text.trim());
+  const json = fence ? fence[1] : text.trim();
+  try {
+    const parsed = practiceSchema.safeParse(JSON.parse(json));
+    if (!parsed.success) {
+      const fields = [...new Set(parsed.error.issues.map((i) => i.path[0] ?? "object"))];
+      return { grade: "Invalid format", detail: "Check quiz fields — " + fields.join(", ") };
+    }
+    return { grade: fence ? "Valid JSON in Markdown" : "Valid format", json };
+  } catch {
+    return {
+      grade: "Invalid JSON",
+      detail: "Expected a single JSON object without surrounding prose.",
+    };
+  }
+}
 export function grade(run: Run, text: string) {
   if (run.prompt !== tasks[run.task][1]) return "Manual review";
-  if (run.task === "quiz") {
-    try {
-      if (practiceSchema.safeParse(JSON.parse(text)).success) return "Valid format";
-    } catch {
-      /* invalid JSON */
-    }
-    return "Invalid format";
-  }
+  if (run.task === "quiz") return quizFormat(text).grade;
   if (run.task === "logic" || run.task === "culture")
     return text.trim().toLowerCase() === (run.task === "logic" ? "7" : "jinja")
       ? "Exact match"
