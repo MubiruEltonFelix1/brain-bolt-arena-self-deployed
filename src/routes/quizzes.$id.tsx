@@ -1,3 +1,5 @@
+import { BoltStudio } from "@/components/quiz/BoltStudio";
+import { project, rowPatch, type Slide } from "@/lib/ai/studio";
 import { SlideRail } from "@/components/quiz/SlideRail";
 import { MobileIcon } from "@/components/MobileIcon";
 import {
@@ -1737,6 +1739,8 @@ function QuizEditor() {
                       index={i < 0 ? 0 : i}
                       total={questions.length}
                       question={q}
+                      quizId={id}
+                      onStudioSaved={(patch) => setQuestions(prev => prev.map(row => row.id === q.id ? {...row,...patch} : row))}
                       quizDefaultTime={quiz.time_per_question}
                       sections={categorized ? orderedSections : null}
                       collapsed={collapsedIds.has(q.id)}
@@ -1964,6 +1968,8 @@ function ScrollToTopButton() {
 }
 
 function QuestionEditor({
+  quizId,
+  onStudioSaved,
   index,
   total,
   question,
@@ -1979,6 +1985,8 @@ function QuestionEditor({
   index: number;
   total: number;
   question: Question;
+  quizId: string;
+  onStudioSaved: (patch: Partial<Question>) => void;
   quizDefaultTime: number;
   /** Non-null only while the quiz is categorized. */
   sections: QuizSection[] | null;
@@ -1994,6 +2002,24 @@ function QuestionEditor({
     () => setLocal(question),
     [question.id, question.position, question.is_playable, question.section_id],
   );
+
+  async function applyStudio(from: Slide, to: Slide) {
+    // Compare the original values in the same write, including the answer index.
+    const patch = rowPatch(from, to);
+    let write = supabase.from("questions").update(patch)
+      .eq("id", local.id).eq("quiz_id", quizId)
+      .eq("question_type", from.type).eq("text", from.text)
+      .eq("point_value", from.points).eq("correct_index", local.correct_index)
+      .eq("options", JSON.stringify(local.options));
+    write = from.seconds === null
+      ? write.is("time_limit_sec", null)
+      : write.eq("time_limit_sec", from.seconds);
+    const { data, error } = await write.select("id").maybeSingle();
+    if (error || !data) return false;
+    setLocal(prev => ({ ...prev, ...patch }));
+    onStudioSaved(patch);
+    return true;
+  }
 
   function setOption(i: number, val: string) {
     const opts = [...local.options];
@@ -2368,6 +2394,9 @@ function QuestionEditor({
             />
           )}
 
+          {!collapsed && (
+            <BoltStudio quizId={quizId} index={index} source={project(local)} apply={applyStudio} />
+          )}
           <button
             onClick={onDelete}
             className="font-mono text-xs uppercase ml-auto text-pink-shock hover:underline shrink-0"

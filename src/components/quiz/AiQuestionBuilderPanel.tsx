@@ -1,3 +1,5 @@
+import { BoltStudio } from "./BoltStudio";
+import { draftPatch, project } from "@/lib/ai/studio";
 import { DraftSlides } from "./DraftSlides";
 import { MobileIcon } from "@/components/MobileIcon";
 // AI Question Builder panel.
@@ -453,18 +455,31 @@ export function AiQuestionBuilderPanel({
             <div className="space-y-4">
               <DraftSlides questions={draft.questions} excluded={draft.excluded} locked={locked}>
                 {(q, i) => (
-                  <DraftCard
-                    index={i}
-                    question={q}
-                    excluded={draft.excluded.has(i)}
-                    regenerating={regeneratingIdx === i}
-                    onEdit={(patch) => onEditField(i, patch)}
-                    onRegenerate={() => onRegenerate(i)}
-                    onRemove={() => {
-                      onRemove(i);
-                    }}
-                    onToggleExcluded={() => onToggleExcluded(i)}
-                  />
+                  <div className="space-y-3">
+                    <BoltStudio
+                      draft
+                      quizId={quizId}
+                      index={i}
+                      disabled={locked || generating}
+                      source={project(questionToDbRow(q, i))}
+                      apply={async (from, to) => {
+                        onEditField(i, draftPatch(from, to));
+                        return true;
+                      }}
+                    />
+                    <DraftCard
+                      index={i}
+                      question={q}
+                      excluded={draft.excluded.has(i)}
+                      regenerating={regeneratingIdx === i}
+                      onEdit={(patch) => onEditField(i, patch)}
+                      onRegenerate={() => onRegenerate(i)}
+                      onRemove={() => {
+                        onRemove(i);
+                      }}
+                      onToggleExcluded={() => onToggleExcluded(i)}
+                    />
+                  </div>
                 )}
               </DraftSlides>{" "}
               <div className="flex gap-2 flex-wrap items-center pt-2 border-t border-border">
