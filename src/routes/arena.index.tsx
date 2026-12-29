@@ -5,12 +5,12 @@ import { TrainingGuide } from "@/components/TrainingGuide";
 import { ArenaTabs } from "@/components/arena/ArenaTabs";
 import { LeagueHub } from "@/components/league/LeagueHub";
 import { supabase } from "@/integrations/supabase/client";
-import { Creators, LiveNow, Personalize, Shelves, Trending } from "@/components/arena/Hub";
+import { Creators, LiveNow, Shelves } from "@/components/arena/Hub";
 import { discovery, collections } from "@/lib/arena-hub";
 import { catalogueSearch } from "@/lib/arena-discovery";
-import { DailyBolt } from "@/components/arena/DailyBolt";
+import { DiscoverFeed, DiscoverList } from "@/components/arena/DiscoverFeed";
 import { Spotlight } from "@/components/arena/Spotlight";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { SiteNav } from "@/components/site-nav";
 import { useQuery } from "@tanstack/react-query";
@@ -28,7 +28,7 @@ import {
 import { ArenaEmptyState } from "@/components/arena/ArenaVisuals";
 import { ARENA_LENGTH_FILTERS, LOADING, arenaSortLabel } from "@/lib/terminology";
 import { z } from "zod";
-import { Topics, QuizGrid } from "@/components/arena/Discovery";
+
 import { Bookmarks, useBookmarks } from "@/components/arena/Bookmarks";
 import { Collection } from "@/components/arena/Collection";
 import { groupTopics, topicKey, uniqueRows, spotlightItems } from "@/lib/arena-discovery";
@@ -177,7 +177,7 @@ function ArenaPage() {
       />
 
       <main className="max-w-[1400px] mx-auto px-4 sm:px-8 pt-5 pb-24 space-y-5">
-        <header className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
+        <header className="flex items-center gap-3 sm:gap-6">
           <h1 className="font-display font-black italic uppercase text-4xl md:text-5xl tracking-tight">
             Arena<span className="text-volt">.</span>
           </h1>
@@ -185,10 +185,12 @@ function ArenaPage() {
             <button
               aria-label="Search Arena challenges"
               onClick={() => setSearchOpen(true)}
-              className="flex flex-1 items-center gap-3 rounded-xl bg-white/[.075] border border-white/15 px-4 min-h-12 text-foreground/70 min-w-44 hover:text-volt text-sm text-left"
+              className="flex flex-1 items-center gap-3 rounded-xl bg-white/[.075] border border-white/15 px-4 min-h-12 text-foreground/70 min-w-0 hover:text-volt text-sm text-left"
             >
               <Search className="size-5" />
-              Search quizzes, topics or creators
+              <span>
+                Search quizzes<span className="hidden sm:inline">, topics or creators</span>
+              </span>
             </button>
           )}
         </header>
@@ -281,33 +283,25 @@ function ArenaPage() {
         ) : (
           <>
             <Spotlight items={slides} bests={personalBests} />
-            <Trending items={trending} />
-            <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-bold text-volt">
-              <Link to="/arena" search={{ tab: "collections" }} className="py-3">
-                Browse collections →
-              </Link>
-              <Link to="/arena" search={{ tab: "creators" }} className="py-3">
-                Browse creators →
-              </Link>
-            </div>
-            <Personalize items={all} owner={user?.id ?? "guest"} bests={personalBests} />
-            <DailyBolt items={all} owner={user?.id} />
-            <Shelves items={all} />
-            {sections.catalogue.isError ? (
-              <button onClick={() => void sections.catalogue.refetch()} className="text-volt">
+            {sections.catalogue.isError && (
+              <button className="text-volt" onClick={() => void sections.catalogue.refetch()}>
                 Topics failed to load. Retry
               </button>
-            ) : (
-              <Topics categories={groups} />
             )}
-            {rows.map((row) => (
-              <QuizGrid
-                key={row.name}
-                title={row.name}
-                items={row.items}
-                personalBests={personalBests}
+            {rows.length > 0 && (
+              <DiscoverFeed
+                items={all}
+                slides={slides}
+                trending={trending}
+                rows={rows}
+                owner={user?.id}
+                bests={personalBests}
+                openFilters={() => {
+                  setSearchOpen(true);
+                  window.scrollTo(0, 0);
+                }}
               />
-            ))}
+            )}
             {!rows.length &&
               !sections.catalogue.isError &&
               (sections.loading ? (
@@ -608,7 +602,7 @@ function SearchPanel({
         </p>
       )}
 
-      {result && result.length > 0 && <QuizGrid items={result} personalBests={personalBests} />}
+      {result && result.length > 0 && <DiscoverList items={result} bests={personalBests} />}
 
       {!loading && !retry && result && result.length === 0 && (
         <ArenaEmptyState

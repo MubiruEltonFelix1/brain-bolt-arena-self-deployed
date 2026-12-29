@@ -1,81 +1,11 @@
-import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Check, SlidersHorizontal, Radio, TrendingUp } from "lucide-react";
-import { toast } from "sonner";
+import { Radio } from "lucide-react";
 import { listPublicLeagues } from "@/lib/leagues/api";
 import { cover } from "@/lib/arena-discovery";
 import type { ArenaListItem } from "@/lib/arena";
-import { collections, suggested } from "@/lib/arena-hub";
+import { collections } from "@/lib/arena-hub";
 import { QuizGrid } from "./Discovery";
-import { useBookmarks } from "./Bookmarks";
-
-export function Personalize({
-  owner,
-  items,
-  bests,
-}: {
-  owner: string;
-  items: ArenaListItem[];
-  bests: Map<string, number>;
-}) {
-  const key = "brainbolt:topics:" + owner;
-  const { ids } = useBookmarks();
-  const [chosen, set] = useState<string[]>([]);
-  useEffect(() => {
-    try {
-      const a = JSON.parse(localStorage.getItem(key) ?? "[]");
-      if (Array.isArray(a)) set(a.filter((v) => typeof v === "string"));
-    } catch {
-      set([]);
-    }
-  }, [key]);
-  const picks = suggested(items, chosen, ids, bests);
-  const topics = [
-    ...new Set(items.map((q) => q.arena_category).filter((t): t is string => !!t)),
-  ].sort();
-  if (!topics.length) return null;
-  return (
-    <section className="space-y-4">
-      <details className="rounded-2xl bg-white/5 px-4">
-        <summary className="cursor-pointer flex gap-3 items-center min-h-14 text-sm font-bold">
-          <SlidersHorizontal className="text-volt" size={18} /> Personalise your feed{" "}
-          <span className="ml-auto text-volt">
-            {chosen.length ? chosen.length + " selected" : "Choose topics"}
-          </span>
-        </summary>
-        <p className="text-sm text-foreground/70">
-          Pick topics to discover more quizzes alongside your saved interests. Choices stay in this
-          browser.
-        </p>
-        <div className="flex flex-wrap gap-2 py-4">
-          {topics.map((t) => (
-            <button
-              key={t}
-              aria-pressed={chosen.includes(t)}
-              onClick={() => {
-                const next = chosen.includes(t) ? chosen.filter((v) => v !== t) : [...chosen, t];
-                set(next);
-                try {
-                  localStorage.setItem(key, JSON.stringify(next));
-                } catch {
-                  toast.error("Couldn’t save these topics in this browser.");
-                }
-              }}
-              className="flex items-center gap-1 rounded-full px-3 min-h-11 bg-white/10 aria-pressed:bg-volt aria-pressed:text-black font-bold text-sm"
-            >
-              {chosen.includes(t) && <Check size={15} />}
-              {t}
-            </button>
-          ))}
-        </div>
-      </details>
-      {picks.length > 0 && (
-        <QuizGrid items={picks} title="From your interests" personalBests={bests} />
-      )}
-    </section>
-  );
-}
 
 export function LiveNow() {
   const live = useQuery({
@@ -119,40 +49,6 @@ export function LiveNow() {
           ))}
         </div>
       )}
-    </section>
-  );
-}
-export function Trending({ items }: { items: ArenaListItem[] }) {
-  if (!items.length) return null;
-  return (
-    <section className="space-y-3">
-      <h2 className="flex gap-2 items-center text-xl font-bold">
-        <TrendingUp className="text-volt" /> Trending now
-      </h2>
-      <p className="text-sm text-foreground/70">Most completed Arena runs in the last 14 days</p>
-      <div className="grid md:grid-cols-2 gap-3">
-        {items.slice(0, 6).map((q, i) => (
-          <Link
-            key={q.id}
-            to="/arena/$quizId"
-            params={{ quizId: q.id }}
-            className="min-w-0 flex gap-3 items-center p-3 rounded-2xl bg-card hover:bg-white/10"
-          >
-            <span className="text-3xl italic font-display text-volt">#{i + 1}</span>
-            <img
-              alt=""
-              src={cover(q.id, q.title)}
-              className="w-16 sm:w-24 aspect-video rounded-lg object-cover"
-            />
-            <div className="min-w-0">
-              <h3 className="font-bold truncate">{q.title}</h3>
-              <p className="text-sm text-cyan-200">
-                {q.trend_score} {q.trend_score === 1 ? "run" : "runs"}
-              </p>
-            </div>
-          </Link>
-        ))}
-      </div>
     </section>
   );
 }
