@@ -36,7 +36,15 @@ import {
   logActionError,
 } from "@/lib/errors";
 import { toast } from "sonner";
-import { ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import {
+  SlidersHorizontal,
+  Wrench,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+} from "lucide-react";
 import {
   SECTION_TITLE_MAX,
   type QuizSection,
@@ -260,6 +268,12 @@ function QuizEditor() {
   const [selecting, setSelecting] = useState(false);
 
   const hash = useLocation({ select: (location) => location.hash });
+  const [panel, setPanel] = useState<"settings" | "tools" | null>(
+    hash === "import-csv" ? "tools" : null,
+  );
+  useEffect(() => {
+    if (hash === "import-csv" || selecting) setPanel("tools");
+  }, [hash, selecting]);
   const [activeId, setActiveId] = useState<string>();
   const [listMode, setListMode] = useState(false);
   const focused = !listMode && !selecting;
@@ -1470,11 +1484,67 @@ function QuizEditor() {
           </Link>
         </header>
         <div className="space-y-3">
-          <details className="studio-tools">
-            <summary>Quiz settings &amp; sections</summary>
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
+            {(
+              [
+                {
+                  key: "settings",
+                  Icon: SlidersHorizontal,
+                  title: "Quiz settings",
+                  hint: "Description, default timer and sections",
+                  short: "Timer & sections",
+                },
+                {
+                  key: "tools",
+                  Icon: Wrench,
+                  title: "Question tools",
+                  hint: "Import CSV, paste questions, generate with AI or share",
+                  short: "Import, AI & sharing",
+                },
+              ] as const
+            ).map(({ key, Icon, title, hint, short }) => (
+              <button
+                key={key}
+                type="button"
+                id={key + "-trigger"}
+                aria-expanded={panel === key}
+                aria-controls={key + "-panel"}
+                onClick={() => setPanel(panel === key ? null : key)}
+                className="relative flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 text-left rounded-xl border border-white/15 bg-card p-2.5 sm:p-3 transition-colors hover:border-white/40 aria-expanded:border-volt aria-expanded:bg-volt/5 focus-visible:outline-volt"
+              >
+                <span
+                  className={`rounded-lg p-1.5 sm:p-2 ${key === "settings" ? "text-sky-300 bg-sky-400/10" : "text-violet-300 bg-violet-400/15"}`}
+                >
+                  <Icon aria-hidden className="size-4 sm:size-5" />
+                </span>
+                <span className="flex-1">
+                  <span className="block text-sm font-bold">{title}</span>
+                  <span className="block text-xs text-foreground/75 mt-0.5">
+                    <span className="sm:hidden">{short}</span>
+                    <span className="hidden sm:inline">{hint}</span>
+                  </span>
+                </span>
+                <ChevronDown
+                  aria-hidden
+                  className={`absolute top-4 right-3 sm:static size-4 ${panel === key ? "rotate-180 text-volt" : ""}`}
+                />
+              </button>
+            ))}
+          </div>
+          <section
+            hidden={panel !== "settings"}
+            id="settings-panel"
+            aria-labelledby="settings-trigger"
+            className="studio-tools"
+          >
+            <p className="text-sm text-foreground/80">
+              Describe your quiz, set the default time per question and organise questions into
+              sections.
+            </p>
             <div className="space-y-4">
               <textarea
-                placeholder="DESCRIPTION (OPTIONAL)"
+                aria-label="Quiz description"
+                placeholder="Quiz description (optional)"
                 value={quiz.description ?? ""}
                 onChange={(e) => setQuiz({ ...quiz, description: e.target.value })}
                 onBlur={() => saveQuiz({ description: quiz.description })}
@@ -1482,10 +1552,14 @@ function QuizEditor() {
                 rows={2}
               />
               <div className="flex items-center gap-3">
-                <label className="font-mono text-xs uppercase text-foreground/60">
-                  Default time/round
+                <label
+                  htmlFor="quiz-default-time"
+                  className="font-mono text-xs uppercase text-foreground/60"
+                >
+                  Default time (seconds)
                 </label>
                 <input
+                  id="quiz-default-time"
                   type="number"
                   min={5}
                   max={120}
@@ -1571,9 +1645,17 @@ function QuizEditor() {
                 Delete quiz
               </button>
             </div>
-          </details>
-          <details className="studio-tools" open={hash === "import-csv" || selecting || undefined}>
-            <summary>Question tools · CSV, paste, AI &amp; sharing</summary>
+          </section>
+          <section
+            hidden={panel !== "tools"}
+            id="tools-panel"
+            aria-labelledby="tools-trigger"
+            className="studio-tools"
+          >
+            <p className="text-sm text-foreground/80">
+              Upload a CSV, paste a list or ask Bolt AI to write questions. You can also export
+              questions or send selected ones to another host.
+            </p>
             <div className="flex items-end justify-between flex-wrap gap-2">
               <h2 className="font-display text-2xl italic uppercase">
                 Questions · {questions.length}
@@ -1589,7 +1671,7 @@ function QuizEditor() {
                   onClick={downloadTemplate}
                   className="border border-border px-3 py-2.5 font-mono text-xs uppercase hover:border-volt hover:text-volt"
                 >
-                  Template
+                  Download CSV template
                 </button>
                 <CsvButton onImport={importCsv} />
                 <button
@@ -1692,7 +1774,7 @@ function QuizEditor() {
                 appendImported(rows);
               }}
             />
-          </details>
+          </section>
           {csvErrors.length > 0 && (
             <div className="border border-pink-shock/40 bg-pink-shock/5 p-4 space-y-1">
               <p className="font-mono text-xs uppercase text-pink-shock mb-2">
