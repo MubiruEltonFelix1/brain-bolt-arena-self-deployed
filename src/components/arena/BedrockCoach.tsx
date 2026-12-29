@@ -1,3 +1,5 @@
+import { useBoltProfile } from "./use-bolt-profile";
+import { defaults, focuses, coachingContext, type Preferences } from "@/lib/ai/bolt-profile";
 import {
   Sheet,
   SheetContent,
@@ -28,12 +30,11 @@ import { useAuthUser } from "@/hooks/use-auth-user";
 import type { Card } from "@/lib/bolt-coach";
 
 const errors = {
-  configuration:
-    "Bolt’s AI model is unavailable. The site administrator needs to check Bedrock access.",
+  configuration: "Bolt is unavailable right now. Please try again later.",
   limit: "Bolt is cooling down. Check the timer before asking again.",
   paused: "AI coaching is paused. You can still use the practice tools.",
   invalid: "Bolt couldn’t format this answer. Please try again.",
-  unavailable: "Bolt couldn’t reach the AI service. Please try again later.",
+  unavailable: "Bolt couldn’t respond. Please try again later.",
 };
 const button =
   "rounded-xl min-h-11 px-3 font-semibold bg-cyan-200/10 text-cyan-100 hover:bg-cyan-200/20 disabled:opacity-50";
@@ -100,8 +101,15 @@ function Conversation({
     staleTime: 0,
     retry: 1,
   });
+  const { profile, mutation } = useBoltProfile(owner, open);
+  const saved = profile.isError || profile.isFetching ? null : profile.data;
+  const [changes, edit] = useState<Partial<Preferences>>({});
+  const [notice, notify] = useState("");
+  const style = memory.time ? memory.style : (saved?.style ?? defaults.style);
+  const draft = { ...(saved ?? defaults), style, ...changes };
+  const saving = mutation.isPending;
   const wallet = balance(usage.data ?? [], now);
-  const blocked = busy || wallet.wait > 0;
+  const blocked = busy || saving || profile.isFetching || wallet.wait > 0;
   useEffect(() => {
     if (!open) return;
     const timer = setInterval(() => tick(Date.now()), 1000);
@@ -119,6 +127,19 @@ function Conversation({
   useEffect(() => {
     if (memory.time && now - memory.time >= idle && !busy) clear();
   }, [now, memory.time, busy, clear]);
+  function persist(next: Preferences | null) {
+    notify("");
+    mutation.mutate(next, {
+      onSuccess: () => {
+        if (!next || (saved?.use_results && !next.use_results)) clear();
+        else save({ ...memory, style: next.style, time: Date.now() });
+        edit({});
+        notify(
+          next ? "Preferences saved to your account." : "Saved preferences and this chat cleared.",
+        );
+      },
+    });
+  }
   const clock = (s: number) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   async function send(mode: CoachInput["mode"], prompt = message.trim()) {
     if (lock.current || blocked) return;
@@ -129,10 +150,10 @@ function Conversation({
       mode,
       topic: topic.trim().slice(0, 400),
       key: card?.answer.trim().slice(0, 500),
-      summary: summary?.slice(0, 500),
+      summary: coachingContext(saved ?? defaults, summary, scene === "warmup"),
     };
     const context = Date.now() - memory.time < idle ? memory : readMemory(null, 0);
-    input.style = context.style;
+    input.style = context.time ? context.style : (saved?.style ?? defaults.style);
     if (mode === "chat") input.message = prompt;
     if (mode === "chat" || mode === "practice") input.history = context.turns;
     try {
@@ -154,6 +175,7 @@ function Conversation({
       const bolt = "reply" in response ? response.reply : response.question;
       save({
         ...context,
+        style: input.style,
         time: Date.now(),
         turns: [...context.turns, { player: player.slice(0, 400), bolt: bolt.slice(0, 900) }].slice(
           -4,
@@ -205,6 +227,8 @@ function Conversation({
   }, [open, answer, choice, busy, error]);
   function toggle(next: boolean) {
     if (next) {
+      edit({});
+      notify("");
       tick(Date.now());
       try {
         const stored = readMemory(sessionStorage.getItem(storage), Date.now());
@@ -258,6 +282,19 @@ function Conversation({
           tabIndex={-1}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-4 outline-none [overflow-wrap:anywhere]"
         >
+          {saved && (
+            <div className="flex flex-wrap gap-2 text-xs text-cyan-100">
+              <span>
+                {saved.focus} · {style}
+              </span>
+              {saved.use_results && summary && (
+                <details>
+                  <summary className="cursor-pointer">Results in use</summary>
+                  <p className="py-2 text-slate-300">{summary}</p>
+                </details>
+              )}
+            </div>
+          )}
           {memory.turns.length > Number(!!answer) && (
             <details className="text-xs text-white/70">
               <summary className="cursor-pointer py-2">Earlier in this tab</summary>
@@ -356,6 +393,29 @@ function Conversation({
               </div>
             </div>
           )}
+          {answer && !pending && !busy && (
+            <div className="flex flex-wrap gap-2 items-center text-xs">
+              <span className="text-slate-300">Next reply</span>
+              {(["Simpler", "More detail", "Harder"] as const).map((option) => (
+                <button
+                  key={option}
+                  aria-pressed={style === option}
+                  className="rounded-full bg-white/5 aria-pressed:bg-volt/15 aria-pressed:text-volt min-h-10 px-3"
+                  disabled={saving}
+                  onClick={() => {
+                    save({
+                      ...memory,
+                      style: style === option ? "Balanced" : option,
+                      time: Date.now(),
+                    });
+                    notify("");
+                  }}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          )}
           {error && (
             <p role="alert" className="text-amber-200">
               {error}
@@ -409,16 +469,16 @@ function Conversation({
             )
           )}
           <p className="text-xs leading-relaxed text-slate-400">
-            AI can make mistakes. On request, Bedrock receives{" "}
-            {card ? "this question and answer" : "the topic and available study summary"}, your
-            message and relevant recent exchanges. Avoid personal details.
+            Bolt AI can make mistakes. Avoid sharing personal information. Replies use{" "}
+            {card ? "the revealed question and answer" : "your topic"}, recent messages
+            {saved?.use_results && summary ? " and your result summary" : ""}.
           </p>
         </div>
         <footer className="border-t border-white/10 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3">
-          <details className="text-xs">
+          <details className="text-xs max-h-[40dvh] overflow-y-auto overscroll-contain">
             <summary className="cursor-pointer flex items-center gap-2 text-slate-300">
               <SlidersHorizontal size={15} />
-              {memory.style} · Memory {memory.turns.length}/4{" "}
+              {style} · Memory {memory.turns.length}/4{" "}
               <span className="ml-auto tabular-nums text-volt">
                 {wallet.wait
                   ? "Ready in " + clock(wallet.wait)
@@ -432,20 +492,95 @@ function Conversation({
                 <button
                   className="px-3 min-h-10 rounded-full bg-white/10 aria-pressed:bg-volt aria-pressed:text-black"
                   key={style}
-                  disabled={busy}
-                  aria-pressed={memory.style === style}
-                  onClick={() => save({ ...memory, style, time: Date.now() })}
+                  disabled={busy || saving}
+                  aria-pressed={draft.style === style}
+                  onClick={() => {
+                    save({ ...memory, style, time: Date.now() });
+                    notify("");
+                  }}
                 >
                   {style}
                 </button>
               ))}
             </div>
             <div className="flex justify-between items-center">
-              <span>Clears after 15 min idle</span>
-              <button className="text-cyan-200 min-h-10" disabled={busy} onClick={clear}>
+              <span>Chat expires after 15 min idle</span>
+              <button
+                className="text-cyan-200 min-h-10"
+                disabled={busy || saving}
+                onClick={() => {
+                  clear();
+                  notify("Chat cleared. Account preferences are unchanged.");
+                }}
+              >
                 Clear memory
               </button>
             </div>
+            <fieldset
+              disabled={busy || saving || profile.isFetching}
+              className="space-y-3 border-t border-white/10 pt-3"
+            >
+              <legend className="font-semibold text-cyan-100">Across devices</legend>
+              <p className="text-slate-300">
+                Style changes apply immediately in this chat. Save to remember your style and focus
+                on your account. Chat history is saved only in this tab.
+              </p>
+              <label className="flex items-center justify-between gap-2">
+                Learning focus
+                <select
+                  value={draft.focus}
+                  className="bg-slate-800 rounded-lg p-2 min-h-10"
+                  onChange={(e) => {
+                    edit({ ...changes, focus: e.target.value as Preferences["focus"] });
+                    notify("");
+                  }}
+                >
+                  {focuses.map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex gap-2 items-center">
+                <input
+                  type="checkbox"
+                  className="accent-volt size-4"
+                  checked={draft.use_results}
+                  onChange={(e) => {
+                    edit({ ...changes, use_results: e.target.checked });
+                    notify("");
+                  }}
+                />
+                Use result summaries in coaching
+              </label>
+              {saved?.use_results && !draft.use_results && (
+                <p>Saving will clear this chat to remove earlier context.</p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  className={button}
+                  disabled={profile.isError}
+                  onClick={() => persist(draft)}
+                >
+                  Save preferences
+                </button>
+                {saved && (
+                  <button className="min-h-10 text-rose-200" onClick={() => persist(null)}>
+                    Forget preferences &amp; chat
+                  </button>
+                )}
+              </div>
+            </fieldset>
+            {profile.isError ? (
+              <button className="text-amber-200 min-h-10" onClick={() => profile.refetch()}>
+                Couldn’t load preferences. Retry
+              </button>
+            ) : mutation.isError ? (
+              <p role="alert">Couldn’t update preferences. Try again.</p>
+            ) : (
+              <p role="status" className="text-volt">
+                {saving ? "Saving…" : notice}
+              </p>
+            )}
           </details>
           <form
             className="flex items-center rounded-2xl border border-white/15 bg-white/5 p-1.5 focus-within:border-volt"

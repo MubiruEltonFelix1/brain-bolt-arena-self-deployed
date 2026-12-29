@@ -1,3 +1,4 @@
+import { insights } from "@/lib/ai/bolt-profile";
 import { ArenaArtwork } from "./ArenaVisuals";
 import { BedrockCoach } from "./BedrockCoach";
 import { useAuthUser } from "@/hooks/use-auth-user";
@@ -57,11 +58,67 @@ export function BoltCoach({
     return "Practice";
   });
   const [index, setIndex] = useState(0);
+  const stats = insights(items, rows);
   const picks = coachPicks(items, rows, played, goal);
+  const target = picks.find((p) => p.q.id === stats.review?.quiz);
   const pick = picks[index % picks.length];
   if (!pick) return null;
   return (
     <Bolt>
+      {stats.accuracy !== null && (
+        <div className="rounded-2xl border border-white/10 bg-black/15 p-4 space-y-3">
+          <div className="flex flex-wrap gap-3 justify-between items-center">
+            <div>
+              <span className="text-xs font-semibold text-cyan-100">
+                Last {stats.count} solo {stats.count === 1 ? "attempt" : "attempts"}
+              </span>
+              <p className="font-bold text-2xl">
+                {stats.accuracy}%{" "}
+                <span className="text-sm font-normal text-slate-300">average accuracy</span>
+              </p>
+            </div>
+            {stats.change !== null && (
+              <span className="text-sm font-semibold">
+                {stats.change > 0 ? "+" : ""}
+                {stats.change} percentage points vs previous 5
+              </span>
+            )}
+          </div>
+          {[stats.strength, stats.review].map(
+            (g) =>
+              g && (
+                <div key={g.name} className="text-sm">
+                  <div className="flex justify-between gap-3 mb-1">
+                    <span className="break-words">
+                      {g === stats.strength ? "Strong" : "Review"} · {g.name} · {g.count} quizzes
+                    </span>
+                    <b>{g.score}%</b>
+                  </div>
+                  <div className="rounded-full h-1.5 overflow-hidden bg-white/10">
+                    <div
+                      className={g === stats.strength ? "bg-volt h-full" : "bg-cyan-300 h-full"}
+                      style={{ width: g.score + "%" }}
+                    />
+                  </div>
+                </div>
+              ),
+          )}
+          <p className="text-xs text-slate-300">
+            {stats.review || stats.strength
+              ? "Topic scores use your latest attempt per quiz across up to 20 distinct quizzes."
+              : "Play two different quizzes in one category to unlock topic insights."}
+          </p>
+          {target && stats.review && (
+            <Link
+              className="inline-flex items-center gap-2 text-sm font-bold text-volt min-h-10"
+              to="/arena/$quizId"
+              params={{ quizId: target.q.id }}
+            >
+              Practise {stats.review.name} · {target.q.title} <ArrowRight size={15} />
+            </Link>
+          )}
+        </div>
+      )}
       <div role="group" aria-label="Coaching goal" className="flex gap-2 flex-wrap">
         {(["Practice", "Explore", "Quick game"] as const).map((g) => (
           <button
@@ -107,7 +164,7 @@ export function BoltCoach({
         <BedrockCoach
           key={goal + pick.q.id}
           topic={pick.q.title}
-          summary={goal + " · " + streak + " day streak. " + pick.reason}
+          summary={stats.summary + " Current goal is " + goal + ". " + streak + " day streak."}
         />
       </div>
       {picks.length > 1 && (

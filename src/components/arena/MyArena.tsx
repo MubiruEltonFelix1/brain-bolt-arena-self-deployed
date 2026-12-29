@@ -16,7 +16,8 @@ import { ChallengeHistory } from "./PlayHub";
 
 async function activity(owner?: string) {
   const rows: CompetitionRow[] = [];
-  if (!owner) return { rows, runs: guestHistory().reverse() };
+  const missing: string[] = [];
+  if (!owner) return { rows, missing, runs: guestHistory().reverse() };
   for (let i = 0; ; i += 200) {
     const { data, error } = await supabase
       .from("competition_results")
@@ -28,13 +29,15 @@ async function activity(owner?: string) {
       .order("id", { ascending: false })
       .range(i, i + 199);
     if (error) throw error;
-    for (const r of data)
+    for (const r of data) {
+      if (r.accuracy_percentage == null) missing.push(r.id);
       rows.push({
         ...r,
         quiz_title: "",
         session_id: r.session_id ?? "",
         accuracy_percentage: Number(r.accuracy_percentage ?? 0),
       });
+    }
     if (data.length < 200) break;
   }
   const runs: Finish[] = rows
@@ -44,7 +47,7 @@ async function activity(owner?: string) {
       score: r.final_score,
       day: dayNumber(Date.parse(r.completed_at)),
     }));
-  return { rows, runs };
+  return { rows, missing, runs };
 }
 export function MyArena({ items, saved }: { items: ArenaListItem[]; saved: ArenaListItem[] }) {
   const { user, status, retry } = useAuthUser();
@@ -61,6 +64,7 @@ export function MyArena({ items, saved }: { items: ArenaListItem[]; saved: Arena
   });
   if (status === "loading") return <p role="status">Loading My Arena…</p>;
   if (status === "error") return <button onClick={retry}>Retry account check</button>;
+  const missing = new Set(history.data?.missing);
   const runs = history.data?.runs ?? [];
   const bests = new Map<string, number>();
   for (const run of runs) bests.set(run.id, Math.max(run.score, bests.get(run.id) ?? run.score));
@@ -133,7 +137,7 @@ export function MyArena({ items, saved }: { items: ArenaListItem[]; saved: Arena
         <BoltCoach
           key={owner ?? "guest"}
           items={items}
-          rows={history.data.rows}
+          rows={history.data.rows.filter((r) => !missing.has(r.id))}
           played={[...bests.keys()]}
           streak={plan.streak}
         />

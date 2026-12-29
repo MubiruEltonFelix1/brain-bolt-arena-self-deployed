@@ -8,6 +8,12 @@ export type Database = {
   };
   public: {
     Tables: {
+      bolt_preferences: {
+        Row: { owner: string; style: string; focus: string; use_results: boolean };
+        Insert: { owner: string; style: string; focus: string; use_results?: boolean };
+        Update: { owner?: string; style?: string; focus?: string; use_results?: boolean };
+        Relationships: [];
+      };
       answers: {
         Row: {
           answer_value: Json | null;

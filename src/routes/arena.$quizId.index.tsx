@@ -292,7 +292,10 @@ function ArenaDetail() {
             if(readPendingClaim()?.returnTo==="/arena/"+quizId)void redeemPendingClaim();
           }}>Save guest result to this account</button>}
           {user && claimPhase==="preparing" && <p role="status">Saving your guest result…</p>}
-          {canStart && <BedrockCoach scene="warmup" topic={detail.title} returnTo={`/arena/${quizId}`} summary={history?.bestAccuracy != null ? `Previous best accuracy ${Math.round(history.bestAccuracy)}%. Preparing for a replay.` : "Preparing to play. Avoid spoilers."} />}
+          {canStart && <BedrockCoach scene="warmup" topic={detail.title} returnTo={`/arena/${quizId}`} summary={history?.bestAccuracy != null
+            ? [`${history.attempts} completed. Best accuracy ${Math.round(history.bestAccuracy)}%.`,
+              history.lastAccuracy != null && `Last attempt ${Math.round(history.lastAccuracy)}%.`].filter(Boolean).join(" ")
+            : undefined} />}
           {canStart && <ArenaLocker/>}
           <button
             onClick={() => navigate({ to: "/arena/$quizId/play", params: { quizId } })}
