@@ -14,4 +14,10 @@ export const spotlightPicks = [
     image: "/share/baraka-v1.jpg",
   },
   { to: "/premier-league", title: premierFeature.title, category: "Sports", image: "/premier.jpg" },
+  {
+    to: "/rewind",
+    title: "2026 Rewind: Were you even online?",
+    category: "Year in review",
+    image: "/arena/editorial/rewind.webp",
+  },
 ] as const;
