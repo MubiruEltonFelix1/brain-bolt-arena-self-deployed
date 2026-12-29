@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Toaster } from "sonner";
+import { Analytics } from "@vercel/analytics/react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -49,11 +50,12 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
         <h1 className="font-display text-3xl uppercase italic text-pink-shock">
           Something went wrong
         </h1>
-        <p className="mt-2 text-sm text-foreground/60">
-          {safeErrorMessage(error)}
-        </p>
+        <p className="mt-2 text-sm text-foreground/60">{safeErrorMessage(error)}</p>
         <button
-          onClick={() => { router.invalidate(); reset(); }}
+          onClick={() => {
+            router.invalidate();
+            reset();
+          }}
           className="mt-6 min-h-11 bg-volt text-background font-display text-lg uppercase italic px-6 py-3 skew-cta"
         >
           Try again
@@ -69,22 +71,45 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "BrainBolt — Real-time quiz arena" },
-      { name: "description", content: "Fast, gamified live quiz battles. Solo, team, and league play with real-time scoring." },
+      {
+        name: "description",
+        content:
+          "Fast, gamified live quiz battles. Solo, team, and league play with real-time scoring.",
+      },
       { property: "og:title", content: "BrainBolt — Real-time quiz arena" },
-      { property: "og:description", content: "Fast, gamified live quiz battles. Solo, team, and league play with real-time scoring." },
+      {
+        property: "og:description",
+        content:
+          "Fast, gamified live quiz battles. Solo, team, and league play with real-time scoring.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "BrainBolt — Real-time quiz arena" },
-      { name: "twitter:description", content: "Fast, gamified live quiz battles. Solo, team, and league play with real-time scoring." },
-      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/638338df-810a-43a3-a42b-fc1762ba479a" },
-      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/638338df-810a-43a3-a42b-fc1762ba479a" },
+      {
+        name: "twitter:description",
+        content:
+          "Fast, gamified live quiz battles. Solo, team, and league play with real-time scoring.",
+      },
+      {
+        property: "og:image",
+        content:
+          "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/638338df-810a-43a3-a42b-fc1762ba479a",
+      },
+      {
+        name: "twitter:image",
+        content:
+          "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/638338df-810a-43a3-a42b-fc1762ba479a",
+      },
     ],
     links: [
       { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "apple-touch-icon", href: "/favicon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap",
+      },
       { rel: "stylesheet", href: appCss },
     ],
   }),
@@ -97,9 +122,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <head><HeadContent /></head>
+      <head>
+        <HeadContent />
+      </head>
       <body>
         {children}
+        <Analytics />
         <Scripts />
       </body>
     </html>
