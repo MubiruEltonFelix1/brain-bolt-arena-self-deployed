@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import {
+  FlaskConical,
   LayoutDashboard,
   Users,
   Radio,
@@ -25,6 +26,7 @@ export type SectionKey =
   | "analytics"
   | "email"
   | "ai"
+  | "ai-lab"
   | "health"
   | "featured-quizzes"
   | "spotlight"
@@ -114,6 +116,14 @@ export const SECTIONS: Record<SectionKey, SectionDef> = {
     implemented: true,
     icon: Brain,
   },
+  "ai-lab": {
+    key: "ai-lab",
+    label: "AI Lab",
+    description: "Compare Bedrock models and track experiment spend.",
+    group: "operations",
+    implemented: true,
+    icon: FlaskConical,
+  },
   health: {
     key: "health",
     label: "System Health",
@@ -140,6 +150,7 @@ export const OPERATIONS_SECTIONS: SectionKey[] = [
   "spotlight",
   "email",
   "ai",
+  "ai-lab",
   "health",
   "audit",
 ];

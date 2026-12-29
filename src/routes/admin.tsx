@@ -1,3 +1,4 @@
+import { AiLab } from "@/components/admin/AiLab";
 import { SpotlightAnalytics } from "@/components/admin/SpotlightAnalytics";
 import { BarakaEditor } from "@/components/admin/BarakaEditor";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -114,6 +115,8 @@ function renderSection(
       );
     case "ai":
       return <AiSection />;
+    case "ai-lab":
+      return <AiLab />;
     case "health":
       return <HealthSection />;
     case "featured-quizzes":

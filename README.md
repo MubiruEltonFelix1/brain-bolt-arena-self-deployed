@@ -92,6 +92,7 @@ The [end-to-end tests](playwright.config.ts) create and clean up real accounts a
 | Arena and results | [Discovery](src/routes/arena.index.tsx) · [Solo play](src/routes/arena.$quizId.play.tsx) · [Guest result claims](docs/PHASE_9F_RESULTS_PODIUM_AND_GUEST_CONVERSION.md) |
 | Live games | [Host controls](src/routes/host.$sessionId.tsx) · [Lobby components](src/components/lobby) · [Join batching](src/lib/lobby-joins.ts) |
 | Quiz creation | [Editor](src/routes/quizzes.$id.tsx) · [Question wording](src/lib/question-presentation.ts) · [AI architecture](docs/BRAINBOLT_AI_ARCHITECTURE.md) |
+| Model comparison | [Bolt AI Lab](docs/ai-lab.md) |
 | Permissions and data | [Capability model](docs/CAPABILITY_MODEL.md) · [Supabase integration](src/integrations/supabase) · [Migration checks](scripts/migration-markers.mjs) |
 
 When contributing a gameplay change, include the steps to reproduce it, the player and host views it affects, and the checks you ran. For layout changes, include a phone screenshot and a desktop screenshot.
