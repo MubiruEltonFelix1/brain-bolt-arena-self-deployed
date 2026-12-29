@@ -1,3 +1,4 @@
+import { BedrockCoach } from "@/components/arena/BedrockCoach";
 import {redeemPendingClaim,useClaimState} from "@/lib/claim-handoff";
 import {readPendingClaim} from "@/lib/claim";
 import {ArenaLocker} from "@/components/arena/ArenaCrew";
@@ -291,6 +292,7 @@ function ArenaDetail() {
             if(readPendingClaim()?.returnTo==="/arena/"+quizId)void redeemPendingClaim();
           }}>Save guest result to this account</button>}
           {user && claimPhase==="preparing" && <p role="status">Saving your guest result…</p>}
+          {canStart && <BedrockCoach scene="warmup" topic={detail.title} returnTo={`/arena/${quizId}`} summary={history?.bestAccuracy != null ? `Previous best accuracy ${Math.round(history.bestAccuracy)}%. Preparing for a replay.` : "Preparing to play. Avoid spoilers."} />}
           {canStart && <ArenaLocker/>}
           <button
             onClick={() => navigate({ to: "/arena/$quizId/play", params: { quizId } })}
