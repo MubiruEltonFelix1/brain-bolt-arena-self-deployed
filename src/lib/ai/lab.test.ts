@@ -72,3 +72,43 @@ test("unconfirmed usage stays reserved", async () => {
     expect(JSON.stringify(result)).not.toContain("sensitive");
   }
 });
+test("auto budgets reasoning for both GPT models, with explicit limits preserved", async () => {
+  for (const model of ["oss20", "oss120", "lite"] as const) {
+    const limit = model === "lite" ? 512 : 2048;
+    expect(reserve(model, "auto")).toBe(price(model, 8192, limit));
+    expect(reserve(model, 256)).toBe(price(model, 8192, 256));
+    let sent = 0;
+    const result = await infer({ ...run, limit: "auto" }, model, {
+      send: async (cmd: { input: { inferenceConfig: { maxTokens: number } } }) => {
+        sent = cmd.input.inferenceConfig.maxTokens;
+        return {
+          stopReason: "max_tokens",
+          usage: { inputTokens: 99, outputTokens: limit },
+          output: { message: { content: [{ reasoningContent: { text: "private" } }] } },
+        };
+      },
+    } as unknown as BedrockRuntimeClient);
+    expect(sent).toBe(limit);
+    expect(result).toMatchObject({
+      text: "",
+      grade: "No final text",
+      outcome: "Truncated",
+      cost: price(model, 99, limit),
+    });
+  }
+});
+test("quiz grading distinguishes fenced JSON, malformed syntax and bad choices", () => {
+  const quiz = { ...run, task: "quiz" as const, prompt: tasks.quiz[1] };
+  const valid = JSON.stringify({
+    question: "Capital of Uganda?",
+    choices: ["Kampala", "Jinja", "Gulu", "Arua"],
+    correct: 0,
+    explanation: "Kampala is the capital.",
+  });
+  expect(grade(quiz, valid)).toBe("Valid format");
+  expect(grade(quiz, "\x60\x60\x60json\n" + valid + "\n\x60\x60\x60")).toBe(
+    "Valid JSON in Markdown",
+  );
+  expect(grade(quiz, valid.replace("Jinja", "Kampala"))).toBe("Invalid format");
+  expect(grade(quiz, valid + " extra")).toBe("Invalid JSON");
+});
