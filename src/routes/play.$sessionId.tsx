@@ -1,3 +1,5 @@
+import {completedGames,rememberCrew} from "@/lib/crew";
+import {LiveLogo} from "@/components/lobby/LiveLobby";
 import { IslandPodium } from "@/components/lobby/IslandFinale";
 import { useLobbyJoins } from "@/hooks/use-lobby-joins";
 import { mergeSeats } from "@/lib/lobby-joins";
@@ -250,6 +252,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const [session, setSession] = useState<Session | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [me, setMe] = useState<Participant | null>(null);
+  useEffect(()=>{if(session?.status==="ended"&&me?.id)completedGames(session.id)},[session?.status,session?.id,me?.id]);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [now, setNow] = useState(() => getServerAdjustedNow());
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -457,6 +460,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           (payload) => setSession((prev) => ({ ...(prev as Session), ...(payload.new as Partial<Session>) } as Session))
         )
         .on("broadcast", { event: "game:join" }, onLobbyJoin)
+        .on("broadcast", { event: "lobby:appearance" }, onLobbyJoin)
         .on("broadcast", { event: "game:answer_row" }, (msg) => countAnsweredEvent(msg))
         // game:answer — optimistic single-seat delta for the scoreboard and my
         // own row. NO full refetch: with N players each answering, a full
@@ -935,6 +939,16 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 
 
 
+  async function lobbyAction(action:"gesture"|"avatar",value:string){
+    if(!identity||session?.status!=="lobby")return false;
+    try{
+      const {data,error}=await supabase.rpc("live_lobby_action",{p_session_id:sessionId,p_participant_id:identity.id,p_secret_token:identity.secretToken,p_action:action,p_value:value});
+      if(!error&&data===true)return true;
+    }catch{/* A failed save must leave the picker open. */}
+    toast.error("Couldn't update the lobby. Please try again.");
+    return false;
+  }
+
   async function sendLobbyReaction(reactionId: LobbyReactionId) {
     if (!identity || !session || session.status !== "lobby" || reactionBusy) return;
     const def = getLobbyReaction(reactionId);
@@ -946,6 +960,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     setReactionBusy(true);
     window.setTimeout(() => setReactionBusy(false), 750);
     try {
+      if(["wave","dance","cheer"].includes(reactionId)){await lobbyAction("gesture",reactionId);return;}
       await (supabase.rpc as any)("send_lobby_reaction", {
         p_session_id: sessionId,
         p_participant_id: identity.id,
@@ -974,8 +989,9 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const ended = session.status === "ended";
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className={session.status==="lobby"?"live-world min-h-screen flex flex-col":"min-h-screen bg-background flex flex-col"}>
       <div className="px-6 py-3 border-b border-border flex items-center justify-between gap-3">
+      {session.status==="lobby"?<LiveLogo/>:<>
         <div className="min-w-0 flex items-center gap-3">
           <PlayerAvatar avatarId={me?.avatar_id ?? identity?.avatarId} seed={me?.id ?? identity?.id} size={36} />
           <div className="min-w-0">
@@ -995,7 +1011,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             <span className="sr-only">Score: </span>{me?.score.toLocaleString() ?? 0}
           </p>
         </div>
-        <button
+        </>}<button
           type="button"
           onClick={() => setSoundOn(toggleSoundMuted())}
           aria-label={soundOn ? "Mute sounds" : "Unmute sounds"}
@@ -1016,9 +1032,16 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       )}
 
 
-      <div className="flex-1 px-6 py-8 max-w-md w-full mx-auto">
+      <div className={session.status==="lobby"?"flex-1 px-4 py-3 max-w-md w-full mx-auto":"flex-1 px-6 py-8 max-w-md w-full mx-auto"}>
         {session.status === "lobby" && (
           <PlayerLobby
+            saveAvatar={async avatar_id=>{
+              if(!await lobbyAction("avatar",avatar_id))return false;
+              setMe(p=>p?{...p,avatar_id}:p);
+              setParticipants(old=>old.map(p=>p.id===identity.id?{...p,avatar_id}:p));
+              rememberCrew(avatar_id);
+              return true;
+            }}
             leagueBanner={
               league.context ? (
                 <LeagueGameBanner

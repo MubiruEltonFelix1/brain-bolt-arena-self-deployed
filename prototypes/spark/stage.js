@@ -15,7 +15,8 @@ export function mountStage(canvas, onFailure) {
     front = new T.Scene();
   illuminate(front);
   illuminate(back);
-  const animateIsland = island(back);
+  const live = !!wall.closest(".live-world,.bolt-podium");
+  const animateIsland = live ? null : island(back);
   const camera = new T.OrthographicCamera(-5, 5, 4, -4, 0.1, 80);
   camera.position.set(0, 4.8, 14);
   camera.lookAt(0, 1.2, 0);
@@ -52,8 +53,7 @@ export function mountStage(canvas, onFailure) {
     stopped = false;
   function invalidate() {
     dirty = true;
-    if (!stopped && !frame && onscreen && !document.hidden)
-      frame = requestAnimationFrame(tick);
+    if (!stopped && !frame && onscreen && !document.hidden) frame = requestAnimationFrame(tick);
   }
   document.addEventListener("visibilitychange", invalidate);
   reduce.addEventListener("change", invalidate);
@@ -84,16 +84,18 @@ export function mountStage(canvas, onFailure) {
         m.dress = makeCrew({ ...m, modelOnly: true });
         m.phase = models.length * 1.79;
         m.arrived = clock;
-        const platform = m.mesh(
-          m.rig,
-          new T.CylinderGeometry(1.51, 1.12, 0.36, 12),
-          0x294758,
-          0,
-          -0.21,
-          0,
-        );
-        m.mesh(m.rig, new T.CylinderGeometry(1.5, 1.52, 0.08, 16), 0x97d638, 0, -0.04, 0);
-        platform.rotation.y = 0.15;
+        if (!live) {
+          const platform = m.mesh(
+            m.rig,
+            new T.CylinderGeometry(1.51, 1.12, 0.36, 12),
+            0x294758,
+            0,
+            -0.21,
+            0,
+          );
+          m.mesh(m.rig, new T.CylinderGeometry(1.5, 1.52, 0.08, 16), 0x97d638, 0, -0.04, 0);
+          platform.rotation.y = 0.15;
+        }
         models.push(m);
         batches.register(m.rig);
       }
@@ -105,7 +107,8 @@ export function mountStage(canvas, onFailure) {
       m.slot = slot;
       m.dress(slot.dataset.look.split("").map(Number));
       const box = slot.getBoundingClientRect();
-      m.rig.scale.setScalar(Math.min(box.width / 3.45, box.height / 4.75));
+      m.baseScale = Math.min(box.width / (live ? 2.9 : 3.45), box.height / 4.75);
+      m.rig.scale.setScalar(m.baseScale);
       m.rig.position.set(
         box.left - rect.left + box.width / 2,
         rect.bottom - box.bottom + box.height * 0.11,
@@ -132,7 +135,7 @@ export function mountStage(canvas, onFailure) {
     dispose(rigs);
     changes.disconnect();
     canvas.removeEventListener("webglcontextlost", fail);
-    animateIsland.dispose();
+    animateIsland?.dispose();
     dispose(back);
     dispose(front);
     renderer.dispose();
@@ -164,11 +167,20 @@ export function mountStage(canvas, onFailure) {
         const m = models[i];
         const t = m.phase + clock * 2.4;
         const joined = reduce.matches ? 2 : clock - m.arrived;
+        if (live) {
+          const pop = joined < 0.65 ? 0.13 * Math.sin((Math.PI * joined) / 0.65) : 0;
+          m.rig.scale.setScalar(m.baseScale * (1 + pop));
+        }
+        const move = reduce.matches ? "" : m.slot.dataset.move;
         const cheer = m.slot.dataset.cheer === "true" && !reduce.matches;
-        const jump = cheer
-          ? Math.abs(Math.sin(t * 3)) * 0.48
-          : Math.max(0, 1 - joined * 3) ** 2 * 0.69;
+        const jump =
+          move === "wave"
+            ? 0
+            : cheer
+              ? Math.abs(Math.sin(t * 3)) * 0.48
+              : Math.max(0, 1 - joined * 3) ** 2 * 0.69;
         m.body.position.y = 1.1 + jump;
+        m.body.rotation.z = move === "dance" ? 0.22 * Math.sin(t * 4) : 0;
         m.body.scale.y = 1 + 0.018 * Math.sin(t);
         m.head.rotation.z = 0.075 * Math.sin(t);
         m.rig.rotation.set(0.13, 0.29 * Math.sin(0.38 * t), 0);
@@ -177,17 +189,21 @@ export function mountStage(canvas, onFailure) {
           (arm, i) =>
             (arm.rotation.z =
               (i * 2 - 1) *
-              (cheer
-                ? 2.1
-                : i && joined < 1.3
-                  ? 2 + 0.3 * Math.sin(t * 4)
-                  : 0.32 + 0.06 * Math.sin(t))),
+              (move === "wave"
+                ? i
+                  ? 2 + 0.5 * Math.sin(t * 5)
+                  : 0.35
+                : cheer
+                  ? 2.1
+                  : i && joined < 1.3
+                    ? 2 + 0.3 * Math.sin(t * 4)
+                    : 0.32 + 0.06 * Math.sin(t))),
         );
         m.tail.rotation.y = 0.24 * Math.sin(t);
       }
       renderer.clear();
-      animateIsland(dt, camera, true, renderer);
-      renderer.render(back, camera);
+      animateIsland?.(dt, camera, true, renderer);
+      if (!live) renderer.render(back, camera);
       renderer.clearDepth();
       batches.draw(rigs);
       renderer.render(front, overlay);

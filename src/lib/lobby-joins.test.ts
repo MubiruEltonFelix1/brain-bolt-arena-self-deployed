@@ -16,7 +16,7 @@ const seat: Seat = {
 test("all crew combinations round trip and have WebP fallbacks", () => {
   for (let n = 0; n < 8; n++)
     for (let c = 0; c < 6; c++)
-      for (let g = 0; g < 4; g++) {
+      for (let g = 0; g < 7; g++) {
         const code = crewId([n, c, g]);
         expect(parseCrew(code)).toEqual([n, c, g]);
         expect(readFileSync("public" + crewImage(code)).toString("ascii", 8, 12)).toBe("WEBP");

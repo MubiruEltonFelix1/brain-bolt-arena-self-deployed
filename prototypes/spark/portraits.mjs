@@ -35,7 +35,7 @@ try {
   await page.addScriptTag({ content: result.outputFiles[0].text });
   for (let n = 0; n < 8; n++)
     for (let c = 0; c < 6; c++)
-      for (let g = 0; g < 4; g++) {
+      for (let g = Number(process.env.FIRST_GEAR || 0); g < 7; g++) {
         const code = [n, c, g];
         const img = await page.evaluate((x) => window.portrait(x), code);
         await writeFile(dir + "/" + code.join("") + ".webp", Buffer.from(img, "base64"));
