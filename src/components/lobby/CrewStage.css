@@ -1,0 +1,8 @@
+.crew-wall:has(> canvas[data-ready="true"]:not([hidden])) [data-look] img {
+  visibility: hidden;
+}
+.crew-wall [data-look] img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

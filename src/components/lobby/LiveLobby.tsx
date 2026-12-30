@@ -155,7 +155,7 @@ export function LiveLobby({
       : undefined;
   const reaction = feed.at(-1);
   const pin = formatGameCode(code);
-  const address = joinUrl ? new URL(joinUrl).host : "";
+  const address = joinUrl ? new URL(joinUrl).host.replace(/^www\./i, "") : "";
   const copyButton = (
     <button onClick={copy} className="d-outline">
       {copied ? "Copied!" : "Copy join link"}
@@ -229,7 +229,7 @@ export function LiveLobby({
           </b>
         )}
       </div>
-      <div ref={wall} className="d-wall crew-wall" data-named={named}>
+      <div ref={wall} className="d-wall crew-wall" data-solo={n === 1} data-named={named}>
         {animate && <CrewStage />}
         {!n ? (
           <p>Waiting for players…</p>

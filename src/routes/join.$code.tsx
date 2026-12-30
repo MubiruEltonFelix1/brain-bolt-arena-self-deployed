@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { TEAM_COLORS } from "@/lib/game";
 import { getParticipant, saveParticipant } from "@/lib/participant-storage";
 import { BrandBanner } from "@/components/BrandBanner";
-import { CrewPicker } from "@/components/lobby/CrewPicker";
+import {JoinSetup} from "@/components/lobby/JoinSetup";
 import { rememberCrew } from "@/lib/crew";
 import { usePlayerLook } from "@/hooks/use-player-look";
 import type { BrandingProfile } from "@/lib/branding";
@@ -177,23 +177,15 @@ function JoinPage() {
 
 
   return (
-    <div className="min-h-screen bg-background px-6 py-12 flex flex-col">
-      <Link to="/" className="font-mono text-xs uppercase text-foreground/60 hover:text-volt">← Cancel</Link>
-
-      <div className="flex-1 max-w-sm w-full mx-auto flex flex-col justify-center space-y-8 animate-float">
-        {session.branding && <BrandBanner branding={session.branding} />}
-        <div>
-          <p className="font-mono text-xs uppercase tracking-widest text-volt">CODE {session.code}</p>
-          {codeInfo && (
-            <p className="mt-1 font-mono text-[10px] uppercase tracking-widest text-foreground/50">
-              {describeGameCode(codeInfo).label} · {describeGameCode(codeInfo).detail}
-            </p>
-          )}
-          <h1 className="font-display text-5xl italic uppercase mt-2 leading-none">
-            {session.quiz?.title ?? "Quiz Match"}
-          </h1>
-        </div>
-
+    <JoinSetup
+      code={session.code} title={session.quiz?.title??"Quiz Match"}
+      nickname={nickname} setNickname={setNickname}
+      avatar={avatarId} setAvatar={setAvatarId}
+      busy={busy} onSubmit={handleJoin}
+      cancel={<Link to="/">← Cancel</Link>}
+      info={codeInfo && <span>{describeGameCode(codeInfo).label} · {describeGameCode(codeInfo).detail}</span>}
+      banners={<>
+        {session.branding && <BrandBanner branding={session.branding}/>}
         {league.context && (
           <LeagueGameBanner
             leagueName={league.context.league_name}
@@ -205,21 +197,8 @@ function JoinPage() {
         )}
 
 
-        <form onSubmit={handleJoin} className="space-y-4">
-          <input
-            placeholder="NICKNAME"
-            maxLength={16}
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-            className="w-full bg-card border-2 border-border py-5 px-6 text-2xl font-display tracking-wider text-center focus:outline-none focus:border-volt uppercase"
-            autoFocus
-          />
-
-          <div className="space-y-2">
-            <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/60">Pick your champion</p>
-            <CrewPicker value={avatarId} onChange={setAvatarId} />
-          </div>
-
+      </>}
+    >
           {session.team_mode && (
             <div className="space-y-2">
               <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/60">Pick squad</p>
@@ -233,7 +212,7 @@ function JoinPage() {
                     <button
                       key={t.id}
                       type="button"
-                      onClick={() => setTeamId(t.id)}
+                      aria-pressed={selected} onClick={() => setTeamId(t.id)}
                       className={`p-4 border-2 text-left transition-all ${selected ? "border-volt bg-volt/5" : "border-border bg-card hover:border-foreground/40"}`}
                     >
                       <div className="size-3 mb-2" style={{ background: color }} />
@@ -245,14 +224,6 @@ function JoinPage() {
             </div>
           )}
 
-          <button
-            disabled={busy}
-            className="w-full bg-volt text-background font-display text-2xl py-5 skew-cta active:scale-95 transition-transform disabled:opacity-50"
-          >
-            {busy ? "..." : "LOCK IN"}
-          </button>
-        </form>
-      </div>
-    </div>
+    </JoinSetup>
   );
 }

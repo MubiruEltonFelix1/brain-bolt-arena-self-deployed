@@ -709,3 +709,70 @@
     flex: 1;
   }
 }
+
+/* Fit the domain as a single word within the ticket, even on narrow phones. */
+.d-host .d-address {
+  width: clamp(140px, 20vw, 420px);
+  container-type: inline-size;
+  min-width: 0;
+}
+.d-host .d-address button {
+  font-size: min(8.1cqw, 1.15em);
+  white-space: nowrap;
+}
+.d-host .d-address span {
+  font-size: min(6cqw, 0.78em);
+}
+.d-expanded .d-ticket {
+  container-type: inline-size;
+  padding-top: 2dvh;
+}
+.d-expanded .d-ticket b {
+  white-space: nowrap;
+  font-size: min(8.2cqw, 4.3dvh);
+}
+.d-expanded .d-ticket svg {
+  width: min(69vw, 45dvh, 510px);
+}
+.d-expanded[role="dialog"] {
+  gap: 1dvh;
+}
+.d-wall[data-solo="true"] > canvas {
+  width: min(100%, 58dvh);
+  margin-inline: auto;
+}
+@media (max-width: 740px) {
+  .d-host .d-address {
+    width: 100%;
+    max-width: none;
+  }
+  .d-host .d-ticket {
+    padding-inline: 7% 5%;
+  }
+  .d-host .d-address button {
+    font-size: 8.25cqw;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .d-expanded .d-ticket {
+    display: grid;
+    grid-template-columns: 1fr 42%;
+    padding: 0 8%;
+    gap: 0 2%;
+    align-content: center;
+  }
+  .d-expanded .d-ticket svg {
+    grid-column: 2;
+    grid-row: 1/4;
+    width: 100%;
+    max-height: 54dvh;
+  }
+  .d-expanded .d-ticket b {
+    font-size: 4.4cqw;
+    align-self: end;
+  }
+  .d-expanded .d-ticket strong {
+    font-size: 10cqw;
+    align-self: start;
+  }
+}

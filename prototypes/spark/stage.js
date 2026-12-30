@@ -62,7 +62,12 @@ export function mountStage(canvas, onFailure) {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const { width: w, height: h } = rect;
-    const ratio = Math.min(devicePixelRatio, 1.4, 1250 / w, Math.sqrt(650000 / (w * h))) * quality;
+    // Supersample featured characters without multiplying the cost of a crowd.
+    const featured = live && wall.querySelectorAll("[data-look]").length <= 3;
+    const ratio = featured
+      ? Math.min(Math.max(1.6, devicePixelRatio), 2.5, 2560 / w, Math.sqrt(2100000 / (w * h))) *
+        Math.max(0.85, quality)
+      : Math.min(devicePixelRatio, 1.4, 1250 / w, Math.sqrt(650000 / (w * h))) * quality;
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio))
       renderer.setSize(w, h, false);
@@ -80,7 +85,7 @@ export function mountStage(canvas, onFailure) {
 
       let m = models[active++];
       if (!m) {
-        m = buildRig(rigs, true);
+        m = buildRig(rigs, !featured);
         m.dress = makeCrew({ ...m, modelOnly: true });
         m.phase = models.length * 1.79;
         m.arrived = clock;
@@ -107,11 +112,11 @@ export function mountStage(canvas, onFailure) {
       m.slot = slot;
       m.dress(slot.dataset.look.split("").map(Number));
       const box = slot.getBoundingClientRect();
-      m.baseScale = Math.min(box.width / (live ? 2.9 : 3.45), box.height / 4.75);
+      m.baseScale = Math.min(box.width / (live ? 2.9 : 3.45), box.height / (live ? 5.45 : 4.75));
       m.rig.scale.setScalar(m.baseScale);
       m.rig.position.set(
         box.left - rect.left + box.width / 2,
-        rect.bottom - box.bottom + box.height * 0.11,
+        rect.bottom - box.bottom + box.height * (live ? 0.065 : 0.11),
         0,
       );
     }
@@ -126,6 +131,7 @@ export function mountStage(canvas, onFailure) {
   function stop() {
     if (stopped) return;
     stopped = true;
+    delete canvas.dataset.ready;
     cancelAnimationFrame(frame);
     document.removeEventListener("visibilitychange", invalidate);
     reduce.removeEventListener("change", invalidate);
