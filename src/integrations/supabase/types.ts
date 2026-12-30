@@ -903,6 +903,8 @@ export type Database = {
           code: string;
           created_at: string;
           current_question_index: number;
+          show_crowd: boolean;
+          show_board_index: number|null;
           current_question_revealed: boolean;
           current_question_started_at: string | null;
           game_mode: string;
@@ -1048,6 +1050,8 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      show_control: { Args: {p_session:string;p_round:number;p_action:string};Returns:boolean }
+      show_reaction: { Args: {p_session:string;p_round:number;p_seat:string;p_token:string;p_kind:string};Returns:boolean }
       live_lobby_action: {
         Args: { p_session_id: string; p_participant_id: string; p_secret_token: string; p_action: string; p_value: string }
         Returns: boolean

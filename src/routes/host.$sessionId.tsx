@@ -1,3 +1,5 @@
+import {Results,Remote,Mixer,Crowd,useCheers} from "@/components/live/Show";
+import {playSound} from "@/lib/sound";
 import {usePressure} from "@/components/live/Moments";
 import { MapPicker } from "@/components/MapPicker";
 import {groupResponses,type Reply} from "@/components/live/responses";
@@ -92,6 +94,7 @@ export const Route = createFileRoute("/host/$sessionId")({
 });
 
 type Session = {
+  show_crowd?:boolean; show_board_index?:number|null;
   id: string;
   code: string;
   status: string;
@@ -421,6 +424,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     setParticipants((prev) => mergeSeats<Participant>(prev, seats));
   }, load);
 
+  const cheers=useCheers();
   const { status: connStatus, recovered: connRecovered, stalled: connStalled } = useLiveChannel({
     enabled: true,
     name: `session:${sessionId}`,
@@ -436,6 +440,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             );
           },
         )
+        .on("broadcast",{event:"show:reaction"},cheers.receive)
         .on("broadcast", { event: "game:join" }, onLobbyJoin)
         .on("broadcast", { event: "lobby:appearance" }, onLobbyJoin)
         // game:answer — optimistic single-seat delta. NO full refetch: with N
@@ -532,9 +537,51 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     currentIndex >= 0 ? questions.find((q) => q.id === orderedIds[currentIndex]) : null;
   const totalRounds = orderedIds.length;
   const revealed = !!session?.current_question_revealed;
-  const [boardOpen,setBoardOpen] = useState(false);
+  const boardOpen = session?.status==="active" && revealed && session?.show_board_index===currentIndex;
+  const [mode,setMode]=useState("host");
+  const [toolsVisible,setToolsVisible]=useState(false);
+  useEffect(()=>{
+    if(mode!=="projector")return;
+    let timer:number;
+    function wake(){
+      setToolsVisible(true);
+      window.clearTimeout(timer);
+      timer=window.setTimeout(()=>setToolsVisible(false),3000)
+    }
+    window.addEventListener("pointermove",wake);
+    window.addEventListener("pointerdown",wake);
+    window.addEventListener("keydown",wake);
+    return ()=>{
+      window.clearTimeout(timer);
+      window.removeEventListener("pointermove",wake);
+      window.removeEventListener("pointerdown",wake);
+      window.removeEventListener("keydown",wake);
+    }
+  },[mode]);
+  const [auto,setAuto]=useState(false);
+  const [quiet,setQuiet]=useState<string[]>([]);
+  useEffect(()=>{if(location.hash==="#presenter")setMode("presenter")},[]);
+  async function command(action:string){
+    const {data,error}=await supabase.rpc("show_control",{p_session:sessionId,p_round:currentIndex,p_action:action});
+    if(error||!data)toast.error("Couldn't update this round. Check your connection.");
+  }
+  function setBoardOpen(open:boolean){if(!open)setAuto(false);void command(open?"board":"results")}
+  const activeShow=session?.status==="active";
+  useEffect(()=>{
+    if(mode==="presenter")return;
+    if(activeShow)playSound(boardOpen?"standings":revealed?"reveal":"go");
+    else if(session?.status==="ended")playSound("fanfare");
+  },[session?.status,activeShow,boardOpen,currentIndex,revealed]);
+  useEffect(()=>{
+    if(!auto||!activeShow||!revealed||controlPending||session?.paused_at||connStatus!=="connected"||confirmEndEarly)return;
+    const timer=setTimeout(()=>{
+      if(!boardOpen&&currentQuestion?.question_type!=="feedback")setBoardOpen(true);
+      else void nextRound()
+    },8000);
+    return ()=>clearTimeout(timer)
+  },[auto,activeShow,revealed,boardOpen,currentIndex,controlPending,session?.paused_at,connStatus,confirmEndEarly,currentQuestion?.question_type]);
   const [replay,setReplay] = useState(0);
-  useEffect(()=>{setBoardOpen(false);setReplay(0)},[currentQuestion?.id,revealed]);
+  useEffect(()=>{setReplay(0)},[currentQuestion?.id,revealed]);
   useEffect(() => {
     if (session?.status === "active") window.scrollTo(0,0);
   }, [session?.status, currentQuestion?.id, revealed]);
@@ -689,11 +736,10 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   async function nextRound() {
     await runControl(async () => {
       snapshotRanks();
-      setAnswersForRound([]);
-      setRoundStats([]);
       // League results need no client step: ending the session records the
       // permanent results and completes the league matchday server-side.
-      const { error } = await supabase.rpc("advance_question", { p_session_id: sessionId });
+      const { error,data } = await supabase.rpc("show_control", {p_session:sessionId,p_round:currentIndex,p_action:"advance"});
+      if(!error&&!data) return void toast.error("The round changed. Check the current question.");
       if (error) {
         toastError(error, { context: "nextRound (advance_question)" });
         return;
@@ -1081,16 +1127,26 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         )}
       /> : (
       <div
-        data-pressure={pressure.level} className={session.status==="active"?"sig-game live-world sig-host space-y-4":"mx-auto px-4 sm:px-6 pb-32 max-w-5xl py-8 space-y-8"}
+        data-view={activeShow?mode:undefined} data-tools={toolsVisible} data-pressure={pressure.level} className={session.status==="active"?"sig-game live-world sig-host space-y-4":"mx-auto px-4 sm:px-6 pb-32 max-w-5xl py-8 space-y-8"}
       >
         {branding && <BrandBanner branding={branding} />}
+        {activeShow&&revealed&&session.show_crowd&&<Crowd board={boardOpen} events={cheers.events.filter(e=>e.round===currentIndex&&!quiet.includes(e.seat))} people={participants}/>}
+        {activeShow&&mode==="presenter"&&<Remote auto={auto} onAuto={()=>setAuto(!auto)} progress={connStatus+" · "+(currentIndex+1)+"/"+totalRounds+" · "+answeredThisRound+"/"+participants.length+" answered"} next={questions.find(q=>q.id===orderedIds[currentIndex+1])?.text}/>}
         {session.status==="active" ? <div className="sig-head">
           <div className="flex items-center gap-3"><LiveLogo/><GameStatusBadge status={session.status} paused={isPaused}/></div>
           <span className="truncate max-w-xs" title={stateCopy.detail}>{session.quiz?.title}</span>
           <div className="flex flex-wrap gap-2 text-sm">
             <button onClick={copyJoinLink}>{linkCopied?"Copied":"PIN "+session.code+" · Copy link"}</button>
-            {pressure.toggle}
-            <button onClick={()=>setShortcutsOpen(true)}>Shortcuts</button>
+            <select aria-label="Screen mode" className="bg-black/40 rounded-lg px-2" value={mode} onChange={e=>{setMode(e.target.value);setAuto(false)}}>
+              <option value="host">Host</option><option value="projector">Projector</option><option value="presenter">Presenter</option>
+            </select>
+            {mode!=="projector"&&<details className="show-tools"><summary>Host tools</summary><div>
+              <button onClick={()=>navigator.clipboard?.writeText(location.origin+location.pathname+"#presenter").then(()=>toast.success("Open the copied link on your phone with the host account."),()=>toast.error("Select Presenter on your phone instead."))}>Copy remote link</button>
+              <button onClick={()=>command(session.show_crowd?"mute":"unmute")}>Reactions {session.show_crowd?"on":"off"}</button>
+              <button onClick={()=>setShortcutsOpen(true)}>Shortcuts</button>
+              {pressure.toggle}
+              <Mixer/>
+            </div></details>}
             <button onClick={toggleFullscreen}>{isFullscreen?"Exit full screen":"Full screen"}</button>
           </div>
         </div> : (
@@ -1332,6 +1388,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                         {String(p.rank).padStart(2, "0")}
                       </span>
                       <PlayerAvatar avatarId={p.avatar_id} seed={p.id} size={22} />
+                      {activeShow&&<button className="text-xs" onClick={()=>setQuiet(old=>old.includes(p.id)?old.filter(id=>id!==p.id):[...old,p.id])}>{quiet.includes(p.id)?"Show cheers":"Hide cheers"}</button>}
                       {team && <span className="size-2.5" style={{ background: team.color }} />}
                       <span className="font-medium text-sm grow truncate">{p.nickname}</span>
                       <span className="font-display text-sm italic">
@@ -1711,11 +1768,8 @@ function RoundResultsView({
   const isOrdering = question.question_type === "ordering";
   const labels = isTF ? ["TRUE", "FALSE"] : question.options;
   const correctIdx = question.correct_index;
-  const correctVotes = roundStats.find((r) => r.selected_index === correctIdx)?.vote_count ?? 0;
-  const correctPct = totalVotes > 0 ? Math.round((correctVotes / totalVotes) * 100) : 0;
-
   return (
-    <div className="bg-card border border-border p-3 sm:p-8 space-y-6">
+    <div className="show-reveal">
       <div className="flex items-center justify-between">
         <span className="font-mono text-xs uppercase text-foreground/60">
           ROUND {roundNumber}/{totalRounds}
@@ -1758,38 +1812,8 @@ function RoundResultsView({
 
         </div>
       ) : (
-        <div className="space-y-2">
-          <p className="font-mono text-[10px] uppercase text-foreground/60">
-            Answer distribution · {totalVotes} votes
-          </p>
-          {labels.map((label, i) => {
-            const count = roundStats.find((r) => r.selected_index === i)?.vote_count ?? 0;
-            const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
-            const isCorrect = i === correctIdx;
-            return (
-              <div key={i} className={`border ${isCorrect ? "border-volt" : "border-border"} p-2`}>
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className={`font-medium text-sm ${isCorrect ? "text-volt" : ""}`}>
-                    {isCorrect ? "✓ " : ""}
-                    {isTF ? label : `${["A", "B", "C", "D", "E", "F"][i]} — ${label}`}
-                  </span>
-                  <span className="font-mono text-xs text-foreground/70">
-                    {count} ({pct}%)
-                  </span>
-                </div>
-                <div className="h-2 bg-border relative overflow-hidden">
-                  <div
-                    className={`absolute inset-y-0 left-0 ${isCorrect ? "bg-volt" : "bg-cyan-jolt/60"}`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-          <p className="font-mono text-xs text-foreground/60 pt-1">
-            <span className="text-volt">{correctPct}%</span> of players got it right
-          </p>
-        </div>
+        <Results binary={isTF} labels={labels} answer={correctIdx} total={totalVotes}
+          counts={labels.map((_,i)=>roundStats.find(r=>r.selected_index===i)?.vote_count??0)} />
       )}
 
       {!isFeedback && <LiveBoard open={boardOpen} onOpenChange={setBoardOpen} participants={participants} prevRanks={prevRanks} busy={busy} onNext={onNext} isLast={isLast} />}

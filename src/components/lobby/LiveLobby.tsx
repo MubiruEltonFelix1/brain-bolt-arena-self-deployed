@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { crowdGrid, formatGameCode } from "@/lib/lobby-layout";
 import { crewImage, parseCrew } from "@/lib/crew";
 import { resolveAvatar } from "@/lib/avatar";
+import { Mixer } from "../live/Show";
 import { isSoundMuted, playSound, toggleSoundMuted, unlockAudio } from "@/lib/sound";
 import { LOBBY_REACTIONS, type LobbyReactionEvent } from "@/lib/lobby-reactions";
 import type { LobbyPlayer } from "./PlayerWall";
@@ -167,6 +168,7 @@ export function LiveLobby({
         <LiveLogo />
         {branding && <div className="d-brand">{branding}</div>}
         <nav>
+          <Mixer lobby enabled={sound}/>
           <button
             aria-label={sound ? "Mute sounds" : "Enable sounds"}
             onClick={() => {

@@ -58,7 +58,7 @@ export function LiveBoard({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogTrigger className="d-outline w-full">Present leaderboard</DialogTrigger>
+        {open===undefined&&<DialogTrigger className="d-outline w-full">Present leaderboard</DialogTrigger>}
         <DialogContent aria-describedby={undefined} className="live-world d-board-full">
           <DialogTitle className="sr-only">Leaderboard</DialogTitle>
           {board}
@@ -67,7 +67,7 @@ export function LiveBoard({
           </button>
         </DialogContent>
       </Dialog>
-      {board}
+      {open===undefined&&board}
     </>
   );
 }
