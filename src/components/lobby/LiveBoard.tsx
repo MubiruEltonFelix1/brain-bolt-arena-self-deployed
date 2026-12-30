@@ -6,12 +6,16 @@ import "./Live.css";
 type Row = { id: string; nickname: string; avatar_id: string | null; score: number; rank: number };
 export function LiveBoard({
   participants,
+  open,
+  onOpenChange,
   prevRanks,
   onNext,
   isLast,
   busy,
 }: {
   participants: Row[];
+  open?: boolean;
+  onOpenChange?: (v: boolean) => void;
   prevRanks: Map<string, number>;
   onNext: () => void;
   isLast: boolean;
@@ -51,7 +55,7 @@ export function LiveBoard({
   );
   return (
     <>
-      <Dialog>
+      <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogTrigger className="d-outline w-full">Present leaderboard</DialogTrigger>
         <DialogContent aria-describedby={undefined} className="live-world d-board-full">
           <DialogTitle className="sr-only">Leaderboard</DialogTitle>

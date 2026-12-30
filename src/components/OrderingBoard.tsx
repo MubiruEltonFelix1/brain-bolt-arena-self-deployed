@@ -1,11 +1,29 @@
-import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import {
+  DndContext,
+  PointerSensor,
+  TouchSensor,
+  KeyboardSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
 export type OrderingItem = { id: string; label: string };
 
 function SortableRow({ item, disabled }: { item: OrderingItem; disabled?: boolean }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: item.id,
+    disabled,
+  });
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition: transition ?? "transform 200ms cubic-bezier(0.32,0.72,0,1)",
@@ -28,9 +46,13 @@ function SortableRow({ item, disabled }: { item: OrderingItem; disabled?: boolea
 }
 
 export function OrderingBoard({
-  items, onReorder, disabled,
+  items,
+  onReorder,
+  disabled,
+  showArrows,
 }: {
   items: OrderingItem[];
+  showArrows?: boolean;
   onReorder: (next: OrderingItem[]) => void;
   disabled?: boolean;
 }) {
@@ -49,12 +71,42 @@ export function OrderingBoard({
   }
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-      <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy} disabled={disabled}>
+      <SortableContext
+        items={items.map((i) => i.id)}
+        strategy={verticalListSortingStrategy}
+        disabled={disabled}
+      >
         <div className="grid gap-2">
           {items.map((item, i) => (
             <div key={item.id} className="flex items-center gap-2">
-              <span className="font-display text-lg italic text-volt w-6 text-right shrink-0">{i + 1}</span>
-              <div className="flex-1"><SortableRow item={item} disabled={disabled} /></div>
+              <span
+                className={
+                  showArrows
+                    ? "sig-order-slot"
+                    : "font-display text-lg italic text-volt w-6 text-right shrink-0"
+                }
+              >
+                {i + 1}
+              </span>
+              <div className="flex-1 min-w-0">
+                <SortableRow item={item} disabled={disabled} />
+              </div>
+              {showArrows && (
+                <div className="flex">
+                  {[-1, 1].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      className="size-10 bg-white/10 disabled:opacity-30"
+                      aria-label={`Move ${item.label} ${d < 0 ? "up" : "down"}`}
+                      disabled={disabled || i + d < 0 || i + d >= items.length}
+                      onClick={() => onReorder(arrayMove(items, i, i + d))}
+                    >
+                      {d < 0 ? "↑" : "↓"}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>

@@ -1,3 +1,4 @@
+import { Choices, NumberReveal, SortReveal } from "@/components/live/Signature";
 import {completedGames,rememberCrew} from "@/lib/crew";
 import {LiveLogo} from "@/components/lobby/LiveLobby";
 import { IslandPodium } from "@/components/lobby/IslandFinale";
@@ -31,7 +32,7 @@ import { getServerAdjustedNow, syncServerClock } from "@/lib/server-clock";
 import { ShareCardPreview, downloadShareCard, type ShareResultData } from "@/components/ShareResultCard";
 import { BrandBanner } from "@/components/BrandBanner";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
-import { liveRevealBlur, type GeoRegion } from "@/lib/question-registry";
+import { getQuestionType, liveRevealBlur, type GeoRegion } from "@/lib/question-registry";
 import { playSound, haptic, isSoundMuted, toggleSoundMuted, unlockAudio } from "@/lib/sound";
 import { Confetti } from "@/components/Confetti";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -149,28 +150,7 @@ type MyAnswer = {
   response_ms?: number;
 };
 
-const ANSWER_TILES = [
-  {
-    symbol: "▲",
-    button: "border-pink-shock/50 bg-pink-shock/10 hover:border-pink-shock hover:bg-pink-shock/20",
-    marker: "bg-pink-shock text-background",
-  },
-  {
-    symbol: "◆",
-    button: "border-cyan-jolt/50 bg-cyan-jolt/10 hover:border-cyan-jolt hover:bg-cyan-jolt/20",
-    marker: "bg-cyan-jolt text-background",
-  },
-  {
-    symbol: "●",
-    button: "border-volt/50 bg-volt/10 hover:border-volt hover:bg-volt/20",
-    marker: "bg-volt text-background",
-  },
-  {
-    symbol: "■",
-    button: "border-amber-spark/50 bg-amber-spark/10 hover:border-amber-spark hover:bg-amber-spark/20",
-    marker: "bg-amber-spark text-background",
-  },
-] as const;
+
 
 function ordinal(n: number) {
   const s = ["th", "st", "nd", "rd"];
@@ -681,6 +661,10 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     })();
   }, [revealed, identity, sessionId]);
 
+  useEffect(() => {
+    if (session?.status === "active") window.scrollTo(0, 0);
+  }, [session?.status, currentQuestion?.id, revealed, hasAnswered]);
+
   const shuffledOptionIdx = currentQuestion
     ? seededShuffle(currentQuestion.options.map((_, i) => i), (identity?.id ?? "player") + currentQuestion.id)
     : [];
@@ -989,7 +973,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const ended = session.status === "ended";
 
   return (
-    <div className={session.status==="lobby"?"live-world min-h-screen flex flex-col":"min-h-screen bg-background flex flex-col"}>
+    <div className={session.status==="lobby"?"live-world min-h-screen flex flex-col":session.status==="active"?"sig-game live-world min-h-screen flex flex-col":"min-h-screen bg-background flex flex-col"}>
       <div className="px-6 py-3 border-b border-border flex items-center justify-between gap-3">
       {session.status==="lobby"?<LiveLogo/>:<>
         <div className="min-w-0 flex items-center gap-3">
@@ -1032,7 +1016,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       )}
 
 
-      <div className={session.status==="lobby"?"flex-1 px-4 py-3 max-w-md w-full mx-auto":"flex-1 px-6 py-8 max-w-md w-full mx-auto"}>
+      <div className={session.status==="lobby"?"flex-1 px-4 py-3 max-w-md w-full mx-auto":session.status==="active"?"flex-1 px-4 py-5 max-w-3xl w-full mx-auto":"flex-1 px-6 py-8 max-w-md w-full mx-auto"}>
         {session.status === "lobby" && (
           <PlayerLobby
             saveAvatar={async avatar_id=>{
@@ -1115,6 +1099,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
               key={gameMode === "confidence_level" ? `${currentQuestion.id}-${confidenceStage ?? "submitting"}` : currentQuestion.id}
               question={currentQuestion}
               shuffledOptionIdx={shuffledOptionIdx}
+              paused={timing.isPaused}
 
               remainingSec={remainingSec}
               remainingMs={remaining}
@@ -1133,6 +1118,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 
         {session.status === "active" && currentQuestion && !revealed && hasAnswered && !inIntro && (
           <WaitingView
+            avatarId={me?.avatar_id ?? identity.avatarId} playerId={identity.id}
             answered={progress.answered}
             total={progress.total || totalPlayers}
             remainingSec={remainingSec}
@@ -1197,11 +1183,12 @@ function DoublePointsBadge() {
 }
 
 function QuestionView({
-  question, shuffledOptionIdx, remainingSec, remainingMs, totalMs,
+  paused, question, shuffledOptionIdx, remainingSec, remainingMs, totalMs,
   onAnswer, onSubmitGeo, onSubmitNumber, onSubmitText, onSubmitOrdering, roundNumber, totalRounds, streak,
 }: {
   question: Question;
   shuffledOptionIdx: number[];
+  paused:boolean;
   remainingSec: number;
   remainingMs: number;
   totalMs: number;
@@ -1242,7 +1229,7 @@ function QuestionView({
     }
   }, [question.id]);
   const [orderingSubmitted, setOrderingSubmitted] = useState(false);
-  const timedOut = remainingMs <= 0;
+  const timedOut = paused || remainingMs <= 0;
 
   const elapsedMs = Math.max(0, totalMs - remainingMs);
   const { stage: stageIdx, stages: revealStages, blurPx } = liveRevealBlur(elapsedMs, totalMs, question.reveal_stages);
@@ -1291,9 +1278,9 @@ function QuestionView({
   });
 
   return (
-    <div className="space-y-6 animate-float">
+    <div inert={paused} className="space-y-5 sig-playing">
       <div className="flex items-center justify-between">
-        <span className="font-mono text-xs uppercase text-foreground/60">ROUND {roundNumber}/{totalRounds}</span>
+        <span className="font-mono text-xs uppercase text-foreground/60">ROUND {roundNumber}/{totalRounds} · {getQuestionType(question.question_type).label}</span>
         {streak >= 2 && (
           <span className="font-mono text-xs uppercase text-amber-spark"><MobileIcon symbol="🔥" /> STREAK x{streak}</span>
         )}
@@ -1328,7 +1315,7 @@ function QuestionView({
         </div>
       )}
 
-      <div className="bg-card border border-border p-6 relative overflow-hidden">
+      <div className="sig-prompt bg-card border border-border p-6 relative overflow-hidden">
         <div className="absolute top-0 left-0 h-1 bg-volt/20 w-full" />
         <div className="absolute top-0 left-0 h-1 bg-volt"
           style={{ width: `${Math.max(0, (remainingMs / totalMs) * 100)}%`, transition: "width 200ms linear" }} />
@@ -1351,7 +1338,7 @@ function QuestionView({
             {pin ? `Pin @ ${pin.lat.toFixed(3)}, ${pin.lng.toFixed(3)}` : "Tap the map to drop your pin"}
           </p>
           <button
-            disabled={!pin}
+            disabled={timedOut || !pin}
             onClick={() => { tapFeedback(); if (pin) onSubmitGeo(pin.lat, pin.lng); }}
             className="w-full bg-volt text-background font-display text-xl py-3 skew-cta disabled:opacity-30 disabled:cursor-not-allowed"
           >
@@ -1359,10 +1346,14 @@ function QuestionView({
           </button>
         </div>
       ) : isNum ? (
-        <div className="space-y-4 bg-card border border-border p-5">
+        <div className="sig-slider space-y-4 bg-card border border-border p-5">
           <NumberGuess min={nMin} max={nMax} value={num} onChange={setNum} format={getNumberFormat(question.options)} />
+          <div className="flex justify-center gap-5">
+            <button disabled={timedOut || num<=nMin} className="sig-replay" onClick={()=>setNum(Math.max(nMin,num-1))}>− 1</button>
+            <button disabled={timedOut || num>=nMax} className="sig-replay" onClick={()=>setNum(Math.min(nMax,num+1))}>+ 1</button>
+          </div>
           <button
-            onClick={() => { tapFeedback(); onSubmitNumber(num); }}
+            disabled={timedOut} onClick={() => { tapFeedback(); onSubmitNumber(num); }}
             className="w-full bg-volt text-background font-display text-xl py-3 skew-cta"
           >
             LOCK IN {formatNumber(num, getNumberFormat(question.options))}
@@ -1404,6 +1395,7 @@ function QuestionView({
         <div className="space-y-3 bg-card border border-border p-4">
           <p className="font-mono text-[10px] uppercase text-foreground/60"><MobileIcon symbol="🔀" /> Drag to reorder — top = first</p>
           <OrderingBoard
+            showArrows
             items={orderItems.map((it) => ({ id: it.id, label: it.label }))}
             onReorder={(next) => setOrderItems(next.map((n) => {
               const found = orderItems.find((it) => it.id === n.id);
@@ -1420,59 +1412,17 @@ function QuestionView({
             LOCK IN ORDER
           </button>
         </div>
-      ) : isTrueFalse ? (
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            disabled={timedOut}
-            onClick={() => { tapFeedback(); onAnswer(0); }}
-            className="flex min-h-32 flex-col items-center justify-center gap-2 border-2 border-volt/50 bg-volt/10 p-5 text-center transition-all hover:border-volt hover:bg-volt/20 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span aria-hidden="true" className="font-display text-4xl text-volt">▲</span>
-            <span className="font-display text-3xl italic text-volt">TRUE</span>
-          </button>
-          <button
-            type="button"
-            disabled={timedOut}
-            onClick={() => { tapFeedback(); onAnswer(1); }}
-            className="flex min-h-32 flex-col items-center justify-center gap-2 border-2 border-pink-shock/50 bg-pink-shock/10 p-5 text-center transition-all hover:border-pink-shock hover:bg-pink-shock/20 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span aria-hidden="true" className="font-display text-4xl text-pink-shock">◆</span>
-            <span className="font-display text-3xl italic text-pink-shock">FALSE</span>
-          </button>
-        </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3">
-          {shuffledOptionIdx.map((originalIdx, displayIdx) => {
-            const tile = ANSWER_TILES[displayIdx % ANSWER_TILES.length];
-            const letter = ["A", "B", "C", "D", "E", "F"][displayIdx];
-            return (
-              <button
-                key={originalIdx}
-                type="button"
-                disabled={timedOut}
-                onClick={() => { tapFeedback(); onAnswer(originalIdx); }}
-                className={`flex min-h-28 flex-col items-start justify-between gap-3 border-2 p-4 text-left transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-32 sm:p-5 ${tile.button}`}
-              >
-                <span className={`grid size-9 place-items-center font-display text-lg ${tile.marker}`}>
-                  <span aria-hidden="true">{tile.symbol}</span>
-                  <span className="sr-only">Option {letter}</span>
-                </span>
-                <span className="line-clamp-3 text-base font-semibold leading-snug sm:text-lg">
-                  {question.options[originalIdx]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <Choices binary={isTrueFalse} options={question.options} indices={shuffledOptionIdx}
+          disabled={timedOut} answer={index=>{tapFeedback();onAnswer(index)}} />
       )}
     </div>
   );
 }
 
 
-function WaitingView({ answered, total, remainingSec, roundNumber, totalRounds }: {
-  answered: number; total: number; remainingSec: number; roundNumber: number; totalRounds: number;
+function WaitingView({ avatarId, playerId, answered, total, remainingSec, roundNumber, totalRounds }: {
+  avatarId?: string|null; playerId: string; answered: number; total: number; remainingSec: number; roundNumber: number; totalRounds: number;
 }) {
   const safeTotal = Math.max(0, total, answered);
   const safeAnswered = Math.min(Math.max(0, answered), safeTotal);
@@ -1486,6 +1436,7 @@ function WaitingView({ answered, total, remainingSec, roundNumber, totalRounds }
         <span className="font-mono text-xs uppercase text-foreground/60">ROUND {roundNumber}/{totalRounds}</span>
         <span className="font-mono text-xs uppercase text-foreground/40">{remainingSec}s left</span>
       </div>
+      <div><PlayerAvatar avatarId={avatarId} seed={playerId} size={116} className="sig-avatar"/></div>
       <div className="inline-flex items-center gap-2 border border-volt/40 bg-volt/10 px-3 py-1">
         <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-volt" />
         <span className="font-mono text-[10px] uppercase tracking-widest text-volt">Answer locked</span>
@@ -1556,7 +1507,7 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
   const live = standingsFor(participants, myId);
   const myCurrentRank = live.me?.rank ?? 0;
   const totalPlayers = live.total;
-  const top3 = live.podium;
+  const topFive = live.ranked.slice(0,5);
   const me = live.me;
   const onPodium = myCurrentRank >= 1 && myCurrentRank <= 3;
   // "The player directly above me", taken from the ordered list rather than by
@@ -1610,7 +1561,7 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
         </div>
         <div className="border-2 border-cyan-jolt/60 bg-cyan-jolt/5 p-6 text-center space-y-3">
           <p className="font-display text-4xl italic text-cyan-jolt"><MobileIcon symbol="💬" /> THANKS</p>
-          <p className="font-mono text-xs text-foreground/70">Your response was recorded.</p>
+          <p className="font-mono text-xs text-foreground/70">{result.answered ? "Your response was recorded." : "No response submitted."}</p>
           {result.text_submission && (
             <p className="font-mono text-sm text-foreground/90 border-t border-border/40 pt-3 italic">"{result.text_submission}"</p>
           )}
@@ -1636,7 +1587,7 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
         ? `${Number(result.correct_lat).toFixed(3)}, ${Number(result.correct_lng).toFixed(3)}`
         : "—");
   } else if (isNum) {
-    correctAnswerLabel = result.correct_number != null ? formatNumber(Number(result.correct_number), getNumberFormat(question.options)) : "—";
+    correctAnswerLabel = null;
   } else if (isType) {
     correctAnswerLabel = result.correct_text ?? "—";
   } else if (isOrdering) {
@@ -1658,6 +1609,7 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
         {question.double_points && <span className="font-mono text-xs uppercase text-amber-spark"><MobileIcon symbol="⚡" /> Double pts</span>}
       </div>
 
+      <button type="button" className="sig-replay" onClick={()=>document.getElementById("round-top-five")?.scrollIntoView({block:"start"})}>Top 5 ↓</button>
       {/* Result card */}
       <div role="status" aria-live="polite" className={`border-2 ${correct ? "border-volt bg-volt/5 animate-burst" : "border-pink-shock/60 bg-pink-shock/5 animate-wrong"} p-6 text-center space-y-3`}>
         <p className={`font-display text-5xl italic ${correct ? "text-volt" : "text-pink-shock"}`}>
@@ -1665,7 +1617,7 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
         </p>
         <div className="border-t border-border/40 pt-3 space-y-1">
           <p className="font-mono text-[10px] uppercase text-foreground/60">Correct answer</p>
-          <p className="font-bold text-lg">{correctAnswerLabel}</p>
+          {!isNum && <p className="font-bold text-lg">{correctAnswerLabel}</p>}
           {isMap && av?.distance_km != null && result.geo_region_label != null && (
             <p className="font-mono text-xs text-foreground/60">
               {av.inside_region ? (
@@ -1677,9 +1629,6 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
           )}
           {isMap && av?.distance_km != null && result.geo_region_label == null && (
             <p className="font-mono text-xs text-foreground/60">Your pin was <span className="text-volt">{Number(av.distance_km).toFixed(0)} km</span> away</p>
-          )}
-          {isNum && av?.diff != null && (
-            <p className="font-mono text-xs text-foreground/60">You guessed <span className="text-volt">{formatNumber(Number(av.value), getNumberFormat(question.options))}</span> · off by {formatNumber(Number(av.diff), getNumberFormat(question.options))}</p>
           )}
         </div>
 
@@ -1707,22 +1656,15 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
 
         {isNum && result.correct_number != null && (
           <div className="pt-2 bg-background/40 border border-border p-4">
-            <NumberGuess
-              min={question.number_min ?? 0}
-              max={question.number_max ?? 100}
-              value={av?.value != null ? Number(av.value) : Number(result.correct_number)}
-              onChange={() => {}}
-              disabled
-              correct={Number(result.correct_number)}
-              format={getNumberFormat(question.options)}
-            />
+            <NumberReveal key={question.id} min={question.number_min ?? 0} max={question.number_max ?? 100}
+              options={question.options} guess={av?.value != null ? Number(av.value) : undefined} correct={Number(result.correct_number)} />
           </div>
         )}
 
         {isOrdering && (
           <div className="pt-2 space-y-2 text-left">
             <p className="font-mono text-[10px] uppercase text-foreground/60 text-center">Correct order · your placement</p>
-            <div className="grid gap-1.5">
+            <SortReveal key={question.id}>
               {question.options.map((label, i) => {
                 const myOrder: number[] = Array.isArray(av?.order) ? av.order : [];
                 const myPos = myOrder.indexOf(i);
@@ -1737,7 +1679,7 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
                   </div>
                 );
               })}
-            </div>
+            </SortReveal>
           </div>
         )}
 
@@ -1808,19 +1750,19 @@ function RoundRevealView({ question, result, roundNumber, totalRounds, participa
         </section>
       )}
       {/* Leaderboard reveal */}
-      <div className="border border-border bg-card p-4 space-y-3">
-        <p className="font-mono text-[10px] uppercase text-foreground/60">Leaderboard</p>
-        <div className="grid grid-cols-3 gap-2">
-          {top3.map((p) => {
+      <div id="round-top-five" className="border border-border bg-card p-4 space-y-3">
+        <p className="font-mono text-[10px] uppercase text-foreground/60">Top 5</p>
+        <div className="sig-ranking grid gap-2">
+          {topFive.map((p,i) => {
             // Keyed on the server rank, not the array index: rank() skips after
             // a tie, so index 2 can be a 4th-place player who must not wear a
             // bronze medal.
             const medal = p.rank === 1 ? "🥇" : p.rank === 2 ? "🥈" : p.rank === 3 ? "🥉" : `#${p.rank}`;
             return (
-              <div key={p.id} className={`border ${PODIUM_ACCENT_BORDER_SOFT[p.rank] ?? "border-border"} ${PODIUM_ACCENT_SURFACE[p.rank] ?? ""} p-3 text-center ${p.id === myId ? "ring-1 ring-volt" : ""}`}>
+              <div key={p.id} style={{animationDelay:i*65+"ms"}} className={`flex items-center gap-3 rounded-xl border ${PODIUM_ACCENT_BORDER_SOFT[p.rank] ?? "border-border"} ${PODIUM_ACCENT_SURFACE[p.rank] ?? ""} p-3 text-center ${p.id === myId ? "ring-1 ring-volt" : ""}`}>
                 <p className="text-xl"><MobileIcon symbol={medal} /></p>
-                <PlayerAvatar avatarId={p.avatar_id} seed={p.id} size={40} className="mx-auto my-1" />
-                <p className="font-bold text-sm truncate">{p.nickname}</p>
+                <PlayerAvatar avatarId={p.avatar_id} seed={p.id} size={40} className="shrink-0" />
+                <p className="text-left grow font-bold text-sm truncate">{p.nickname}</p>
                 {p.id === myId && (
                   <p className="font-mono text-[8px] uppercase tracking-widest text-volt">you</p>
                 )}

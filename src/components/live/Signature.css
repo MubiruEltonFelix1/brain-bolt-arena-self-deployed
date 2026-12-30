@@ -1,0 +1,445 @@
+.sig-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(9px, 1.1vw, 18px);
+}
+.sig-tile {
+  --tone: #ea2458;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.8em;
+  min-height: clamp(90px, 13vh, 155px);
+  border-radius: 0.55em;
+  background: linear-gradient(115deg, var(--tone), color-mix(in srgb, var(--tone) 86%, #120933));
+  color: white;
+  font-size: clamp(19px, 2.2vw, 38px);
+  font-weight: 800;
+  line-height: 1.13;
+  box-shadow:
+    inset 0 2px #ffffff38,
+    inset 0 -0.17em #16052745;
+  transition:
+    transform 0.16s,
+    filter 0.16s;
+}
+.sig-tile:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    115deg,
+    transparent 66%,
+    #ffffff10 66% 70%,
+    transparent 70% 72%,
+    #ffffff10 72%
+  );
+}
+.sig-tile span,
+.sig-game h3,
+.sig-game input,
+.sig-sort > div,
+.sig-wall > div,
+.sig-win {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.tone-1 {
+  --tone: #265af6;
+}
+.tone-2 {
+  --tone: #ffbf22;
+  color: #160b2d;
+}
+.tone-3,
+.tone-6 {
+  --tone: #24e9bc;
+  color: #160b2d;
+}
+.tone-4 {
+  --tone: #7539e3;
+}
+.tone-5 {
+  --tone: #ff9764;
+  color: #160b2d;
+}
+.sig-tile svg {
+  width: 1.8em;
+  height: 1.8em;
+  flex: none;
+}
+.sig-tile svg:first-child {
+  padding: 0.32em;
+  background: #12072d33;
+  border-radius: 0.36em;
+  transform: skew(-6deg);
+  transition: transform 0.2s;
+}
+.sig-tile .echo {
+  position: absolute;
+  right: -0.35em;
+  bottom: -0.72em;
+  width: 3.9em;
+  height: 3.9em;
+  opacity: 0.13;
+  z-index: -1;
+  transform: rotate(-12deg);
+}
+.sig-tile small {
+  position: absolute;
+  right: 0.75em;
+  top: 0.6em;
+  font-size: 0.72em;
+}
+.binary .sig-tile,
+button.sig-tile {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: 0.45em;
+  min-height: clamp(122px, 17vh, 190px);
+}
+.binary .sig-tile {
+  font-size: clamp(24px, 3vw, 44px);
+  min-height: 24vh;
+}
+.binary .sig-tile svg:first-child {
+  padding: 0;
+  background: none;
+}
+button.sig-tile:hover svg:first-child {
+  transform: rotate(-8deg) scale(1.12);
+}
+button.sig-tile:active {
+  transform: scale(0.95);
+  outline: 3px solid white;
+}
+.sig-grid:has(button:active) button:not(:active) {
+  filter: brightness(0.6);
+}
+.sig-game {
+  background-attachment: fixed;
+  min-height: 100dvh;
+}
+.sig-game .bg-card {
+  background-color: #221443dd;
+  border-radius: 18px;
+  border-color: #ffffff1f;
+}
+.sig-game .skew-cta,
+.sig-dock button,
+.sig-game input {
+  border-radius: 14px;
+}
+.sig-game .skew-cta,
+.sig-dock .skew-cta {
+  transform: none;
+}
+.sig-host {
+  padding: 1rem clamp(12px, 5vw, 100px) 11rem;
+}
+.sig-host h3 {
+  text-align: center;
+  text-transform: none;
+  letter-spacing: -0.03em;
+  font: 800 clamp(25px, 3.1vw, 56px)/1.1 system-ui;
+  text-wrap: balance;
+}
+.sig-host .sig-stage {
+  padding: clamp(12px, 2vw, 32px);
+  border: none;
+  background: transparent;
+}
+.sig-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.sig-head button,
+.sig-game .sig-wall + div button,
+.sig-game .sig-win + div button,
+.sig-game summary,
+.sig-replay {
+  background: #ffffff14;
+  border-radius: 20px;
+  padding: 0.6rem 1rem;
+  cursor: pointer;
+}
+.sig-dock > div {
+  background: #100928eb;
+  justify-content: center;
+}
+.sig-dock {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.sig-game .sig-slider .text-6xl,
+.sig-number strong,
+.sig-win {
+  display: inline-block;
+  background: #c4ff00;
+  color: #160931;
+  border-radius: 0.2em;
+  padding: 0.13em 0.45em;
+  font-size: clamp(26px, 4vw, 52px);
+  font-weight: 900;
+  transform: skew(-6deg);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.sig-number {
+  padding: 1rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.sig-track {
+  position: relative;
+  margin: 2rem 0 0.8rem;
+  height: 9px;
+  background: #69528f;
+  border-radius: 10px;
+}
+.sig-track:before,
+.sig-slider .relative.pt-6:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -17px;
+  height: 10px;
+  background: repeating-linear-gradient(90deg, #b2a3d5 0 2px, transparent 2px 5%);
+}
+.sig-slider .relative.pt-6:before {
+  top: 3px;
+}
+.sig-track div {
+  height: 100%;
+  border-radius: inherit;
+  background: #c4ff00;
+  position: relative;
+}
+.sig-track div:after,
+.sig-track i {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translate(50%, -50%);
+  width: 20px;
+  height: 20px;
+  background: #c4ff00;
+  border-radius: 50%;
+  box-shadow: 0 0 14px #c4ff0090;
+}
+.sig-track i {
+  background: white;
+  transform: translate(-50%, -50%);
+  width: 12px;
+  height: 12px;
+}
+.sig-sort {
+  display: grid;
+  gap: 8px;
+  position: relative;
+}
+.sig-sort > div,
+.sig-game .cursor-grab {
+  background: #392567;
+  border-radius: 14px;
+  padding: 14px;
+  border-left: 4px solid #c4ff00;
+}
+.sig-game .cursor-grab > span:first-child {
+  color: white;
+  font-size: 22px;
+  letter-spacing: -4px;
+}
+.sig-game .cursor-grab > span:last-child {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.sig-wall {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  max-height: 48vh;
+  overflow: auto;
+  padding: 12px;
+}
+.sig-wall > div {
+  background: #392567;
+  padding: 10px 18px;
+  border-radius: 14px;
+  border-bottom: 4px solid #ff4977;
+  font-size: clamp(16px, 1.6vw, 28px);
+  animation: sig-in 0.35s backwards;
+}
+.sig-wall > div:nth-child(4n + 2) {
+  border-color: #67baff;
+}
+.sig-wall > div:nth-child(4n + 3) {
+  border-color: #ffbf22;
+}
+.sig-wall > div:nth-child(4n) {
+  border-color: #24e9bc;
+}
+.sig-wall.fall > div:not(.accepted) {
+  animation: sig-drop 0.5s both;
+}
+.sig-wall.fall .accepted {
+  background: #c4ff00;
+  color: #140832;
+}
+.sig-win small {
+  display: block;
+  font-size: 0.45em;
+}
+.sig-win,
+.sig-number .land,
+.sig-ranking > div {
+  animation: sig-in 0.4s backwards;
+}
+.sig-game .h-2.bg-border > div {
+  animation: sig-grow 0.65s;
+  transform-origin: left;
+}
+@keyframes sig-in {
+  from {
+    opacity: 0;
+    scale: 0.78;
+    translate: 0 12px;
+  }
+}
+@keyframes sig-grow {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes sig-drop {
+  to {
+    transform: translateY(45vh) rotate(18deg);
+    opacity: 0;
+  }
+}
+@media (max-width: 640px) {
+  .sig-tile {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    font-size: 17px;
+  }
+  .sig-dock > div {
+    padding: 8px;
+    gap: 6px;
+  }
+  .sig-dock > div > button,
+  .sig-dock > div > div > button {
+    min-width: 0;
+    font-size: 13px;
+    padding: 12px 9px;
+  }
+  .sig-dock [role="menu"] {
+    position: fixed;
+    bottom: 100%;
+    left: 8px;
+  }
+  .sig-game .sig-prompt {
+    padding: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sig-game * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.sig-slider [role="slider"] {
+  width: 24px;
+  height: 24px;
+  background: #c4ff00;
+  border: 4px solid #140628;
+  box-shadow: 0 0 0 2px #c4ff00;
+}
+.sig-slider [data-orientation="horizontal"].grow {
+  height: 8px;
+  background: #635089;
+}
+.sig-slider [data-orientation="horizontal"].grow > span {
+  background: #c4ff00;
+}
+.sig-slider .relative.pt-6 > div:last-child {
+  display: none;
+}
+.sig-game .sig-playing {
+  padding-top: clamp(0px, 3vh, 32px);
+}
+.sig-playing .sig-prompt p {
+  font-size: clamp(21px, 3vw, 32px);
+  text-wrap: balance;
+}
+.sig-game .sig-playing .cursor-grab {
+  padding: 12px;
+  gap: 10px;
+}
+.sig-playing .cursor-grab > span:first-child {
+  width: 15px;
+  height: 22px;
+  font-size: 0;
+  color: transparent;
+  background: radial-gradient(circle, #d3c4ff 1.6px, transparent 2px) 0 0/7px 7px;
+}
+.sig-playing .cursor-grab:active {
+  outline: 2px solid #c4ff00;
+}
+.sig-order-slot {
+  display: grid;
+  place-items: center;
+  border-radius: 100%;
+  background: #c4ff00;
+  color: #140628;
+  font-weight: 800;
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+@media (max-width: 360px) {
+  .sig-playing .cursor-grab {
+    padding: 8px;
+  }
+  .sig-playing .cursor-grab > span:first-child {
+    display: none;
+  }
+}
+.sig-game .sig-avatar {
+  border: 0;
+  background: none;
+  border-radius: 0;
+  object-fit: contain;
+  animation: sig-in 0.4s;
+}
+.sig-game .leaflet-container {
+  isolation: isolate;
+  z-index: 0;
+}
+.sig-game .sig-ranking > div:first-child {
+  background: #c4ff00;
+  color: #140628;
+}
+.sig-game .sig-ranking > div:first-child p,
+.sig-game .sig-ranking > div:first-child span {
+  color: inherit;
+}
+.sig-game .sig-ranking > div {
+  padding: 9px 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sig-game .sig-avatar {
+    animation: none;
+  }
+}
