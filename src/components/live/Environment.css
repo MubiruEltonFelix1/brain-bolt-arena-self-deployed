@@ -1,0 +1,225 @@
+body[data-scene] :is(.live-world, .scene-end, .bolt-launch) {
+  background: var(--scene-bg) center/cover no-repeat #10092c;
+  color: white;
+}
+body[data-scene] :is(.d-board-full .live-board, .bolt-podium.crew-wall) {
+  background: transparent;
+}
+body[data-scene] :is(.sig-host, .scene-end) {
+  min-height: 100dvh;
+}
+body[data-scene]
+  :is(
+    .d-ticket:before,
+    .d-start,
+    .sig-dock .bg-volt,
+    .show-finish [data-rank="1"] .victory-step,
+    .show-finish button.bg-volt
+  ),
+.scene-example span {
+  background: var(--scene-accent);
+  color: var(--scene-ink);
+}
+body[data-scene] .show-key {
+  border-color: var(--scene-accent);
+}
+body[data-scene] :is(.sig-head, .show-reveal, .d-player, .d-host header, .show-finale) {
+  text-shadow: 0 2px 6px #000b;
+}
+body[data-scene] :is(.sig-head button, .sig-head summary, .d-host nav) {
+  background: #100c26bf;
+}
+body[data-scene] .sig-host .show-reveal {
+  padding: clamp(12px, 2vw, 34px);
+  border-radius: 20px;
+  background: #09061b77;
+}
+.event-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 42vw;
+  font-weight: bold;
+  margin: auto;
+  text-shadow: 0 1px 5px black;
+}
+.event-mark b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.event-mark img {
+  max-height: 38px;
+  max-width: 76px;
+}
+.scene-editor[role="dialog"] {
+  background: #13111f;
+  color: white;
+  padding: 24px;
+  width: min(94vw, 660px);
+  max-width: 660px;
+  max-height: 92dvh;
+  overflow: auto;
+  display: block;
+  border-radius: 20px;
+}
+.scene-editor fieldset {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.scene-options,
+.scene-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.scene-options button {
+  border-radius: 10px;
+  text-align: left;
+  background-size: cover;
+  background-position: center;
+  height: 74px;
+  padding: 34px 8px 0;
+  font-weight: 800;
+  text-shadow: 0 2px 6px black;
+}
+.scene-options button[aria-pressed="true"] {
+  outline: 2px solid #d2ff00;
+  outline-offset: 2px;
+}
+.scene-example {
+  background-position: center;
+  background-size: cover;
+  border-radius: 12px;
+  min-height: 160px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+}
+.scene-example b {
+  font-size: 24px;
+  text-shadow: 0 2px 8px black;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.scene-example img {
+  max-width: 130px;
+  max-height: 44px;
+}
+.scene-editor footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.scene-editor footer button,
+.scene-example span {
+  padding: 10px 14px;
+  border-radius: 30px;
+  font-weight: 750;
+  font-size: 14px;
+}
+.scene-editor footer button:last-child {
+  background: #d2ff00;
+  color: #09061b;
+}
+.scene-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.scene-editor label,
+.scene-editor p,
+.scene-fields button {
+  font-size: 13px;
+  color: #d8d6e8;
+}
+.scene-editor input {
+  display: block;
+  width: 100%;
+  background: #ffffff10;
+  color: white;
+  padding: 8px;
+  border-radius: 8px;
+  height: 40px;
+  accent-color: #d2ff00;
+}
+.scene-editor input::file-selector-button {
+  margin-right: 6px;
+  font-weight: bold;
+}
+.scene-editor button {
+  cursor: pointer;
+}
+.scene-editor [role="alert"] {
+  color: #ff9caa;
+}
+@media (max-width: 640px) {
+  .scene-editor[role="dialog"] {
+    padding: 16px;
+  }
+  .scene-options button {
+    font-size: 12px;
+  }
+  .event-mark img {
+    max-width: 40px;
+  }
+  .event-mark {
+    font-size: 12px;
+  }
+  .d-host header .event-mark {
+    max-width: 32vw;
+  }
+  .scene-editor footer button {
+    padding: 10px;
+  }
+}
+body[data-scene] .d-host header {
+  position: relative;
+  top: auto;
+  z-index: 5;
+  width: 100%;
+  flex-wrap: wrap;
+}
+body[data-scene] .d-host nav {
+  flex-direction: row;
+}
+body[data-scene] .d-host .event-mark {
+  order: 1;
+}
+body[data-scene] .d-host nav {
+  order: 2;
+}
+body[data-scene] .event-mark {
+  margin: 0 auto;
+}
+body[data-scene] .scene-end:has(.bolt-podium) .bg-card:has(.bolt-podium) {
+  background: #0a071baa;
+  border: none;
+  border-radius: 20px;
+}
+@media (max-width: 740px) {
+  body[data-scene] .d-host .event-mark {
+    order: 3;
+    max-width: 90%;
+    margin: auto;
+  }
+  body[data-scene] .d-host .event-mark img {
+    max-height: 26px;
+  }
+  body[data-scene] .d-host nav button {
+    min-width: 34px;
+    padding: 0 5px;
+  }
+  body[data-scene] .d-host nav summary {
+    padding: 6px;
+    font-size: 12px;
+  }
+  body[data-scene] .d-host .d-logo {
+    font-size: 15px;
+  }
+}

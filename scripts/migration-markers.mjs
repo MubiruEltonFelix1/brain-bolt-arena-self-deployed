@@ -1048,5 +1048,10 @@ export function createMarkers({ q, yes }) {
       marker: "Live presentation controls and verified reactions",
       applied: () => yes("SELECT to_regprocedure('public.show_control(uuid,integer,text)') IS NOT NULL AND to_regprocedure('public.show_reaction(uuid,integer,uuid,text,text)') IS NOT NULL"),
     },
+    {
+      file: "20261231190000_live_environments.sql",
+      marker: "Session environments and live artwork",
+      applied: () => yes("SELECT to_regprocedure('public.set_live_environment(uuid,jsonb)') IS NOT NULL AND EXISTS (SELECT 1 FROM storage.buckets WHERE id='live-scenes')"),
+    },
   ].sort((a, b) => a.file.localeCompare(b.file));
 }
