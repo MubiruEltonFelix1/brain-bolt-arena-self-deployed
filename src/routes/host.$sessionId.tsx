@@ -1,3 +1,4 @@
+import {PairButton,usePair} from "@/components/live/RemotePair"
 import {settings,boardDue} from "@/components/hosting/model"
 import {setRoomEffects} from "@/lib/sound"
 import {Environment,EventMark,ThemePicker} from "@/components/live/Environment";
@@ -97,6 +98,7 @@ export const Route = createFileRoute("/host/$sessionId")({
 });
 
 type Session = {
+  host_id:string;
   live_controls?:unknown;
   live_environment?:unknown;
   show_crowd?:boolean; show_board_index?:number|null;
@@ -543,7 +545,12 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const totalRounds = orderedIds.length;
   const revealed = !!session?.current_question_revealed;
   const boardOpen = session?.status==="active" && revealed && session?.show_board_index===currentIndex;
-  const [mode,setMode]=useState("host");
+  const [chosen,setMode]=useState("host");
+  const pair=usePair(sessionId,session?.status==="ended"?undefined:session?.host_id,chosen==="presenter")
+  const [manualView,overrideView]=useState(false)
+  useEffect(()=>{overrideView(false)},[pair.paired])
+  const mode=pair.paired&&!pair.phone&&!manualView?"projector":chosen
+  useEffect(()=>{if(pair.paired&&!pair.phone){setQrExpanded(false);setToolsVisible(false);setAuto(false)}},[pair.paired,pair.phone])
   const [toolsVisible,setToolsVisible]=useState(false);
   useEffect(()=>{
     if(mode!=="projector")return;
@@ -553,6 +560,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       window.clearTimeout(timer);
       timer=window.setTimeout(()=>setToolsVisible(false),3000)
     }
+    wake();
     window.addEventListener("pointermove",wake);
     window.addEventListener("pointerdown",wake);
     window.addEventListener("keydown",wake);
@@ -569,7 +577,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const due=boardDue(controls.board,currentIndex,currentIndex+1>=totalRounds)
   useEffect(()=>{
     if(!session?.id)return
-    const remote=location.hash==="#presenter"
+    const remote=location.hash==="#presenter"||location.hash.startsWith("#remote=")
     setMode(remote?"presenter":controls.view)
     setAuto(!remote&&controls.auto)
     setRoomEffects(controls.effects)
@@ -587,13 +595,13 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     else if(session?.status==="ended")playSound("fanfare");
   },[session?.status,activeShow,boardOpen,currentIndex,revealed]);
   useEffect(()=>{
-    if(!auto||!activeShow||!revealed||controlPending||session?.paused_at||connStatus!=="connected"||confirmEndEarly)return;
+    if((pair.paired&&!pair.phone)||!auto||!activeShow||!revealed||controlPending||session?.paused_at||connStatus!=="connected"||confirmEndEarly)return;
     const timer=setTimeout(()=>{
       if(due&&!boardOpen&&currentQuestion?.question_type!=="feedback")setBoardOpen(true);
       else void nextRound()
     },8000);
     return ()=>clearTimeout(timer)
-  },[due,auto,activeShow,revealed,boardOpen,currentIndex,controlPending,session?.paused_at,connStatus,confirmEndEarly,currentQuestion?.question_type]);
+  },[pair.paired,pair.phone,due,auto,activeShow,revealed,boardOpen,currentIndex,controlPending,session?.paused_at,connStatus,confirmEndEarly,currentQuestion?.question_type]);
   const [replay,setReplay] = useState(0);
   useEffect(()=>{setReplay(0)},[currentQuestion?.id,revealed]);
   useEffect(() => {
@@ -1091,7 +1099,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   return (
     <HostShell title="Host" gateSuspended={gameInProgress} immersive={inLobby || session.status==="active"}>
       <Environment id={sessionId} value={session.live_environment}/>
-      {inLobby ? <LiveLobby music={controls.music} themes={<ThemePicker id={sessionId} value={session.live_environment} onSave={live_environment=>setSession(old=>old?{...old,live_environment}:old)}/>} eventMark={<EventMark id={sessionId} value={session.live_environment}/>}
+      {inLobby ? <LiveLobby pairedDisplay={pair.paired&&!pair.phone&&!toolsVisible} music={controls.music&&!pair.phone} themes={<><PairButton pair={pair}/><ThemePicker id={sessionId} value={session.live_environment} onSave={live_environment=>setSession(old=>old?{...old,live_environment}:old)}/></>} eventMark={<EventMark id={sessionId} value={session.live_environment}/>}
         code={session.code} title={session.quiz?.title ?? "Live quiz"} joinUrl={joinUrl}
         copied={linkCopied} copy={copyJoinLink} expanded={qrExpanded} expand={setQrExpanded}
         busy={controlPending} start={startGame} fullscreen={isFullscreen} toggleFullscreen={toggleFullscreen}
@@ -1148,19 +1156,20 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         <EventMark id={sessionId} value={session.live_environment}/>
         {branding && <BrandBanner branding={branding} />}
         {activeShow&&revealed&&session.show_crowd&&<Crowd board={boardOpen} events={cheers.events.filter(e=>e.round===currentIndex&&!quiet.includes(e.seat))} people={participants}/>}
-        {activeShow&&mode==="presenter"&&<Remote auto={auto} onAuto={()=>setAuto(!auto)} progress={connStatus+" · "+(currentIndex+1)+"/"+totalRounds+" · "+answeredThisRound+"/"+participants.length+" answered"} next={questions.find(q=>q.id===orderedIds[currentIndex+1])?.text}/>}
+        {activeShow&&mode==="presenter"&&<Remote auto={auto} onAuto={()=>setAuto(!auto)} status={pair.label} phase={boardOpen?"Top 5":revealed?"Reveal":isPaused?"Paused":inIntro?"Reading":remainingSec+"s"} progress={"Q "+(currentIndex+1)+"/"+totalRounds+" · "+answeredThisRound+"/"+participants.length+" answered"} next={questions.find(q=>q.id===orderedIds[currentIndex+1])?.text}/>}
         {session.status==="active" ? <div className="sig-head">
           <div className="flex items-center gap-3"><LiveLogo/><GameStatusBadge status={session.status} paused={isPaused}/></div>
           <span className="truncate max-w-xs" title={stateCopy.detail}>{session.quiz?.title}</span>
           <div className="flex flex-wrap gap-2 text-sm">
             <button onClick={copyJoinLink}>{linkCopied?"Copied":"PIN "+session.code+" · Copy link"}</button>
-            <select aria-label="Screen mode" className="bg-black/40 rounded-lg px-2" value={mode} onChange={e=>{setMode(e.target.value);setAuto(false)}}>
-              <option value="host">Host</option><option value="projector">Projector</option><option value="presenter">Presenter</option>
+            <select aria-label="Screen mode" className="bg-black/40 rounded-lg px-2" value={mode} onChange={e=>{overrideView(true);setMode(e.target.value);setAuto(false)}}>
+              <option value="host">Host</option><option value="projector">Projector</option><option value="presenter">Remote</option>
             </select>
+            <PairButton pair={pair}/>
             {mode!=="projector"&&<details className="show-tools"><summary>Host tools</summary><div><ThemePicker id={sessionId} value={session.live_environment} onSave={live_environment=>setSession(old=>old?{...old,live_environment}:old)}/>
-              <button onClick={()=>navigator.clipboard?.writeText(location.origin+location.pathname+"#presenter").then(()=>toast.success("Open the copied link on your phone with the host account."),()=>toast.error("Select Presenter on your phone instead."))}>Copy remote link</button>
+              {!pair.phone&&pair.url&&<button onClick={pair.copy}>Copy remote link</button>}
               <button onClick={()=>command(session.show_crowd?"mute":"unmute")}>Reactions {session.show_crowd?"on":"off"}</button>
-              <button onClick={()=>setAuto(!auto)}>{auto?"Stop auto advance":"Enable auto advance"}</button>
+              <button disabled={pair.paired&&!pair.phone} onClick={()=>setAuto(!auto)}>{pair.paired&&!pair.phone?"Auto advance on remote":auto?"Stop auto advance":"Enable auto advance"}</button>
               <button onClick={()=>setShortcutsOpen(true)}>Shortcuts</button>
               {pressure.toggle}
               <Mixer/>
@@ -1530,7 +1539,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         const showEnded = session.status === "ended";
         if (!showActive && !showNext && !showEnded) return null;
         return (
-          <div className="sig-dock fixed bottom-0 inset-x-0 z-40 bg-background/95 backdrop-blur border-t border-border">
+          <div className={"sig-dock fixed bottom-0 inset-x-0 z-40 bg-background/95 backdrop-blur border-t border-border"+(activeShow&&pair.phone?" bb-handset":"")}>
             <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap gap-3 items-center relative">
               {showActive && (
                 <>

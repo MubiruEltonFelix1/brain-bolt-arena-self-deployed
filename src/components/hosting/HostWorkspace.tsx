@@ -74,6 +74,12 @@ export function HostWorkspace(props: Props) {
   const saved = prefs.data ?? base;
   const editing = tab === 2;
   const config = (editing ? edit : draft) ?? saved;
+  const launchLocked =
+    saving ||
+    prefs.isLoading ||
+    props.busy ||
+    (!editing && (!current || props.locked)) ||
+    (!!config.brandingProfileId && !props.profiles.some((p) => p.id === config.brandingProfileId));
   const update = (patch: Partial<Settings>) =>
     (editing ? setEdit : setDraft)({ ...config, ...patch });
   function go(i: number) {
@@ -291,7 +297,16 @@ export function HostWorkspace(props: Props) {
                 {!editing &&
                   (current ? (
                     <Dialog open={open} onOpenChange={toggle}>
-                      <DialogTrigger>Choose quiz</DialogTrigger>
+                      <div className="launch-row">
+                        <DialogTrigger>Change quiz</DialogTrigger>
+                        <button
+                          className="primary"
+                          disabled={launchLocked}
+                          onClick={() => props.launch(current.id, config)}
+                        >
+                          {props.busy ? "Preparing…" : "Launch quiz →"}
+                        </button>
+                      </div>
                       <DialogContent className="hub hub-picker" aria-describedby={undefined}>
                         <DialogTitle>Choose a quiz</DialogTitle>
                         <input
@@ -437,8 +452,8 @@ export function HostWorkspace(props: Props) {
                 {config.view === "host"
                   ? "Show controls on this screen."
                   : config.view === "projector"
-                    ? "Hide controls when idle. Open the remote link on your phone."
-                    : "Show private notes and the next question here. Use a separate projector screen."}
+                    ? "Controls hide when idle. Select Pair remote in the lobby to connect your phone."
+                    : "Use this screen as the controller. To pair a phone, launch in Host or Projector and scan Pair remote."}
               </small>
               <label>
                 Game mode
@@ -493,14 +508,7 @@ export function HostWorkspace(props: Props) {
               <footer>
                 <button
                   className="primary"
-                  disabled={
-                    saving ||
-                    prefs.isLoading ||
-                    props.busy ||
-                    (!editing && (!current || props.locked)) ||
-                    (!!config.brandingProfileId &&
-                      !props.profiles.some((p) => p.id === config.brandingProfileId))
-                  }
+                  disabled={launchLocked}
                   onClick={() => (editing ? save() : props.launch(current.id, config))}
                 >
                   {editing
@@ -509,7 +517,7 @@ export function HostWorkspace(props: Props) {
                       : "Save host settings"
                     : props.busy
                       ? "Preparing…"
-                      : "Open lobby →"}
+                      : "Launch quiz →"}
                 </button>
                 {!editing && current && (
                   <button disabled={props.busy || prefs.isLoading} onClick={() => go(4)}>

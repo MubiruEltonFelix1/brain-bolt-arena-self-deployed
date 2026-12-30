@@ -241,26 +241,28 @@ export function Results({
   );
 }
 export function Remote({
+  phase,status,
   next,
   progress,
   auto,
   onAuto,
 }: {
   next?: string;
+  phase:string;status:string;
   progress: string;
   auto: boolean;
   onAuto: () => void;
 }) {
   return (
     <aside className="show-remote">
-      <b>{progress}</b>
+      <div className="bb-monitor"><div><small>{status}</small><b>{progress}</b></div><strong>{phase}</strong></div>
       <button onClick={onAuto}>
         {auto ? "Stop auto advance" : "Auto advance · 8s per reveal / board"}
       </button>
       <details>
-        <summary>Presenter notes &amp; next question</summary>
+        <summary>Remote notes &amp; next question</summary>
         <p>{next ? "Next · " + next : "Final question"}</p>
-        <textarea placeholder="Private notes on this device" aria-label="Presenter notes" />
+        <textarea placeholder="Private notes on this device" aria-label="Remote notes" />
       </details>
     </aside>
   );

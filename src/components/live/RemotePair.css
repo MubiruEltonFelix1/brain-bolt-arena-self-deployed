@@ -1,0 +1,157 @@
+.bb-pair {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.bb-pair[data-connected="true"] {
+  color: #64f6ba;
+}
+.bb-pair-panel[role="dialog"] {
+  background: #100c2a;
+  color: white;
+  border: 1px solid #ffffff30;
+  border-radius: 20px;
+  max-width: min(94vw, 420px);
+  max-height: 93dvh;
+  overflow: auto;
+  text-align: center;
+  justify-items: center;
+  gap: 12px;
+}
+.bb-pair-panel > svg {
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+.bb-pair-panel strong {
+  color: #cdff00;
+}
+.bb-pair-panel input,
+.bb-copy {
+  width: 100%;
+  border-radius: 10px;
+  padding: 12px;
+  background: #ffffff16;
+  min-width: 0;
+}
+.bb-copy {
+  background: #ceff00;
+  color: #100c2a;
+  font-weight: 850;
+}
+.d-host .bb-pair {
+  position: relative;
+}
+.d-host .bb-pair[data-connected="true"]:after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #64f6ba;
+  position: absolute;
+  top: 3px;
+  right: 3px;
+}
+@media (max-width: 900px) {
+  .d-host .bb-pair span {
+    display: none;
+  }
+  .d-host nav {
+    flex-wrap: wrap;
+  }
+}
+.sig-host[data-view="presenter"] {
+  max-width: 660px;
+  margin: auto;
+  padding: 14px 14px 230px;
+}
+[data-view="presenter"] .show-remote {
+  background: #130e30f5;
+  border: 1px solid #ffffff24;
+  border-radius: 18px;
+  padding: 16px;
+  gap: 10px;
+}
+[data-view="presenter"] .show-remote b {
+  color: #ceff00;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+[data-view="presenter"] .show-remote :is(button, summary) {
+  min-height: 46px;
+  font-weight: 700;
+}
+[data-view="presenter"] .show-remote textarea {
+  min-height: 90px;
+}
+[data-view="presenter"] .sig-head {
+  gap: 6px;
+}
+[data-view="presenter"] .sig-head > div:last-child {
+  width: 100%;
+}
+[data-view="presenter"] .sig-head :is(select, button, summary) {
+  min-height: 44px;
+  padding: 9px 12px;
+}
+.sig-dock.bb-handset > div {
+  max-width: 660px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  padding: 10px;
+}
+.sig-dock.bb-handset > div > span {
+  display: none;
+}
+.sig-dock.bb-handset > div > button,
+.sig-dock.bb-handset > div > div > button {
+  font: 700 14px system-ui;
+  min-height: 51px;
+  padding: 6px;
+  min-width: 0;
+  width: 100%;
+  border-radius: 13px;
+}
+.sig-dock.bb-handset > div > button.skew-cta {
+  grid-column: 1/-1;
+  order: 5;
+  font: 850 19px system-ui;
+  transform: none;
+  min-height: 60px;
+}
+.sig-dock.bb-handset [role="menu"] {
+  position: fixed;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 95vw;
+}
+.bb-monitor {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.bb-monitor small {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 650;
+}
+.bb-monitor strong {
+  font-size: 24px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.d-host[data-paired-idle="true"] :is(header nav, footer button) {
+  opacity: 0;
+  pointer-events: none;
+}
+.d-host[data-paired-idle="true"] :is(header nav, footer button):focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
