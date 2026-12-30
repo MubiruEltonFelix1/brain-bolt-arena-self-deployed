@@ -1,3 +1,4 @@
+import { remotePath } from "@/lib/remote-link";
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Smartphone } from "lucide-react";
@@ -57,10 +58,8 @@ export function usePair(room: string, owner: string | undefined, phone: boolean)
       void supabase.removeChannel(channel);
     };
   }, [allowed, room, code, phone]);
-  const url =
-    code && typeof window !== "undefined"
-      ? location.origin + location.pathname + "#remote=" + code
-      : "";
+  const path = remotePath(room, code);
+  const url = path && typeof window !== "undefined" ? location.origin + path : "";
   const label = !allowed
     ? "Host login required"
     : failed
@@ -106,8 +105,8 @@ export function PairButton({ pair }: { pair: ReturnType<typeof usePair> }) {
           url && (
             <>
               <p>
-                Scan with your phone while signed into the same host account. The display switches
-                to Projector when connected.
+                On your phone, open Host → Scan remote QR, or use your camera and sign in as the
+                host. The display switches to Projector when connected.
               </p>
               <QRCodeSVG value={url} size={260} marginSize={4} level="M" />
               <small>Host only · Keep this code off the audience screen.</small>

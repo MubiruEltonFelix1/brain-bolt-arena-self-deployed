@@ -40,11 +40,13 @@ import { Route as PrepJobIdRouteImport } from './routes/prep.$jobId'
 import { Route as PrepNewRouteImport } from './routes/prep.new'
 import { Route as QuizzesIdRouteImport } from './routes/quizzes.$id'
 import { Route as QuizzesBarakaRouteImport } from './routes/quizzes.baraka'
+import { Route as RemoteIndexRouteImport } from './routes/remote.index'
 import { Route as ArenaQuizIdIndexRouteImport } from './routes/arena.$quizId.index'
 import { Route as ArenaQuizIdPlayRouteImport } from './routes/arena.$quizId.play'
 import { Route as LeaguesIdIndexRouteImport } from './routes/leagues.$id.index'
 import { Route as LeaguesIdManageRouteImport } from './routes/leagues.$id.manage'
 import { Route as LeaguesJoinCodeRouteImport } from './routes/leagues.join.$code'
+import { Route as RemoteSessionIdPairIdRouteImport } from './routes/remote.$sessionId.$pairId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -201,6 +203,11 @@ const QuizzesBarakaRoute = QuizzesBarakaRouteImport.update({
   path: '/quizzes/baraka',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RemoteIndexRoute = RemoteIndexRouteImport.update({
+  id: '/remote/',
+  path: '/remote/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ArenaQuizIdIndexRoute = ArenaQuizIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -225,6 +232,11 @@ const LeaguesJoinCodeRoute = LeaguesJoinCodeRouteImport.update({
   id: '/join/$code',
   path: '/join/$code',
   getParentRoute: () => LeaguesRoute,
+} as any)
+const RemoteSessionIdPairIdRoute = RemoteSessionIdPairIdRouteImport.update({
+  id: '/remote/$sessionId/$pairId',
+  path: '/remote/$sessionId/$pairId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -259,9 +271,11 @@ export interface FileRoutesByFullPath {
   '/quizzes/baraka': typeof QuizzesBarakaRoute
   '/arena/': typeof ArenaIndexRoute
   '/leagues/': typeof LeaguesIndexRoute
+  '/remote/': typeof RemoteIndexRoute
   '/arena/$quizId/play': typeof ArenaQuizIdPlayRoute
   '/leagues/$id/manage': typeof LeaguesIdManageRoute
   '/leagues/join/$code': typeof LeaguesJoinCodeRoute
+  '/remote/$sessionId/$pairId': typeof RemoteSessionIdPairIdRoute
   '/arena/$quizId/': typeof ArenaQuizIdIndexRoute
   '/leagues/$id/': typeof LeaguesIdIndexRoute
 }
@@ -294,9 +308,11 @@ export interface FileRoutesByTo {
   '/quizzes/baraka': typeof QuizzesBarakaRoute
   '/arena': typeof ArenaIndexRoute
   '/leagues': typeof LeaguesIndexRoute
+  '/remote': typeof RemoteIndexRoute
   '/arena/$quizId/play': typeof ArenaQuizIdPlayRoute
   '/leagues/$id/manage': typeof LeaguesIdManageRoute
   '/leagues/join/$code': typeof LeaguesJoinCodeRoute
+  '/remote/$sessionId/$pairId': typeof RemoteSessionIdPairIdRoute
   '/arena/$quizId': typeof ArenaQuizIdIndexRoute
   '/leagues/$id': typeof LeaguesIdIndexRoute
 }
@@ -333,9 +349,11 @@ export interface FileRoutesById {
   '/quizzes/baraka': typeof QuizzesBarakaRoute
   '/arena/': typeof ArenaIndexRoute
   '/leagues/': typeof LeaguesIndexRoute
+  '/remote/': typeof RemoteIndexRoute
   '/arena/$quizId/play': typeof ArenaQuizIdPlayRoute
   '/leagues/$id/manage': typeof LeaguesIdManageRoute
   '/leagues/join/$code': typeof LeaguesJoinCodeRoute
+  '/remote/$sessionId/$pairId': typeof RemoteSessionIdPairIdRoute
   '/arena/$quizId/': typeof ArenaQuizIdIndexRoute
   '/leagues/$id/': typeof LeaguesIdIndexRoute
 }
@@ -373,9 +391,11 @@ export interface FileRouteTypes {
     | '/quizzes/baraka'
     | '/arena/'
     | '/leagues/'
+    | '/remote/'
     | '/arena/$quizId/play'
     | '/leagues/$id/manage'
     | '/leagues/join/$code'
+    | '/remote/$sessionId/$pairId'
     | '/arena/$quizId/'
     | '/leagues/$id/'
   fileRoutesByTo: FileRoutesByTo
@@ -408,9 +428,11 @@ export interface FileRouteTypes {
     | '/quizzes/baraka'
     | '/arena'
     | '/leagues'
+    | '/remote'
     | '/arena/$quizId/play'
     | '/leagues/$id/manage'
     | '/leagues/join/$code'
+    | '/remote/$sessionId/$pairId'
     | '/arena/$quizId'
     | '/leagues/$id'
   id:
@@ -446,9 +468,11 @@ export interface FileRouteTypes {
     | '/quizzes/baraka'
     | '/arena/'
     | '/leagues/'
+    | '/remote/'
     | '/arena/$quizId/play'
     | '/leagues/$id/manage'
     | '/leagues/join/$code'
+    | '/remote/$sessionId/$pairId'
     | '/arena/$quizId/'
     | '/leagues/$id/'
   fileRoutesById: FileRoutesById
@@ -481,6 +505,8 @@ export interface RootRouteChildren {
   PrepNewRoute: typeof PrepNewRoute
   QuizzesIdRoute: typeof QuizzesIdRoute
   QuizzesBarakaRoute: typeof QuizzesBarakaRoute
+  RemoteIndexRoute: typeof RemoteIndexRoute
+  RemoteSessionIdPairIdRoute: typeof RemoteSessionIdPairIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -702,6 +728,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuizzesBarakaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/remote/': {
+      id: '/remote/'
+      path: '/remote'
+      fullPath: '/remote/'
+      preLoaderRoute: typeof RemoteIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/arena/$quizId/': {
       id: '/arena/$quizId/'
       path: '/'
@@ -736,6 +769,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/leagues/join/$code'
       preLoaderRoute: typeof LeaguesJoinCodeRouteImport
       parentRoute: typeof LeaguesRoute
+    }
+    '/remote/$sessionId/$pairId': {
+      id: '/remote/$sessionId/$pairId'
+      path: '/remote/$sessionId/$pairId'
+      fullPath: '/remote/$sessionId/$pairId'
+      preLoaderRoute: typeof RemoteSessionIdPairIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -822,6 +862,8 @@ const rootRouteChildren: RootRouteChildren = {
   PrepNewRoute: PrepNewRoute,
   QuizzesIdRoute: QuizzesIdRoute,
   QuizzesBarakaRoute: QuizzesBarakaRoute,
+  RemoteIndexRoute: RemoteIndexRoute,
+  RemoteSessionIdPairIdRoute: RemoteSessionIdPairIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

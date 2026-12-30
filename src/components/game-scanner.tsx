@@ -1,3 +1,4 @@
+import { readRemoteLink } from "@/lib/remote-link";
 import { useEffect, useRef, useState } from "react";
 import { ScanLine } from "lucide-react";
 import {
@@ -40,7 +41,13 @@ export function GameScanner({
   );
 }
 
-function Camera({ onPin }: { onPin: (pin: string) => void }) {
+export function Camera({
+  onPin,
+  remote = false,
+}: {
+  onPin: (pin: string) => void;
+  remote?: boolean;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const [message, setMessage] = useState("Starting camera…");
   const onResult = useRef(onPin);
@@ -75,15 +82,21 @@ function Camera({ onPin }: { onPin: (pin: string) => void }) {
           const qr = decode(ctx.getImageData(0, 0, w, h).data, w, h);
           if (qr) {
             // Only pass digits through the regular game lookup. Never open a scanned URL.
-            const pin = qr.data
-              .trim()
-              .match(/^(?:https?:\/\/[^/?#]+\/join\/)?(\d{4,8})\/?(?:[?#].*)?$/i)?.[1];
+            const pin = remote
+              ? readRemoteLink(qr.data, location.origin)
+              : qr.data
+                  .trim()
+                  .match(/^(?:https?:\/\/[^/?#]+\/join\/)?(\d{4,8})\/?(?:[?#].*)?$/i)?.[1];
             if (pin) {
               stop();
               onResult.current(pin);
               return;
             }
-            setMessage("That isn’t a game code. Try the host’s QR code or enter the PIN.");
+            setMessage(
+              remote
+                ? "Use Pair remote on the host screen. The player QR cannot connect a remote."
+                : "That isn’t a game code. Try the host’s QR code or enter the PIN.",
+            );
           }
         }
         timer = window.setTimeout(scan, 200);
@@ -94,7 +107,9 @@ function Camera({ onPin }: { onPin: (pin: string) => void }) {
       stop();
       if (!closed)
         setMessage(
-          "Camera unavailable. Allow camera access or close this window and enter the game PIN.",
+          remote
+            ? "Allow camera access or paste the remote link below."
+            : "Camera unavailable. Allow camera access or close this window and enter the game PIN.",
         );
     });
     return () => {
@@ -102,7 +117,7 @@ function Camera({ onPin }: { onPin: (pin: string) => void }) {
       clearTimeout(timer);
       stop();
     };
-  }, []);
+  }, [remote]);
   return (
     <>
       <video ref={video} muted playsInline className="w-full max-h-[50dvh] rounded-xl bg-black" />
