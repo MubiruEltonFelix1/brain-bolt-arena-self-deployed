@@ -1,3 +1,4 @@
+import {ScanLine} from "lucide-react"
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -237,6 +238,7 @@ export function HostWorkspace(props: Props) {
             {t}
           </button>
         ))}
+        <Link to="/remote" className="inline-flex items-center gap-2 font-bold text-volt px-2 py-3"><ScanLine size={19}/>Scan remote QR</Link>
       </nav>
       {!run && <h1>{tabs[tab]}</h1>}
       {tab === 1 ? (
