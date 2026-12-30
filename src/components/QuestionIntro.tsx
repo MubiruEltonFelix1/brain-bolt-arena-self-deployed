@@ -1,10 +1,14 @@
-import { IslandLaunch } from "./lobby/IslandFinale";
+import "./live/Reading.css";
 import { Stamps } from "./live/Moments";
 import { useEffect } from "react";
 import { getQuestionMeta } from "@/lib/question-meta";
 import { playSound, haptic } from "@/lib/sound";
 
 type Props = {
+  active?: boolean;
+  remainingSec?: number;
+  answerProgress?: number;
+  silent?: boolean;
   questionType: string;
   progress: number;
   roundNumber?: number;
@@ -32,7 +36,10 @@ export function QuestionIntro({
   doublePoints,
   playersReady,
   playersTotal,
-  avatarId,
+  active = false,
+  remainingSec,
+  answerProgress,
+  silent = false,
   paused,
   introCountdown,
   showIntroGo,
@@ -42,7 +49,7 @@ export function QuestionIntro({
 
   // Game-show tick on the last three countdown numerals (player variant only).
   useEffect(() => {
-    if (variant !== "player") return;
+    if (variant !== "player" || active || paused || silent) return;
     if (showIntroGo) {
       playSound("go");
       return;
@@ -51,54 +58,46 @@ export function QuestionIntro({
       playSound("tick");
       haptic(10);
     }
-  }, [variant, introCountdown, showIntroGo]);
+  }, [variant, introCountdown, showIntroGo, active, paused, silent]);
 
-  if (roundNumber === 1 && introCountdown !== undefined) {
-    return (
-      <IslandLaunch
-        seconds={introCountdown}
-        go={!!showIntroGo}
-        progress={clampedProgress}
-        rounds={totalRounds}
-        doublePoints={doublePoints}
-        label={meta.label}
-        description={meta.description}
-        kind={questionType}
-        question={questionText}
-        ready={playersReady}
-        total={playersTotal}
-        avatarId={avatarId}
-        paused={paused}
-      />
-    );
-  }
-
+  const ratio = active ? Math.max(0, Math.min(1, answerProgress ?? 1)) : 1 - clampedProgress;
   return (
-    <div className={paused ? "bb-intro bb-frozen" : "bb-intro"}>
-      <p className="font-mono uppercase text-sm text-volt">
-        {roundNumber === totalRounds && roundNumber
-          ? "Final question"
-          : "Question " + roundNumber + " of " + totalRounds}{" "}
-        {doublePoints && <b className="text-amber-spark"> · Double points</b>}
-      </p>
-      <Stamps kind={questionType} />
-      <h2>{meta.label}</h2>
-      <p className="text-sm text-white/75">
-        {meta.tagline} · {meta.description}
-      </p>
-      {questionText && <p className="max-w-3xl text-xl sm:text-3xl font-bold">{questionText}</p>}
-      {variant === "host" && !!playersTotal && (
-        <p>
-          {playersReady ?? 0} / {playersTotal} ready
-        </p>
-      )}
-      <div className="cue" role="status">
-        {paused ? "Paused" : "Answers in"}
-        <b>{showIntroGo ? "GO" : (introCountdown ?? 3)}</b>
+    <section className={"bb-reading " + variant} data-open={active} data-paused={paused}>
+      <div className="bb-reading-meta">
+        <b>
+          {roundNumber === totalRounds && roundNumber
+            ? "Final question"
+            : "Question " + roundNumber}{" "}
+          / {totalRounds}
+        </b>
+        {doublePoints && <b className="text-amber-spark">Double points</b>}
+        {variant === "host" && !!playersTotal && (
+          <span>
+            {playersReady ?? 0}/{playersTotal} ready
+          </span>
+        )}
       </div>
-      <div className="h-1 bg-white/15 w-full max-w-sm rounded-full">
-        <div className="h-full bg-volt" style={{ width: clampedProgress * 100 + "%" }} />
+      <div className="bb-reading-copy">
+        <div className="bb-kind" title={meta.description}>
+          <Stamps kind={questionType} />
+          {meta.label}
+        </div>
+        <h2>{questionText}</h2>
       </div>
-    </div>
+      <div className="bb-read-clock">
+        <span role="timer">
+          {paused
+            ? "Paused"
+            : active
+              ? remainingSec + "s left"
+              : showIntroGo
+                ? "Go!"
+                : "Answers unlock in " + (introCountdown ?? 4) + "s"}
+        </span>
+        <div>
+          <i style={{ transform: "scaleX(" + ratio + ")" }} />
+        </div>
+      </div>
+    </section>
   );
 }

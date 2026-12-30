@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -20,7 +20,8 @@ type Props = {
   children: ReactNode;
   sample: () => void;
 };
-const tabs = ["Host a game", "Session history", "Host settings", "Shortcuts"];
+const Rehearsal = lazy(() => import("./Rehearsal"));
+const tabs = ["Host a game", "Session history", "Host settings", "Shortcuts", "Rehearse"];
 export function HostWorkspace(props: Props) {
   const { owner } = props;
   const prefs = useQuery({
@@ -133,6 +134,19 @@ export function HostWorkspace(props: Props) {
           .toLowerCase()
           .includes(filter.toLowerCase())),
   );
+  if (tab === 4 && current)
+    return (
+      <Suspense fallback={<p>Preparing rehearsal…</p>}>
+        <Rehearsal
+          key={current.id}
+          owner={owner}
+          quiz={current}
+          config={config}
+          brand={props.profiles.find((p) => p.id === config.brandingProfileId)?.organization_name}
+          exit={() => go(0)}
+        />
+      </Suspense>
+    );
   const list = (
     <section>
       <div className="hr">
@@ -208,7 +222,12 @@ export function HostWorkspace(props: Props) {
     <div className="hub">
       <nav>
         {tabs.map((t, i) => (
-          <button key={t} aria-pressed={tab === i} onClick={() => go(i)}>
+          <button
+            key={t}
+            disabled={i === 4 && (!current || prefs.isLoading || props.busy)}
+            aria-pressed={tab === i}
+            onClick={() => go(i)}
+          >
             {t}
           </button>
         ))}
@@ -492,6 +511,11 @@ export function HostWorkspace(props: Props) {
                       ? "Preparing…"
                       : "Open lobby →"}
                 </button>
+                {!editing && current && (
+                  <button disabled={props.busy || prefs.isLoading} onClick={() => go(4)}>
+                    Rehearse
+                  </button>
+                )}
                 <button onClick={() => (editing ? setEdit(base) : setDraft(undefined))}>
                   {editing ? "Reset" : "Use saved settings"}
                 </button>
