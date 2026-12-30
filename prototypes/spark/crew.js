@@ -35,7 +35,7 @@ export function makeCrew({
     ["Coral", 0xff646c],
     ["Blue", 0x54adff],
   ];
-  const gear = ["None", "Shades", "Crown", "Scarf"];
+  const gear = ["None", "Shades", "Crown", "Scarf", "Hoodie", "Headphones", "Glasses"];
   const plates = [],
     nose = [],
     mouth = [];
@@ -175,7 +175,7 @@ export function makeCrew({
     0.122,
   );
   oval(parts[3][1], navy, -0.77, 0, -1.8, 0.13, 0.18, 0.13);
-  const extras = gear.map((n, i) => group(i === 3 ? body : head, n));
+  const extras = gear.map((n, i) => group(i === 3 || i === 4 ? body : head, n));
   for (let s of [-1, 1]) {
     oval(extras[1], navy, s * 0.52, 0.217, 1.07, 0.396, 0.301, 0.12).rotation.y = s * 0.23;
     oval(extras[1], 0x689eda, s * 0.46, 0.312, 1.19, 0.165, 0.023, 0.018).rotation.z = 0.35;
@@ -194,6 +194,39 @@ export function makeCrew({
   mesh(extras[3], new T.TorusGeometry(0.689, 0.132, 12, 48), 0xf22653, 0, 0.59, 0.065).rotation.x =
     Math.PI / 2;
   oval(extras[3], 0xff2242, 0.39, 0.32, 0.805, 0.149, 0.357, 0.081).rotation.z = 0.39;
+  const hoodie = extras[4],
+    phones = extras[5],
+    specs = extras[6];
+  oval(hoodie, navy, 0, -0.01, 0.04, 0.9, 0.95, 0.93);
+  mesh(hoodie, new T.TorusGeometry(0.78, 0.22, 12, 36), navy, 0, 0.55, 0).rotation.x = Math.PI / 2;
+  const badge = new T.Shape(
+    [
+      [-0.05, 0.24],
+      [0.17, 0.24],
+      [0.04, 0.03],
+      [0.16, 0.03],
+      [-0.13, -0.26],
+      [-0.04, -0.05],
+      [-0.16, -0.05],
+    ].map(([x, y]) => new T.Vector2(x, y)),
+  );
+  mesh(
+    hoodie,
+    new T.ExtrudeGeometry(badge, { depth: 0.02, bevelEnabled: false }),
+    0xcfff00,
+    0,
+    -0.06,
+    0.985,
+  );
+  mesh(phones, new T.TorusGeometry(1.21, 0.09, 10, 36, Math.PI), navy, 0, 0, 0.1);
+  for (const side of [-1, 1]) {
+    oval(hoodie, 0xffffff, side * 0.29, 0.25, 0.91, 0.024, 0.18, 0.024);
+    oval(phones, navy, side * 1.18, 0, 0.05, 0.23, 0.49, 0.42);
+    oval(phones, 0xbdff00, side * 1.33, 0, 0.09, 0.13, 0.38, 0.32);
+    mesh(specs, new T.TorusGeometry(0.356, 0.046, 8, 32), navy, side * 0.5, 0.19, 1.15).rotation.y =
+      side * 0.26;
+  }
+  oval(specs, navy, 0, 0.22, 1.19, 0.17, 0.042, 0.044);
   if (modelOnly) return dress;
   const key = "bolt.crew.v1";
   let state = [1, 0, 0];

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AvatarPicker } from "@/components/AvatarPicker";
 import { DEFAULT_AVATAR_ID } from "@/lib/avatar";
 import {
+  completedGames,
   crewColors,
   crewGear,
   crewId,
@@ -21,14 +22,17 @@ const accents = [
 export function CrewPicker({
   value,
   onChange,
+  initialOpen = false,
   crewOnly,
 }: {
+  initialOpen?: boolean;
   crewOnly?: boolean;
   value: string;
   onChange: (id: string) => void;
 }) {
+  const [games] = useState(() => completedGames());
   const [last, setLast] = useState("crew1-000");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const look = parseCrew(value);
   if (!look)
     return (
@@ -110,11 +114,17 @@ export function CrewPicker({
               <button
                 type="button"
                 key={name}
+                disabled={i > 3 + games && i !== g}
                 aria-pressed={i === g}
                 className="rounded-lg bg-background text-xs aria-pressed:text-volt min-h-11"
                 onClick={() => change([n, c, i])}
               >
                 {name}
+                {i > 3 + games && i !== g && (
+                  <small className="block text-white/60">
+                    Finish {i - 3} {i === 4 ? "game" : "games"}
+                  </small>
+                )}
               </button>
             ))}
           </div>

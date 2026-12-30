@@ -14,6 +14,7 @@ export function HostShell({
   title,
   path,
   gateSuspended = false,
+  immersive = false,
 }: {
   children: ReactNode;
   title?: string;
@@ -30,6 +31,7 @@ export function HostShell({
    * action is still enforced server-side, so nothing unauthorized slips through.
    */
   gateSuspended?: boolean;
+  immersive?: boolean;
 }) {
   // Captured once: the gate's destination must not drift as the URL changes.
   const [fallback] = useState(() => currentInternalPath());
@@ -63,7 +65,7 @@ export function HostShell({
 
   return (
     <div className="min-h-screen bg-background">
-      <SiteNav title={title} signInPath={destination} />
+      {!immersive && <SiteNav title={title} signInPath={destination} />}
       <main>{children}</main>
     </div>
   );

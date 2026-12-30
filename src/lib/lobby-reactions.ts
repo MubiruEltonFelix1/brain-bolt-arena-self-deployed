@@ -5,6 +5,9 @@ export const LOBBY_REACTIONS = [
   { id: "brain", emoji: "🧠", label: "Big Brain" },
   { id: "party", emoji: "🎉", label: "Party" },
   { id: "eyes", emoji: "👀", label: "Ready" },
+  { id: "wave", label: "Wave", emoji: "👋" },
+  { id: "dance", label: "Dance", emoji: "♫" },
+  { id: "cheer", label: "Cheer", emoji: "🎊" },
 ] as const;
 
 export type LobbyReactionId = (typeof LOBBY_REACTIONS)[number]["id"];

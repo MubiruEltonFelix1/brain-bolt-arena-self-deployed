@@ -148,3 +148,25 @@ export function crowdLayout(count: number, layout: LobbyLayout) {
   const rows = columns ? Math.ceil(count / columns) : 0;
   return { columns, rows };
 }
+
+// One shared stage for small rooms. Larger groups use an area-bounded portrait grid.
+export function crowdGrid(n: number, width: number, height: number) {
+  const capacity = height < 180 ? 24 : width < 600 ? 40 : width < 950 ? 80 : 150;
+  const count = Math.min(capacity, n);
+  const named = n <= 24 && height >= 180;
+  let columns = 1,
+    size = 0,
+    rows = 1;
+  for (let i = 1; i <= count; i++) {
+    const r = Math.ceil(count / i);
+    const side =
+      Math.min(width / i, (height / r - (named ? 24 : 0)) / (named ? 1.18 : 1)) *
+      (i * r === count ? 1.09 : 1);
+    if (side > size) {
+      size = side;
+      columns = i;
+      rows = r;
+    }
+  }
+  return { columns, rows, capacity, named };
+}

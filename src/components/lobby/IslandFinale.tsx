@@ -1,3 +1,6 @@
+import { VictoryPhoto } from "./VictoryPhoto";
+import { Medal } from "lucide-react";
+import "./Live.css";
 import { Trophy, Zap } from "lucide-react";
 import { Confetti } from "@/components/Confetti";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -110,6 +113,7 @@ export function IslandPodium({ players, host = false, myId }: Props) {
                 )}
               </div>
               <div className="victory-step">
+                <Medal className="inline-block mr-1" aria-hidden />
                 <strong>#{p.rank}</strong>
                 <b title={p.nickname}>{p.nickname}</b>
                 <span>
@@ -122,6 +126,7 @@ export function IslandPodium({ players, host = false, myId }: Props) {
           );
         })}
       </div>
+      {host && <VictoryPhoto players={order} />}
       {host && <Confetti loop={false} className="victory-confetti" />}
     </div>
   );

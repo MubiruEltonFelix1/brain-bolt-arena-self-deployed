@@ -1,6 +1,12 @@
 import { MobileIcon } from "@/components/MobileIcon";
 import type { ReactNode } from "react";
-import { GameStatusBadge } from "@/components/GameStatusBadge";
+import { useState } from "react";
+import { Hand, Music2, PartyPopper } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { CrewPicker } from "./CrewPicker";
+import { LiveCharacter } from "./LiveLobby";
+import { CrewStage } from "./CrewStage";
+import { parseCrew } from "@/lib/crew";
 import { PlayerWall, type LobbyPlayer } from "@/components/lobby/PlayerWall";
 import { lobbyLayout } from "@/lib/lobby-layout";
 import {
@@ -12,6 +18,7 @@ import {
 type PlayerLobbyProps = {
   /** Shown under the hero for league games (see LeagueGameBanner). */
   leagueBanner?: ReactNode;
+  saveAvatar?: (id: string) => Promise<boolean>;
   code: string;
   quizTitle: string;
   roundCount: number;
@@ -31,6 +38,7 @@ type PlayerLobbyProps = {
  * made-up countdown.
  */
 export function PlayerLobby({
+  saveAvatar,
   leagueBanner,
   code,
   quizTitle,
@@ -54,40 +62,78 @@ export function PlayerLobby({
   const roundLabel = roundCount === 1 ? "round" : "rounds";
   const timeLabel = secondsPerRound && secondsPerRound > 0 ? "each round" : "timed rounds";
 
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const mine = players.find((p) => p.id === currentPlayerId);
   return (
     <div className="space-y-5">
-      <section
-        aria-labelledby="player-lobby-heading"
-        className="relative overflow-hidden border-2 border-volt bg-card p-6 text-center"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-16 -right-12 size-44 rounded-full bg-volt/10 blur-3xl"
-        />
-        <div className="relative space-y-3">
-          <div className="flex items-center justify-center gap-2">
-            <GameStatusBadge status="lobby" />
-            <span className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
-              Game PIN {code}
-            </span>
-          </div>
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-volt">
-              You&apos;re in
-            </p>
-            <h1
-              id="player-lobby-heading"
-              className="mt-2 font-display text-4xl italic uppercase leading-none sm:text-5xl"
+      <section className="d-player" aria-labelledby="player-lobby-heading">
+        <h1 id="player-lobby-heading">You're in!</h1>
+        <p className="font-bold break-words">{quizTitle}</p>
+        {mine && (
+          <>
+            <div className="d-self crew-wall">
+              {parseCrew(mine.avatarId) && <CrewStage />}
+              <LiveCharacter player={mine} animate emoji={reactionByPlayer[mine.id]} />
+            </div>
+            <h2>{mine.nickname}</h2>
+            {saveAvatar && (
+              <button className="d-outline" onClick={() => setDraft(mine.avatarId ?? "crew1-000")}>
+                Edit avatar
+              </button>
+            )}
+          </>
+        )}
+        <Dialog
+          open={draft !== null}
+          onOpenChange={(v) => {
+            if (!v && !saving) setDraft(null);
+          }}
+        >
+          <DialogContent aria-describedby={undefined} className="max-h-[90dvh] overflow-auto">
+            <DialogTitle>Edit avatar</DialogTitle>
+            {draft && <CrewPicker value={draft} onChange={setDraft} initialOpen />}
+            <button
+              disabled={saving}
+              className="bg-volt text-black font-bold rounded-lg p-3"
+              onClick={async () => {
+                if (!draft || !saveAvatar) return;
+                setSaving(true);
+                try {
+                  if (await saveAvatar(draft)) setDraft(null);
+                } finally {
+                  setSaving(false);
+                }
+              }}
             >
-              {quizTitle}
-            </h1>
-          </div>
-          <p className="text-sm text-foreground/65">
-            The host starts the first round when everyone is ready.
-          </p>
+              {saving ? "Saving…" : "Save avatar"}
+            </button>
+          </DialogContent>
+        </Dialog>
+        <p>
+          <span className="text-volt">●</span> {players.length}{" "}
+          {players.length === 1 ? "player" : "players"} joined
+        </p>
+        <p className="d-wait">Waiting for host…</p>
+        <div className="d-gestures">
+          {(
+            [
+              ["wave", "Wave", Hand],
+              ["dance", "Dance", Music2],
+              ["cheer", "Cheer", PartyPopper],
+            ] as const
+          ).map(([id, label, Icon]) => (
+            <button disabled={reactionBusy} key={id} onClick={() => onReact(id)}>
+              <Icon />
+              {label}
+            </button>
+          ))}
         </div>
+        <p className="text-sm text-white/80">Game PIN {code}</p>
+        <p className="text-xs text-white/70">
+          The host starts the first round when everyone is ready.
+        </p>
       </section>
-
       {leagueBanner}
 
       <section
@@ -147,7 +193,7 @@ export function PlayerLobby({
         </h2>
         <p className="mt-1 text-xs text-foreground/60">Let the room know you&apos;re ready.</p>
         <div className="mt-3 grid grid-cols-6 gap-2">
-          {LOBBY_REACTIONS.map((reaction) => (
+          {LOBBY_REACTIONS.slice(0, 6).map((reaction) => (
             <button
               key={reaction.id}
               type="button"

@@ -1,3 +1,5 @@
+import {LiveBoard} from "@/components/lobby/LiveBoard";
+import { LiveLobby } from "@/components/lobby/LiveLobby";
 import { IslandPodium } from "@/components/lobby/IslandFinale";
 import { useLobbyJoins } from "@/hooks/use-lobby-joins";
 import { mergeSeats } from "@/lib/lobby-joins";
@@ -15,7 +17,6 @@ import { TEAM_COLORS } from "@/lib/game";
 import { toast } from "sonner";
 import { logActionError, safeErrorMessage, toastError } from "@/lib/errors";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
-import { QRCodeSVG } from "qrcode.react";
 import { QuestionIntro } from "@/components/QuestionIntro";
 import { SectionHeader } from "@/components/SectionHeader";
 import { getQuestionIntroTiming } from "@/lib/question-intro-timing";
@@ -24,12 +25,9 @@ import { BrandBanner } from "@/components/BrandBanner";
 import type { BrandingProfile } from "@/lib/branding";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { useCoalescedCallback } from "@/hooks/use-coalesced-callback";
-import { JoinPanel } from "@/components/lobby/JoinPanel";
-import { PlayerWall } from "@/components/lobby/PlayerWall";
 import { GameStatusBadge } from "@/components/GameStatusBadge";
-import { useViewportWidth } from "@/hooks/use-viewport-width";
-import { displayJoinUrl, formatGameCode, joinUrlFor, lobbyLayout, MIN_QR_PX } from "@/lib/lobby-layout";
-import { gameState, playerCountShort } from "@/lib/terminology";
+import { joinUrlFor } from "@/lib/lobby-layout";
+import { gameState } from "@/lib/terminology";
 import { getAnswerKind, getQuestionType } from "@/lib/question-registry";
 import { getSessionResults } from "@/lib/api/results.functions";
 import type { SessionResults as ServerSessionResults } from "@/lib/api/results.functions";
@@ -434,6 +432,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           },
         )
         .on("broadcast", { event: "game:join" }, onLobbyJoin)
+        .on("broadcast", { event: "lobby:appearance" }, onLobbyJoin)
         // game:answer — optimistic single-seat delta. NO full refetch: with N
         // players each answering, a full refetch per broadcast is O(N^2) and
         // is what causes the ~35-player wall. The resync path reconciles on
@@ -832,7 +831,6 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 
   // Hooks must run on every render, so viewport measurement and the fullscreen
   // listener live above the `!session` early return.
-  const viewportWidth = useViewportWidth();
 
   useEffect(() => {
     function onChange() {
@@ -850,9 +848,14 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const joinUrl = session && origin ? joinUrlFor(origin, session.code) : "";
   const inLobby = session?.status === "lobby";
+  useEffect(()=>{ if(!inLobby) setQrExpanded(false); }, [inLobby]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (document.querySelector('[role="dialog"][data-state="open"]')) {
+        if (qrExpanded && e.key.toLowerCase()==="q") setQrExpanded(false);
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
@@ -904,7 +907,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       }
 
       if (e.key === " " && tag !== "BUTTON" && tag !== "A") {
-        if (session?.status === "lobby" && !controlPending) {
+        if (session?.status === "lobby" && participants.length && !controlPending) {
           e.preventDefault();
           void startGame();
         } else if (isActivePlay && !controlPending) {
@@ -978,7 +981,6 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const totalVotes = roundStats.reduce((s, r) => s + r.vote_count, 0);
   const isLastRound = currentIndex + 1 >= totalRounds;
 
-  const layout = lobbyLayout(viewportWidth);
   const stateCopy = gameState(session.status, isPaused);
   // Once the game is under way, an expired host session must not navigate away
   // from the control room. The gate degrades to a banner instead.
@@ -986,6 +988,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 
   function copyJoinLink() {
     if (!joinUrl) return;
+    if (!navigator.clipboard) return toast.error("Copy the link from lobby controls.");
     navigator.clipboard.writeText(joinUrl).then(
       () => {
         setLinkCopied(true);
@@ -1000,6 +1003,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     if (document.fullscreenElement) {
       void document.exitFullscreen().catch(() => undefined);
     } else {
+      if (!document.documentElement.requestFullscreen) return toast.error("Fullscreen is unavailable in this browser.");
       void document.documentElement.requestFullscreen().catch(() => {
         toast.error("This browser blocked fullscreen. Press F11 instead.");
       });
@@ -1007,73 +1011,15 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   }
 
   return (
-    <HostShell title="Host" gateSuspended={gameInProgress}>
-      <div
-        className={`mx-auto px-4 sm:px-6 pb-32 ${inLobby ? "max-w-[1400px] pt-3 space-y-3" : "max-w-5xl py-8 space-y-8"}`}
-      >
-        {branding && <BrandBanner branding={branding} />}
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="font-mono text-xs uppercase text-foreground/60">Now hosting</p>
-              <GameStatusBadge status={session.status} paused={isPaused} />
-            </div>
-            <h1 className="mt-1 font-display text-3xl sm:text-4xl italic uppercase break-words">
-              {session.quiz?.title}
-            </h1>
-            <p className="mt-2 text-sm text-foreground/60">{stateCopy.detail}</p>
-          </div>
-          {!inLobby && (
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="font-mono text-[10px] uppercase text-foreground/60">Game PIN</p>
-                <p className="font-display text-4xl italic text-volt tracking-widest tabular-nums">
-                  {session.code}
-                </p>
-              </div>
-              <button
-                onClick={copyJoinLink}
-                className="font-mono text-xs uppercase border border-border px-3 py-2 hover:border-volt hover:text-volt"
-              >
-                {linkCopied ? "Copied" : "Copy join link"}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Keep the join panel beside the stage on host displays.
-            Once the game starts we fall back to the narrow control-room grid. */}
-        <div className={inLobby ? "space-y-6" : "grid lg:grid-cols-[1fr_320px] gap-6"}>
-          <div className="space-y-4">
-            {inLobby && (
-              <div className="grid gap-4 lg:grid-cols-[minmax(320px,31%)_minmax(0,1fr)]">
-                {joinUrl && (
-                  <JoinPanel
-                    code={session.code}
-                    joinUrl={joinUrl}
-                    layout={layout}
-                    copied={linkCopied}
-                    onCopyLink={copyJoinLink}
-                    onEnlarge={() => setQrExpanded(true)}
-                  />
-                )}
-
-                <PlayerWall
-                  host
-                  players={participants.map((p) => ({
-                    id: p.id,
-                    nickname: p.nickname,
-                    avatarId: p.avatar_id,
-                    teamColor: teams.find((t) => t.id === p.team_id)?.color ?? null,
-                  }))}
-                  layout={layout}
-                  reactions={playerReactionMap}
-                  reactionFeed={lobbyReactions}
-                />
-              </div>
-            )}
-
-            {inLobby && session.team_mode && (
+    <HostShell title="Host" gateSuspended={gameInProgress} immersive={inLobby}>
+      {inLobby ? <LiveLobby
+        code={session.code} title={session.quiz?.title ?? "Live quiz"} joinUrl={joinUrl}
+        copied={linkCopied} copy={copyJoinLink} expanded={qrExpanded} expand={setQrExpanded}
+        busy={controlPending} start={startGame} fullscreen={isFullscreen} toggleFullscreen={toggleFullscreen}
+        shortcuts={()=>setShortcutsOpen(true)} branding={branding && <BrandBanner branding={branding} variant="compact"/>}
+        players={participants.map(p=>({id:p.id,nickname:p.nickname,avatarId:p.avatar_id,teamColor:teams.find(t=>t.id===p.team_id)?.color}))}
+        reactions={playerReactionMap} feed={lobbyReactions}
+        teams={session.team_mode && (
               <div className="bg-card border border-border p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="font-mono text-xs uppercase text-foreground/60">
@@ -1115,8 +1061,43 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                   </div>
                 )}
               </div>
-            )}
+        )}
+      /> : (
+      <div
+        className="mx-auto px-4 sm:px-6 pb-32 max-w-5xl py-8 space-y-8"
+      >
+        {branding && <BrandBanner branding={branding} />}
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="font-mono text-xs uppercase text-foreground/60">Now hosting</p>
+              <GameStatusBadge status={session.status} paused={isPaused} />
+            </div>
+            <h1 className="mt-1 font-display text-3xl sm:text-4xl italic uppercase break-words">
+              {session.quiz?.title}
+            </h1>
+            <p className="mt-2 text-sm text-foreground/60">{stateCopy.detail}</p>
+          </div>
+          {!inLobby && (
+            <div className="flex items-center gap-4">
+              <div className="text-right">
+                <p className="font-mono text-[10px] uppercase text-foreground/60">Game PIN</p>
+                <p className="font-display text-4xl italic text-volt tracking-widest tabular-nums">
+                  {session.code}
+                </p>
+              </div>
+              <button
+                onClick={copyJoinLink}
+                className="font-mono text-xs uppercase border border-border px-3 py-2 hover:border-volt hover:text-volt"
+              >
+                {linkCopied ? "Copied" : "Copy join link"}
+              </button>
+            </div>
+          )}
+        </div>
 
+        <div className={revealed || session.status==="ended" ? "grid gap-6" : "grid lg:grid-cols-[1fr_320px] gap-6"}>
+          <div className="space-y-4">
             {bannerSection && (
               <SectionHeader key={bannerSection.id} title={bannerSection.title} />
             )}
@@ -1272,6 +1253,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                 totalRounds={totalRounds}
                 participants={ranked}
                 prevRanks={prevRanks}
+                busy={controlPending}
                 onNext={nextRound}
                 isLast={isLastRound}
               />
@@ -1393,70 +1375,6 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           )}
         </div>
       </div>
-      {qrExpanded && joinUrl && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Enlarged join QR code"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setQrExpanded(false);
-          }}
-          tabIndex={-1}
-          ref={(el) => el?.focus()}
-          // Scrolls rather than clips: on a short, wide display (a laptop docked
-          // to a projector, for example) the QR plus the PIN is taller than the
-          // viewport. `min-h-full` + centring means it still centres when there
-          // is room and scrolls when there is not.
-          className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm overflow-y-auto outline-none"
-        >
-          <button
-            type="button"
-            onClick={() => setQrExpanded(false)}
-            aria-label="Close"
-            className="fixed top-4 right-4 z-10 size-12 border border-volt/40 bg-background text-volt font-display text-2xl hover:bg-volt hover:text-background transition-colors"
-          >
-            ✕
-          </button>
-          <div
-            onClick={() => setQrExpanded(false)}
-            className="min-h-full flex items-center justify-center p-6"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="flex flex-col items-center gap-6 border-2 border-volt/30 bg-card p-6 md:p-10 max-w-[95vw]"
-            >
-              <p className="font-mono text-xs uppercase tracking-widest text-volt">Scan to join</p>
-              <div className="bg-white p-4">
-                <QRCodeSVG
-                  value={joinUrl}
-                  // Fullscreen is an enhancement of the in-lobby QR, never the
-                  // only route to it — so it always renders at least as large as
-                  // the scannable floor and tops out well inside the viewport.
-                  size={Math.max(MIN_QR_PX, Math.min(560, Math.round(viewportWidth * 0.45)))}
-                  level="M"
-                  bgColor="#ffffff"
-                  fgColor="#0A0A0C"
-                  title={`Join game ${session.code} — open ${joinUrl}`}
-                  style={{ width: "100%", height: "auto", maxWidth: 560 }}
-                />
-              </div>
-              <div className="text-center space-y-2">
-                <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">
-                  Game Pin
-                </p>
-                <p className="font-display text-4xl md:text-6xl italic text-volt tracking-widest tabular-nums">
-                  {formatGameCode(session.code)}
-                </p>
-                <p className="font-mono text-xs md:text-sm text-foreground/70 break-all">
-                  {displayJoinUrl(joinUrl)}
-                </p>
-              </div>
-              <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/40">
-                Press Esc or tap outside to go back
-              </p>
-            </div>
-          </div>
-        </div>
       )}
       {isPaused && session.status === "active" && (
         <div
@@ -1550,35 +1468,15 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         </div>
       )}
       {(() => {
-        const showStart = session.status === "lobby";
+
         const showActive =
           session.status === "active" && !!currentQuestion && !revealed && !inIntro;
         const showNext = session.status === "active" && !!currentQuestion && revealed;
         const showEnded = session.status === "ended";
-        if (!showStart && !showActive && !showNext && !showEnded) return null;
+        if (!showActive && !showNext && !showEnded) return null;
         return (
           <div className="fixed bottom-0 inset-x-0 z-40 bg-background/95 backdrop-blur border-t border-border">
             <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap gap-3 items-center relative">
-              {showStart && (
-                <>
-                  <button
-                    onClick={startGame}
-                    disabled={controlPending}
-                    className="flex-1 min-w-[220px] disabled:opacity-60 bg-volt text-background font-display text-xl py-3 skew-cta"
-                  >
-                    {controlPending ? "STARTING…" : `START GAME · ${playerCountShort(participants.length)}`}
-                    <span className="hidden md:inline font-mono text-[10px] ml-2 opacity-70">[SPACE]</span>
-                  </button>
-                  <button
-                    onClick={toggleFullscreen}
-                    className="min-h-11 font-mono text-xs uppercase border border-border px-4 hover:border-volt hover:text-volt focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
-                    title="Fill the screen with the game board — best on a projector (Shortcut: F)"
-                  >
-                    {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
-                    <span className="hidden md:inline text-foreground/40 ml-1.5">[F]</span>
-                  </button>
-                </>
-              )}
               {showActive && (
                 <>
                   <button
@@ -1785,6 +1683,7 @@ function RoundResultsView({
   totalRounds,
   participants,
   prevRanks,
+  busy,
   onNext,
   isLast,
 }: {
@@ -1793,8 +1692,9 @@ function RoundResultsView({
   totalVotes: number;
   roundNumber: number;
   totalRounds: number;
-  participants: Participant[];
+  participants: (Participant & {rank:number})[];
   prevRanks: Map<string, number>;
+  busy: boolean;
   onNext: () => void;
   isLast: boolean;
 }) {
@@ -1810,7 +1710,7 @@ function RoundResultsView({
   const correctPct = totalVotes > 0 ? Math.round((correctVotes / totalVotes) * 100) : 0;
 
   return (
-    <div className="bg-card border border-border p-8 space-y-6">
+    <div className="bg-card border border-border p-3 sm:p-8 space-y-6">
       <div className="flex items-center justify-between">
         <span className="font-mono text-xs uppercase text-foreground/60">
           ROUND {roundNumber}/{totalRounds}
@@ -1888,31 +1788,7 @@ function RoundResultsView({
         </div>
       )}
 
-      <div className="border-t border-border pt-4 space-y-2">
-        <p className="font-mono text-[10px] uppercase text-foreground/60">Standings movement</p>
-        {participants.slice(0, 5).map((p, i) => {
-          const rank = i + 1;
-          const prev = prevRanks.get(p.id);
-          const diff = prev ? prev - rank : 0;
-          return (
-            <div key={p.id} className="flex items-center gap-2 py-1.5 px-2 bg-background/40">
-              <span className="font-mono text-xs text-foreground/40 w-6">
-                {String(rank).padStart(2, "0")}
-              </span>
-              <PlayerAvatar avatarId={p.avatar_id} seed={p.id} size={22} />
-              <span className="font-medium text-sm grow truncate">{p.nickname}</span>
-              {diff !== 0 && prev !== undefined && (
-                <span
-                  className={`font-mono text-[10px] ${diff > 0 ? "text-volt" : "text-pink-shock"}`}
-                >
-                  {diff > 0 ? `▲${diff}` : `▼${Math.abs(diff)}`}
-                </span>
-              )}
-              <span className="font-display text-sm italic">{p.score.toLocaleString()}</span>
-            </div>
-          );
-        })}
-      </div>
+      <LiveBoard participants={participants} prevRanks={prevRanks} busy={busy} onNext={onNext} isLast={isLast} />
     </div>
   );
 }

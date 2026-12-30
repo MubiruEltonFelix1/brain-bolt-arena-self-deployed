@@ -1048,6 +1048,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      live_lobby_action: {
+        Args: { p_session_id: string; p_participant_id: string; p_secret_token: string; p_action: string; p_value: string }
+        Returns: boolean
+      }
       arena_discovery: {
         Args: Record<never, never>;
         Returns: { quiz_id: string; creator_key: string; recent_runs: number }[];
