@@ -1,0 +1,247 @@
+.hub {
+  width: min(100%, 1170px);
+  margin: auto;
+  padding: 32px 4% 110px;
+  overflow-wrap: anywhere;
+}
+.hub h1,
+.hub-cover h2 {
+  font: italic 800 clamp(35px, 4vw, 56px)/1.04 var(--font-display, system-ui);
+  letter-spacing: -0.025em;
+  margin: 16px 0 24px;
+}
+.hub nav,
+.hub footer,
+.hub .hr,
+.hub label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.hub nav,
+.hub footer {
+  margin: 14px 0;
+}
+.hub .hr,
+.hub label {
+  justify-content: space-between;
+  padding: 14px 0;
+  border-bottom: 1px solid #ffffff14;
+}
+.hub .hr > div {
+  flex: 1;
+  min-width: 90px;
+}
+.hub button,
+.hub select,
+.hub input:not([type="checkbox"]),
+.hub kbd {
+  color: white;
+  background: #272632;
+  border-radius: 10px;
+  font-size: 14px;
+  padding: 11px 14px;
+  font-weight: 650;
+  max-width: 100%;
+  cursor: pointer;
+}
+.hub input:not([type="checkbox"]) {
+  flex: 1;
+  min-width: 120px;
+  cursor: text;
+}
+.hub section > input {
+  width: 100%;
+  margin: 14px 0;
+}
+.hub input[type="checkbox"] {
+  accent-color: #ccff00;
+  width: 19px;
+  height: 19px;
+}
+.hub button[aria-pressed="true"],
+.hub button.primary {
+  background: #d0ff00;
+  color: #0d0c18;
+}
+.hub button:hover {
+  outline: 1px solid #ceff00;
+}
+.hub button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.hub a {
+  font-size: 14px;
+  font-weight: bold;
+  color: #ceff00;
+}
+.hub-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+.hub-grid > * {
+  min-width: 0;
+}
+.hub section,
+.hub-picker[role="dialog"] {
+  background: #191922;
+  color: #fff;
+  padding: 22px;
+  border-radius: 18px;
+  margin-bottom: 18px;
+}
+.hub section h2 {
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+.hub .hr h2 {
+  margin: 0;
+}
+.hub-cover {
+  padding: 26px;
+  background-size: cover;
+  background-position: center;
+  border-radius: 18px;
+  margin-bottom: 18px;
+  min-height: 245px;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: start;
+}
+.hub-cover h2 {
+  font-size: clamp(28px, 3vw, 46px);
+  text-shadow: 0 2px 12px #0009;
+  max-width: 100%;
+}
+.hub small {
+  display: block;
+  color: #bdbccd;
+  font-size: 13px;
+  margin: 4px 0;
+  font-weight: 500;
+}
+.hub-cover small {
+  color: white;
+  text-shadow: 0 2px 4px #000;
+}
+.hub .hub-cover button {
+  background: white;
+  color: #141320;
+}
+.hub-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.hub .hub-tiles button {
+  background-size: cover;
+  background-position: center;
+  height: 81px;
+  color: white;
+  text-shadow: 0 2px 5px black;
+  padding: 40px 3px 4px;
+}
+.hub .hub-tiles [aria-pressed="true"] {
+  outline: 2px solid #cdff00;
+  outline-offset: 2px;
+}
+.hub-picker[role="dialog"] {
+  max-height: 85dvh;
+  overflow: auto;
+  margin: 0;
+  width: min(94vw, 540px);
+}
+.hub-picker button.hr {
+  width: 100%;
+  margin: 6px 0;
+  text-align: left;
+  padding: 12px;
+}
+.hub details {
+  padding-top: 14px;
+}
+.hub summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.hub progress {
+  accent-color: #d0ff00;
+  width: 100%;
+  height: 9px;
+}
+.hub details p {
+  padding: 8px 0;
+}
+.hub .filtered {
+  display: none;
+}
+.hub .hub-links {
+  gap: 22px;
+}
+@media (max-width: 800px) {
+  .hub-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .hub {
+    padding: 14px 12px 100px;
+  }
+  .hub section {
+    padding: 16px;
+  }
+  .hub button,
+  .hub select,
+  .hub nav button {
+    font-size: 13px;
+    padding: 10px;
+  }
+  .hub nav {
+    gap: 6px;
+  }
+  .hub-cover {
+    min-height: 195px;
+    padding: 18px;
+  }
+  .hub label {
+    font-size: 14px;
+  }
+  .hub select {
+    max-width: 62%;
+  }
+  .hub .hub-tiles button {
+    font-size: 12px;
+  }
+}
+@media print {
+  body:has(.hub-report) :is(header, footer, nav, button, input) {
+    display: none !important;
+  }
+  body:has(.hub-report) * {
+    background: white !important;
+    color: black !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  .hub {
+    width: 100%;
+    padding: 0;
+  }
+  .hub-grid,
+  .hub .filtered {
+    display: block;
+  }
+  .hub .hr,
+  .hub summary {
+    break-inside: avoid;
+  }
+  .hub details::details-content {
+    content-visibility: visible;
+  }
+}

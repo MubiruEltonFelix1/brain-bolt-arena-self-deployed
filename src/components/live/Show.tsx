@@ -6,8 +6,15 @@ import { effectVolume, setEffectVolume, unlockAudio } from "@/lib/sound";
 import { toast } from "sonner";
 import "./Show.css";
 
-export function Mixer({ lobby = false, enabled = true }: { lobby?: boolean; enabled?: boolean }) {
+export function Mixer({ lobby = false, enabled = true,autoMusic=false }: { lobby?: boolean; enabled?: boolean;autoMusic?:boolean }) {
   const music = useRef<HTMLAudioElement>(null);
+  useEffect(()=>{
+    const el=music.current
+    if(!el||!autoMusic||!enabled)return
+    el.volume=.35
+    void el.play().catch(()=>toast.info("Select Music → Play music to enable lobby audio."))
+    return ()=>el.pause()
+  },[autoMusic,enabled])
   const [playing, setPlaying] = useState(false);
   const [level, setLevel] = useState(0.35);
   const [fx, setFx] = useState(effectVolume);

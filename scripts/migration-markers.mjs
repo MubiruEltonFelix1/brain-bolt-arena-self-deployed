@@ -1053,5 +1053,10 @@ export function createMarkers({ q, yes }) {
       marker: "Session environments and live artwork",
       applied: () => yes("SELECT to_regprocedure('public.set_live_environment(uuid,jsonb)') IS NOT NULL AND EXISTS (SELECT 1 FROM storage.buckets WHERE id='live-scenes')"),
     },
+    {
+      file: "20261231200000_host_workspace.sql",
+      marker: "Host preferences, session labels and owner reports",
+      applied: () => yes("SELECT to_regprocedure('public.host_session_report(uuid)') IS NOT NULL AND to_regclass('public.host_preferences') IS NOT NULL"),
+    },
   ].sort((a, b) => a.file.localeCompare(b.file));
 }

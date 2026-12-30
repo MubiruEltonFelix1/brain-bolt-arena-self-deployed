@@ -142,7 +142,10 @@ const RECIPES: Record<SoundName, () => void> = {
   },
 };
 
+let roomEffects=true;
+export function setRoomEffects(enabled:boolean){roomEffects=enabled}
 export function playSound(name: SoundName) {
+  if(!roomEffects)return;
   if (typeof window === "undefined") return;
   ensureCtx();
   if (isMuted()) return;

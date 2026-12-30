@@ -1,6 +1,7 @@
 import { INTRO_DURATION_MS } from "@/lib/question-meta";
 
 type QuestionIntroTimingInput = {
+  readingSeconds?:number;
   startedAtIso: string | null | undefined;
   nowMs: number;
   timeLimitMs: number;
@@ -13,6 +14,7 @@ type QuestionIntroTimingInput = {
 export type QuestionIntroTiming = ReturnType<typeof getQuestionIntroTiming>;
 
 export function getQuestionIntroTiming({
+  readingSeconds,
   startedAtIso,
   nowMs,
   timeLimitMs,
@@ -21,6 +23,7 @@ export function getQuestionIntroTiming({
   pausedAtIso,
   timeAddedMs,
 }: QuestionIntroTimingInput) {
+  const duration=readingSeconds && [4,6,8,10].includes(readingSeconds)?readingSeconds*1000:INTRO_DURATION_MS;
   const sessionStartedAtMs = startedAtIso ? new Date(startedAtIso).getTime() : 0;
   const validStartedAt = Number.isFinite(sessionStartedAtMs) ? sessionStartedAtMs : 0;
   // While paused, freeze the effective "now" at the pause moment so both intro
@@ -29,10 +32,10 @@ export function getQuestionIntroTiming({
   const effectiveNowMs = pausedAtMs > 0 && Number.isFinite(pausedAtMs) ? pausedAtMs : nowMs;
   const isPaused = pausedAtMs > 0;
   const effectiveTimeLimitMs = timeLimitMs + Math.max(0, timeAddedMs ?? 0);
-  const questionStartTimeMs = validStartedAt ? validStartedAt + INTRO_DURATION_MS : 0;
+  const questionStartTimeMs = validStartedAt ? validStartedAt + duration : 0;
   const introRemainingMs = questionStartTimeMs ? Math.max(0, questionStartTimeMs - effectiveNowMs) : 0;
   const introElapsedMs = validStartedAt
-    ? Math.max(0, Math.min(INTRO_DURATION_MS, effectiveNowMs - validStartedAt))
+    ? Math.max(0, Math.min(duration, effectiveNowMs - validStartedAt))
     : 0;
   // The intro/reveal window is defined purely by the server timeline
   // (validStartedAt + INTRO_DURATION_MS). It must NOT depend on when a
@@ -50,7 +53,7 @@ export function getQuestionIntroTiming({
     questionStartTimeMs,
     introRemainingMs,
     introElapsedMs,
-    introProgress: INTRO_DURATION_MS > 0 ? introElapsedMs / INTRO_DURATION_MS : 1,
+    introProgress: duration > 0 ? introElapsedMs / duration : 1,
     introCountdown: Math.max(1, Math.ceil(introRemainingMs / 1000)),
     showIntroGo: introRemainingMs > 0 && introRemainingMs <= 350,
     inIntro,
