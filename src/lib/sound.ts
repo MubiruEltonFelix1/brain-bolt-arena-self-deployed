@@ -14,6 +14,7 @@ export type SoundName =
   | "reveal" // round reveal — no answer / soft
   | "tick" // countdown numerals
   | "go" // intro GO
+  | "standings"
   | "fanfare"; // final standings
 
 const MUTE_KEY = "brainbolt:sound_muted";
@@ -30,7 +31,7 @@ function ensureCtx(): AudioContext | null {
     if (!AC) return null;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = 0.16;
+    master.gain.value = 0.16 * effectVolume();
     master.connect(ctx.destination);
   }
   if (ctx.state === "suspended") void ctx.resume().catch(() => {});
@@ -49,6 +50,14 @@ function isMuted(): boolean {
   } catch {
     return false;
   }
+}
+
+export function effectVolume(){
+  try {return Math.max(0,Math.min(1,Number(localStorage.getItem("brainbolt:fx")??1)))} catch{return 1}
+}
+export function setEffectVolume(level:number){
+  if(master)master.gain.value=.16*level
+  try{localStorage.setItem("brainbolt:fx",String(level))}catch{/* session only */}
 }
 
 export function isSoundMuted(): boolean {
@@ -117,6 +126,10 @@ const RECIPES: Record<SoundName, () => void> = {
   go: () => {
     note(740, 0, 0.18, { type: "triangle", vol: 0.6, endFreq: 1100 });
     note(1320, 0.12, 0.12, { type: "sine", vol: 0.35 });
+  },
+  standings: () => {
+    note(370,0,.15,{type:"triangle",vol:.6,endFreq:740});
+    note(988,.13,.25,{type:"sine",vol:.45});
   },
   fanfare: () => {
     note(523.25, 0, 0.18, { type: "triangle", vol: 0.6 });

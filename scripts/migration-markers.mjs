@@ -1043,5 +1043,10 @@ export function createMarkers({ q, yes }) {
       guard: () => false,
       guardNote: "Review editorial content before publishing.",
     },
+    {
+      file: "20261231180000_show_controls.sql",
+      marker: "Live presentation controls and verified reactions",
+      applied: () => yes("SELECT to_regprocedure('public.show_control(uuid,integer,text)') IS NOT NULL AND to_regprocedure('public.show_reaction(uuid,integer,uuid,text,text)') IS NOT NULL"),
+    },
   ].sort((a, b) => a.file.localeCompare(b.file));
 }

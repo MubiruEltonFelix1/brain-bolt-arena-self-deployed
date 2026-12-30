@@ -1,3 +1,4 @@
+import {Mixer,Reactions} from "@/components/live/Show";
 import {usePressure,Points,Rivals,Story} from "@/components/live/Moments";
 import {verifiedSplit} from "@/components/live/moment";
 import { Choices, NumberReveal, SortReveal } from "@/components/live/Signature";
@@ -31,7 +32,7 @@ import { toastError } from "@/lib/errors";
 import { QuestionIntro } from "@/components/QuestionIntro";
 import { getQuestionIntroTiming } from "@/lib/question-intro-timing";
 import { getServerAdjustedNow, syncServerClock } from "@/lib/server-clock";
-import { ShareCardPreview, downloadShareCard, type ShareResultData } from "@/components/ShareResultCard";
+import { ShareCardPreview, shareShareCard, downloadShareCard, type ShareResultData } from "@/components/ShareResultCard";
 import { BrandBanner } from "@/components/BrandBanner";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { getQuestionType, liveRevealBlur, type GeoRegion } from "@/lib/question-registry";
@@ -66,6 +67,7 @@ export const Route = createFileRoute("/play/$sessionId")({
 
 
 type Session = {
+  show_crowd?:boolean;
   id: string;
   code: string;
   status: string;
@@ -335,7 +337,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     if (!identity) return;
     const { data: s, error: sErr } = await supabase
       .from("sessions")
-      .select("id,code,status,current_question_index,current_question_started_at,current_question_revealed,team_mode,game_mode,question_order,quiz_id,league_id,paused_at,time_added_ms,quiz:quizzes(time_per_question,title),branding:branding_profiles(id,owner_principal_id,organization_name,logo_url,primary_color,secondary_color)")
+      .select("id,code,status,show_crowd,current_question_index,current_question_started_at,current_question_revealed,team_mode,game_mode,question_order,quiz_id,league_id,paused_at,time_added_ms,quiz:quizzes(time_per_question,title),branding:branding_profiles(id,owner_principal_id,organization_name,logo_url,primary_color,secondary_color)")
       .eq("id", sessionId)
       .maybeSingle<Session>();
     if (sErr) { setLoadFailed(true); return; }
@@ -1035,7 +1037,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       )}
 
 
-      <div className={session.status==="lobby"?"flex-1 px-4 py-3 max-w-md w-full mx-auto":session.status==="active"?"flex-1 px-4 py-5 max-w-3xl w-full mx-auto":"flex-1 px-6 py-8 max-w-md w-full mx-auto"}>
+      <div className={session.status==="lobby"?"flex-1 px-4 py-3 max-w-md w-full mx-auto":session.status==="active"?"flex-1 px-4 py-5 max-w-3xl w-full mx-auto":"flex-1 px-4 py-6 max-w-5xl w-full mx-auto"}>
         {session.status === "lobby" && (
           <PlayerLobby
             saveAvatar={async avatar_id=>{
@@ -1091,7 +1093,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         )}
 
 
-        {session.status==="active" && !revealed && !hasAnswered && !inIntro && <div className="flex justify-end">{pressure.toggle}</div>}
+        {session.status==="active" && !revealed && !hasAnswered && !inIntro && <div className="flex justify-end gap-2"><Mixer/>{pressure.toggle}</div>}
         {session.status === "active" && currentQuestion && !revealed && !hasAnswered && !inIntro && (
           gameMode === "confidence_level" &&
           (confidenceStage === "confidence" || (confidenceStage === null && pendingConfidenceAnswer)) ? (
@@ -1153,6 +1155,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         )}
 
         {session.status === "active" && currentQuestion && revealed && roundResult && (
+          <>{session.show_crowd&&<Reactions session={sessionId} seat={identity.id} token={identity.secretToken} round={currentIdx} />}
           <RoundRevealView
             key={currentQuestion.id}
             confidence={gameMode==="confidence_level"}
@@ -1166,7 +1169,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             prevRanks={prevRanks}
             roundStats={roundStats}
             myId={me?.id ?? ""}
-          />
+          /></>
         )}
 
         {session.status === "active" && currentQuestion && revealed && !roundResult && (
@@ -1971,6 +1974,7 @@ function FinalView({
   })();
 
   const shareData: ShareResultData = {
+    hosted:{avatar:presentation.avatarId??null,known:presentation.correct.available,streak:presentation.longestStreak.available},
     nickname: presentation.nickname,
     // null, not 0: an unresolved seat must not print "0th of 0" on a card the
     // player can download and share.
@@ -2028,61 +2032,26 @@ function FinalView({
   }
 
   return (
-    <div className={reducedMotion ? "space-y-6" : "space-y-6 animate-float"}>
-      {/* A. Completion moment */}
-      <div className="relative overflow-hidden">
-        {!reducedMotion && <Confetti loop={false} className="opacity-60" />}
-        <div className="text-center">
-          <p className="font-mono text-xs uppercase tracking-widest text-foreground/60">Final standings</p>
-          <h2 className="font-display text-5xl italic uppercase mt-2">Game complete!</h2>
-        </div>
-      </div>
-
-      {/* B. Personal result — the one thing this screen exists to show */}
-      <section aria-labelledby="your-score-heading" className="border border-volt/30 bg-volt/5 p-5 text-center">
-        <h3
-          id="your-score-heading"
-          className="font-mono text-[10px] uppercase tracking-widest text-foreground/60"
-        >
-          Your score
-        </h3>
-        <p aria-live="polite" aria-atomic="true" className="font-display text-6xl italic text-volt tabular-nums mt-1">
-          {presentation.score.available ? (
-            <>
-              <span className="sr-only">Final score: </span>
-              {presentation.score.value.toLocaleString()}
-            </>
-          ) : (
-            // The seat could not be resolved. Showing 0 here would claim the
-            // player scored nothing, which is a different and wrong claim.
-            <>
-              <span aria-hidden="true" className="text-foreground/25">
-                —
-              </span>
-              <span className="sr-only">Final score unavailable</span>
-            </>
-          )}
-        </p>
-        <p className="text-sm text-foreground/70 mt-1">
-          {presentation.rank.available && presentation.totalPlayers.available
-            ? `You finished #${presentation.rank.value} of ${presentation.totalPlayers.value} players.`
-            : "You finished the game."}
-        </p>
-      </section>
-
-      {/* C. Podium — only what the server actually ranked */}
-      {presentation.podium.length > 0 && (
-        <section aria-label="Top three" className="space-y-2">
-          <h3 className="font-mono text-[10px] uppercase tracking-widest text-foreground/50">Top three</h3>
+    <div className="show-finish space-y-6">
+      <div className="show-finale">
+        <div className="min-w-0 relative text-center">
+          {!reducedMotion && <Confetti loop={false} className="opacity-60" />}
+          <h2 className="font-display text-4xl break-words">{quizTitle}</h2>
           <IslandPodium players={presentation.podium} myId={myId} />
-          {!presentation.onPodium && presentation.rank.available && (
-            <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50 text-left">
-              You finished #{presentation.rank.value}. The podium above is someone else's.
-            </p>
-          )}
+          <p aria-live="polite" className="font-bold text-xl mt-4">
+            {presentation.rank.available && presentation.totalPlayers.available
+              ? "You finished #"+presentation.rank.value+" of "+presentation.totalPlayers.value
+              : "Game complete"}
+            {presentation.score.available ? " · "+presentation.score.value.toLocaleString()+" pts" : " · Final score unavailable"}
+          </p>
+        </div>
+        <section aria-label="Your result card" className="min-w-0 mx-auto w-full max-w-[340px]">
+          <ShareCardPreview data={shareData} cardRef={cardRef} className="w-full" />
+          <button disabled={busy} className="w-full mt-3 rounded-xl bg-volt text-background font-bold text-lg p-3" onClick={()=>runAction(async()=>{
+            try {await shareShareCard(cardRef.current,shareData)} catch {toast.error("Image unavailable. Try sharing the text result.")}
+          })}>{busy?"Preparing…":"Share image"}</button>
         </section>
-      )}
-
+      </div>
       {/* D. Personal performance */}
       <section aria-label="Your performance" className="border border-border bg-card p-5">
         <div className="flex items-center gap-4 mb-4">
@@ -2150,11 +2119,6 @@ function FinalView({
           <span aria-hidden="true" className="font-mono text-xs text-volt">→</span>
         </Link>
       )}
-
-      {/* Share card — inline, mobile-first, ~92vw */}
-      <div className="flex justify-center">
-        <ShareCardPreview data={shareData} cardRef={cardRef} className="w-[min(92vw,420px)]" />
-      </div>
 
       {/* G. Actions — one primary, everything else secondary */}
       <div className="space-y-2">

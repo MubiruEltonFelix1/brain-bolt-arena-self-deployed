@@ -1,3 +1,4 @@
+import {Ticket} from "./live/Ticket";
 import {ArenaScoreCard} from "@/components/arena/ArenaScoreCard";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toPng } from "html-to-image";
@@ -53,6 +54,7 @@ function initials(name: string) {
 }
 
 export type ShareResultData = {
+  hosted?:{avatar:string|null;known:boolean;streak:boolean};
   arena?:{avatar:string|null;comparison:string|null;url:string};
   nickname: string;
   /**
@@ -153,6 +155,7 @@ export function ShareCardVisual({
   const theme = themeFor(place ?? 0);
   const accuracy = data.totalQuestions > 0 ? Math.round((data.correct / data.totalQuestions) * 100) : 0;
 
+  if(data.hosted)return <Ticket data={data} innerRef={innerRef} place={place}/>;
   if(data.arena) return <ArenaScoreCard data={data} innerRef={innerRef} accuracy={accuracy}/>;
   return (
     <div
