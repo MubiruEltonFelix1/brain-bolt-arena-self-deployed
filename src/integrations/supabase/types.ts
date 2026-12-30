@@ -14,6 +14,12 @@ export type Database = {
         Update: { owner?: string; style?: string; focus?: string; use_results?: boolean };
         Relationships: [];
       };
+      host_preferences: {
+        Row: {owner_id:string;settings:Json};
+        Insert: {owner_id:string;settings:Json};
+        Update: {settings?:Json};
+        Relationships: [];
+      };
       answers: {
         Row: {
           answer_value: Json | null;
@@ -903,6 +909,7 @@ export type Database = {
           code: string;
           created_at: string;
           current_question_index: number;
+          live_controls: Json | null;
           live_environment: Json | null;
           show_crowd: boolean;
           show_board_index: number|null;
@@ -930,6 +937,9 @@ export type Database = {
           current_question_index?: number;
           current_question_revealed?: boolean;
           current_question_started_at?: string | null;
+          live_controls?: Json;
+          show_crowd?:boolean;
+          live_environment?:Json;
           game_mode?: string;
           host_id: string;
           id?: string;
@@ -1051,6 +1061,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      host_session_report: {Args:{p_session:string};Returns:Json}
       set_live_environment: {Args:{p_session:string;p_config:Json};Returns:boolean}
       show_control: { Args: {p_session:string;p_round:number;p_action:string};Returns:boolean }
       show_reaction: { Args: {p_session:string;p_round:number;p_seat:string;p_token:string;p_kind:string};Returns:boolean }

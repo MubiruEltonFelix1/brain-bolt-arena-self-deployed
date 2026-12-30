@@ -1,3 +1,5 @@
+import {settings,boardDue} from "@/components/hosting/model"
+import {setRoomEffects} from "@/lib/sound"
 import {Environment,EventMark,ThemePicker} from "@/components/live/Environment";
 import {Results,Remote,Mixer,Crowd,useCheers} from "@/components/live/Show";
 import {playSound} from "@/lib/sound";
@@ -95,6 +97,7 @@ export const Route = createFileRoute("/host/$sessionId")({
 });
 
 type Session = {
+  live_controls?:unknown;
   live_environment?:unknown;
   show_crowd?:boolean; show_board_index?:number|null;
   id: string;
@@ -562,7 +565,16 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   },[mode]);
   const [auto,setAuto]=useState(false);
   const [quiet,setQuiet]=useState<string[]>([]);
-  useEffect(()=>{if(location.hash==="#presenter")setMode("presenter")},[]);
+  const controls=settings(session?.live_controls)
+  const due=boardDue(controls.board,currentIndex,currentIndex+1>=totalRounds)
+  useEffect(()=>{
+    if(!session?.id)return
+    const remote=location.hash==="#presenter"
+    setMode(remote?"presenter":controls.view)
+    setAuto(!remote&&controls.auto)
+    setRoomEffects(controls.effects)
+    return ()=>setRoomEffects(true)
+  },[session?.id]);
   async function command(action:string){
     const {data,error}=await supabase.rpc("show_control",{p_session:sessionId,p_round:currentIndex,p_action:action});
     if(error||!data)toast.error("Couldn't update this round. Check your connection.");
@@ -577,17 +589,17 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   useEffect(()=>{
     if(!auto||!activeShow||!revealed||controlPending||session?.paused_at||connStatus!=="connected"||confirmEndEarly)return;
     const timer=setTimeout(()=>{
-      if(!boardOpen&&currentQuestion?.question_type!=="feedback")setBoardOpen(true);
+      if(due&&!boardOpen&&currentQuestion?.question_type!=="feedback")setBoardOpen(true);
       else void nextRound()
     },8000);
     return ()=>clearTimeout(timer)
-  },[auto,activeShow,revealed,boardOpen,currentIndex,controlPending,session?.paused_at,connStatus,confirmEndEarly,currentQuestion?.question_type]);
+  },[due,auto,activeShow,revealed,boardOpen,currentIndex,controlPending,session?.paused_at,connStatus,confirmEndEarly,currentQuestion?.question_type]);
   const [replay,setReplay] = useState(0);
   useEffect(()=>{setReplay(0)},[currentQuestion?.id,revealed]);
   useEffect(() => {
     if (session?.status === "active") window.scrollTo(0,0);
   }, [session?.status, currentQuestion?.id, revealed]);
-  const showBoard = revealed && currentQuestion?.question_type !== "feedback";
+  const showBoard = due && revealed && currentQuestion?.question_type !== "feedback";
   function presentOrNext(){
     if(showBoard)setBoardOpen(true);
     else void nextRound();
@@ -630,6 +642,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const timeLimitSec = currentQuestion?.time_limit_sec ?? quizDefaultSec;
   const timeLimitMs = timeLimitSec * 1000;
   const timing = getQuestionIntroTiming({
+    readingSeconds: settings(session?.live_controls).reading,
     startedAtIso: session?.current_question_started_at,
     nowMs: now,
     timeLimitMs,
@@ -643,7 +656,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const remaining = timing.questionRemainingMs;
   const remainingSec = timing.questionRemainingSec;
   const isPaused = timing.isPaused;
-  const pressure = usePressure(remainingSec,session?.status==="active" && !!currentQuestion && !inIntro && !isPaused && !revealed, currentQuestion?.id);
+  const pressure = usePressure(remainingSec,session?.status==="active" && !!currentQuestion && !inIntro && !isPaused && !revealed, currentQuestion?.id, session?controls.ticks:undefined);
 
   const answeredThisRound = currentQuestion
     ? new Set(
@@ -1078,7 +1091,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   return (
     <HostShell title="Host" gateSuspended={gameInProgress} immersive={inLobby || session.status==="active"}>
       <Environment id={sessionId} value={session.live_environment}/>
-      {inLobby ? <LiveLobby themes={<ThemePicker id={sessionId} value={session.live_environment} onSave={live_environment=>setSession(old=>old?{...old,live_environment}:old)}/>} eventMark={<EventMark id={sessionId} value={session.live_environment}/>}
+      {inLobby ? <LiveLobby music={controls.music} themes={<ThemePicker id={sessionId} value={session.live_environment} onSave={live_environment=>setSession(old=>old?{...old,live_environment}:old)}/>} eventMark={<EventMark id={sessionId} value={session.live_environment}/>}
         code={session.code} title={session.quiz?.title ?? "Live quiz"} joinUrl={joinUrl}
         copied={linkCopied} copy={copyJoinLink} expanded={qrExpanded} expand={setQrExpanded}
         busy={controlPending} start={startGame} fullscreen={isFullscreen} toggleFullscreen={toggleFullscreen}
@@ -1147,6 +1160,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             {mode!=="projector"&&<details className="show-tools"><summary>Host tools</summary><div><ThemePicker id={sessionId} value={session.live_environment} onSave={live_environment=>setSession(old=>old?{...old,live_environment}:old)}/>
               <button onClick={()=>navigator.clipboard?.writeText(location.origin+location.pathname+"#presenter").then(()=>toast.success("Open the copied link on your phone with the host account."),()=>toast.error("Select Presenter on your phone instead."))}>Copy remote link</button>
               <button onClick={()=>command(session.show_crowd?"mute":"unmute")}>Reactions {session.show_crowd?"on":"off"}</button>
+              <button onClick={()=>setAuto(!auto)}>{auto?"Stop auto advance":"Enable auto advance"}</button>
               <button onClick={()=>setShortcutsOpen(true)}>Shortcuts</button>
               {pressure.toggle}
               <Mixer/>
@@ -1608,6 +1622,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
               )}
               {showNext && (
                 <><button className="px-4 py-3 bg-white/10" onClick={()=>setReplay(x=>x+1)}>Replay reveal</button>
+                {!showBoard&&currentQuestion?.question_type!=="feedback"&&<button disabled={controlPending} onClick={()=>setBoardOpen(true)}>Top 5</button>}
                 {showBoard&&<button className="px-4 py-3 bg-white/10" disabled={controlPending} onClick={nextRound}>Skip standings</button>}
                 <button
                   onClick={presentOrNext}

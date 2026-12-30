@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import "./Environment.css";
 
 import { themes, initial, read, preset, type Config } from "./environment-config";
-function asset(id: string, file: string) {
+export function asset(id: string, file: string) {
   if (!/^[a-f0-9-]{36}[.]webp$/.test(file)) return "";
   return supabase.storage.from("live-scenes").getPublicUrl(id + "/" + file).data.publicUrl;
 }
@@ -17,7 +17,7 @@ function scene(id: string, x: Config, previewPhoto?: string) {
       (a, k, i) => a + parseInt(accent.slice(k, k + 2), 16) * [0.3, 0.59, 0.11][i],
       0,
     ) > 146;
-  const photo = (custom && (previewPhoto || asset(id, x.photo))) || preset(x.theme);
+  const photo = (custom && (previewPhoto || asset(x.source || id, x.photo))) || preset(x.theme);
   const opacity = custom ? x.dim / 100 : x.theme === "football" ? 0.5 : 0.32;
   return {
     "--scene-accent": accent,
@@ -49,7 +49,7 @@ export function Environment({ id, value }: { id: string; value: unknown }) {
 export function EventMark({ id, value }: { id: string; value: unknown }) {
   const x = read(value);
   if (x.theme !== "custom") return null;
-  const logo = asset(id, x.logo);
+  const logo = asset(x.source || id, x.logo);
   return logo || x.event ? (
     <span className="event-mark">
       {logo && <img src={logo} alt="Event logo" />}
@@ -127,22 +127,28 @@ function Editor({
   );
   const custom = x.theme === "custom";
   const preview = scene(id, x, local(x.photo) ? x.photo : undefined);
-  const logo = local(x.logo) ? x.logo : asset(id, x.logo);
+  const logo = local(x.logo) ? x.logo : asset(x.source || id, x.logo);
   async function save() {
     setBusy(true);
     fail("");
     try {
       const config = custom ? { ...x } : { ...initial, theme: x.theme };
       for (const key of ["photo", "logo"] as const) {
-        if (!local(config[key])) continue;
+        // Reused artwork stays linked until a host edits this room.
+        if (!config[key] || (!local(config[key]) && (!config.source || config.source === id)))
+          continue;
         const file = crypto.randomUUID() + ".webp";
-        const blob = await (await fetch(config[key])).blob();
+        const source = local(config[key]) ? config[key] : asset(config.source!, config[key]);
+        const response = await fetch(source);
+        if (!response.ok) throw Error();
+        const blob = await response.blob();
         const { error } = await supabase.storage
           .from("live-scenes")
           .upload(id + "/" + file, blob, { contentType: blob.type });
         if (error) throw error;
         config[key] = file;
       }
+      delete config.source;
       const { data, error } = await supabase.rpc("set_live_environment", {
         p_session: id,
         p_config: config,

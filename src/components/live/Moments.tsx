@@ -41,8 +41,9 @@ export function Stamps({ kind }: { kind: string }) {
     </div>
   );
 }
-export function usePressure(seconds: number, active: boolean, questionId?: string) {
+export function usePressure(seconds: number, active: boolean, questionId?: string,initialTicks?:boolean) {
   const [ticks, setTicks] = useState(false);
+  useEffect(()=>{if(initialTicks!==undefined)setTicks(initialTicks)},[initialTicks]);
   const level = pressure(seconds, active);
   useEffect(() => {
     if (ticks && active && seconds > 0 && seconds <= 5 && !document.hidden) playSound("tick");

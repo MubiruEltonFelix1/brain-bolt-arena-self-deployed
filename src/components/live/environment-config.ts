@@ -7,6 +7,7 @@ export const themes = [
   ["custom", "Custom", "#ffcc50"],
 ];
 export type Config = {
+  source?: string;
   theme: string;
   accent: string;
   dim: number;
@@ -28,6 +29,9 @@ export function read(raw: unknown): Config {
   return {
     ...initial,
     theme: x.theme!,
+    ...(typeof x.source === "string" && /^[a-f0-9-]{36}$/.test(x.source)
+      ? { source: x.source }
+      : {}),
     accent:
       typeof x.accent === "string" && /^#[a-f0-9]{6}$/i.test(x.accent) ? x.accent : initial.accent,
     dim: typeof x.dim === "number" ? Math.max(15, Math.min(85, x.dim)) : 40,

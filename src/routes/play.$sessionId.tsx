@@ -1,3 +1,4 @@
+import {settings} from "@/components/hosting/model"
 import {Environment,EventMark} from "@/components/live/Environment";
 import {Mixer,Reactions} from "@/components/live/Show";
 import {usePressure,Points,Rivals,Story} from "@/components/live/Moments";
@@ -68,6 +69,7 @@ export const Route = createFileRoute("/play/$sessionId")({
 
 
 type Session = {
+  live_controls?:unknown;
   live_environment?:unknown;
   show_crowd?:boolean;
   id: string;
@@ -339,7 +341,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     if (!identity) return;
     const { data: s, error: sErr } = await supabase
       .from("sessions")
-      .select("id,code,status,show_crowd,live_environment,current_question_index,current_question_started_at,current_question_revealed,team_mode,game_mode,question_order,quiz_id,league_id,paused_at,time_added_ms,quiz:quizzes(time_per_question,title),branding:branding_profiles(id,owner_principal_id,organization_name,logo_url,primary_color,secondary_color)")
+      .select("id,code,status,show_crowd,live_environment,live_controls,current_question_index,current_question_started_at,current_question_revealed,team_mode,game_mode,question_order,quiz_id,league_id,paused_at,time_added_ms,quiz:quizzes(time_per_question,title),branding:branding_profiles(id,owner_principal_id,organization_name,logo_url,primary_color,secondary_color)")
       .eq("id", sessionId)
       .maybeSingle<Session>();
     if (sErr) { setLoadFailed(true); return; }
@@ -680,6 +682,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const quizDefaultSec = session?.quiz?.time_per_question ?? 20;
   const timeLimitMs = ((currentQuestion?.time_limit_sec ?? quizDefaultSec)) * 1000;
   const timing = getQuestionIntroTiming({
+    readingSeconds: settings(session?.live_controls).reading,
     startedAtIso: session?.current_question_started_at,
     nowMs: now,
     timeLimitMs,

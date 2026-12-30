@@ -94,7 +94,7 @@ export function QuestionIntro({
       )}
       <div className="cue" role="status">
         {paused ? "Paused" : "Answers in"}
-        <b>{showIntroGo ? "GO" : Math.min(3, introCountdown ?? 3)}</b>
+        <b>{showIntroGo ? "GO" : (introCountdown ?? 3)}</b>
       </div>
       <div className="h-1 bg-white/15 w-full max-w-sm rounded-full">
         <div className="h-full bg-volt" style={{ width: clampedProgress * 100 + "%" }} />
