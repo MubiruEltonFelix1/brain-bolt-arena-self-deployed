@@ -80,6 +80,7 @@ type Props = {
   feed: LobbyReactionEvent[];
   teams?: ReactNode;
   music?:boolean;
+  pairedDisplay?:boolean;
   themes?: ReactNode; eventMark?:ReactNode;
   branding?: ReactNode;
 };
@@ -100,7 +101,7 @@ export function LiveLobby({
   reactions,
   feed,
   teams,
-  music,themes,eventMark,branding,
+  music,themes,eventMark,branding,pairedDisplay,
 }: Props) {
   const [panel, setPanel] = useState("");
   const [search, setSearch] = useState("");
@@ -165,7 +166,7 @@ export function LiveLobby({
     </button>
   );
   return (
-    <div className="live-world d-host">
+    <div className="live-world d-host" data-paired-idle={pairedDisplay}>
       <header>
         <LiveLogo />{eventMark}
         {branding && <div className="d-brand">{branding}</div>}

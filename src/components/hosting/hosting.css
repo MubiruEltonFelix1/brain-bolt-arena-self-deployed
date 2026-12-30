@@ -245,3 +245,25 @@
     content-visibility: visible;
   }
 }
+.hub .launch-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  max-width: 380px;
+}
+.hub .launch-row button {
+  flex: 1;
+  min-height: 48px;
+  padding: 10px 5px;
+  font-size: clamp(13px, 3.5vw, 16px);
+  font-weight: 800;
+}
+.hub .launch-row .primary {
+  background: #ceff00;
+  color: #0d0921;
+  flex: 1.15;
+}
+.hub .launch-row .primary:disabled {
+  opacity: 0.55;
+}
