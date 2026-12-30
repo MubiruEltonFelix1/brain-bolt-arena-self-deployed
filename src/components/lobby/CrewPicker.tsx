@@ -22,22 +22,55 @@ const accents = [
 export function CrewPicker({
   value,
   onChange,
+  setup = false,
   initialOpen = false,
   crewOnly,
 }: {
+  setup?: boolean;
   initialOpen?: boolean;
   crewOnly?: boolean;
   value: string;
   onChange: (id: string) => void;
 }) {
+  const [tab, setTab] = useState(0);
   const [games] = useState(() => completedGames());
   const [last, setLast] = useState("crew1-000");
   const [open, setOpen] = useState(initialOpen);
   const look = parseCrew(value);
+  const tabs = setup && (
+    <div className="setup-tabs" role="group" aria-label="Avatar options">
+      {["Character", "Colour", "Gear", "Classic"].map((name, i) => (
+        <button
+          type="button"
+          key={name}
+          aria-pressed={look ? tab === i : i === 3}
+          onClick={() => {
+            if (i === 3) {
+              if (look) {
+                setLast(value);
+                onChange(DEFAULT_AVATAR_ID);
+              }
+            } else {
+              setTab(i);
+              if (!look) onChange(last);
+            }
+          }}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
   if (!look)
     return (
       <div className="space-y-2">
-        <button type="button" className="text-volt py-2 text-sm" onClick={() => onChange(last)}>
+        {tabs}
+        <button
+          hidden={setup}
+          type="button"
+          className="text-volt py-2 text-sm"
+          onClick={() => onChange(last)}
+        >
           Use Island crew
         </button>
         <AvatarPicker value={value} onChange={onChange} columns={5} />
@@ -48,8 +81,11 @@ export function CrewPicker({
     onChange(crewId(next));
   }
   return (
-    <div className="rounded-2xl border border-border bg-card p-3 space-y-3">
-      <div className={crewOnly ? "hidden" : "flex items-center gap-3"}>
+    <div
+      className={setup ? "setup-picker" : "rounded-2xl border border-border bg-card p-3 space-y-3"}
+    >
+      {tabs}
+      <div className={crewOnly || setup ? "hidden" : "flex items-center gap-3"}>
         <img
           src={crewImage(value)!}
           width={74}
@@ -72,23 +108,23 @@ export function CrewPicker({
           {open ? "Done" : "Change"}
         </button>
       </div>
-      {(crewOnly || open) && (
+      {(setup || crewOnly || open) && (
         <>
-          <div className="grid grid-cols-4 gap-1">
+          <div hidden={setup && tab !== 0} className="grid grid-cols-4 gap-1">
             {crewNames.map((name, i) => (
               <button
                 type="button"
                 className="border border-transparent aria-pressed:border-volt rounded-xl text-xs pb-1"
                 key={name}
                 aria-pressed={i === n}
-                onClick={() => change([i, 0, g])}
+                onClick={() => change([i, setup ? c : 0, g])}
               >
                 <img className="mx-auto w-14" src={crewImage(crewId([i, 0, 0]))!} alt="" />
                 {name}
               </button>
             ))}
           </div>
-          <div className="flex justify-between">
+          <div hidden={setup && tab !== 1} className="flex justify-between">
             {crewColors.map((name, i) => (
               <button
                 type="button"
@@ -109,7 +145,7 @@ export function CrewPicker({
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-4 gap-1">
+          <div hidden={setup && tab !== 2} className="grid grid-cols-4 gap-1">
             {crewGear.map((name, i) => (
               <button
                 type="button"
@@ -129,7 +165,7 @@ export function CrewPicker({
             ))}
           </div>
           <button
-            hidden={crewOnly}
+            hidden={crewOnly || setup}
             type="button"
             className="text-sm text-foreground/75 py-2"
             onClick={() => {

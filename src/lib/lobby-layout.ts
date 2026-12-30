@@ -132,7 +132,9 @@ export function joinInstruction(code: string): string {
  * read from `window` so this stays a pure function (SSR-safe and testable).
  */
 export function joinUrlFor(origin: string, code: string): string {
-  const base = origin.replace(/\/+$/, "");
+  const base = origin
+    .replace(/\/+$/, "")
+    .replace(/^https?:\/\/www\.brainboltarena\.online$/i, "https://brainboltarena.online");
   return `${base}/join/${code}`;
 }
 

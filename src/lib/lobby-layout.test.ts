@@ -212,3 +212,9 @@ test("host groups cover every seat once with at most four rows", () => {
     }
   }
 });
+
+test("production QR and copy links use the short domain and keep the full PIN", () => {
+  expect(joinUrlFor("https://www.brainboltarena.online/", "014965")).toBe(
+    "https://brainboltarena.online/join/014965",
+  );
+});

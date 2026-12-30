@@ -1,0 +1,222 @@
+.join-setup {
+  min-height: 100dvh;
+  padding: clamp(16px, 3vw, 44px);
+  display: flex;
+  flex-direction: column;
+}
+.join-setup header,
+.join-setup label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+}
+.join-setup header a {
+  padding: 8px;
+  color: #e2dcff;
+}
+.join-setup main {
+  margin: auto;
+  display: grid;
+  width: min(100%, 1020px);
+  grid-template-columns: 1fr minmax(370px, 460px);
+  align-items: center;
+  gap: 20px 6%;
+  padding: 24px 0;
+}
+.setup-banners,
+.setup-info {
+  grid-column: 1/-1;
+}
+.setup-banners:empty,
+.setup-info:empty {
+  display: none;
+}
+.setup-info {
+  text-align: center;
+  color: #c4b6ec;
+  font-size: 12px;
+}
+.setup-scene {
+  text-align: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.setup-scene p {
+  font-size: 14px;
+  font-weight: 700;
+  color: #d3c9ff;
+}
+.setup-scene p strong {
+  letter-spacing: 0.08em;
+  color: var(--volt);
+  margin-left: 0.4em;
+}
+.setup-scene h1 {
+  font-weight: 900;
+  font-size: clamp(26px, 3.2vw, 48px);
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  margin-top: 8px;
+}
+.setup-scene > strong {
+  display: block;
+  font-size: 24px;
+}
+.setup-stage {
+  position: relative;
+  width: min(100%, 40dvh, 390px);
+  aspect-ratio: 1;
+  margin: auto;
+  background:
+    radial-gradient(ellipse 49% 8% at 50% 92%, #c79eff85, transparent),
+    radial-gradient(closest-side, #7424ff69, transparent);
+}
+.join-setup form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 26px;
+  border-radius: 26px;
+  background: linear-gradient(135deg, #312059e6, #1b103de6);
+  border: 1px solid #cdb3ff40;
+  box-shadow: 0 20px 80px #0003;
+}
+.join-setup h2 {
+  font-size: 26px;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+}
+.join-setup label {
+  font-size: 14px;
+}
+.join-setup label span {
+  font-weight: 500;
+  color: #c4b6ec;
+  font-size: 12px;
+}
+.join-setup input {
+  background: #0e0728;
+  border: 1px solid #ffffff50;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: 650;
+  padding: 12px 16px;
+  width: 100%;
+  min-width: 0;
+}
+.join-setup input:focus {
+  outline: 2px solid var(--volt);
+}
+.setup-tabs {
+  display: flex;
+  background: #0e072888;
+  padding: 4px;
+  border-radius: 12px;
+  margin: 4px 0 10px;
+}
+.setup-tabs button {
+  padding: 9px 2px;
+  flex: 1;
+  font-size: 13px;
+  font-weight: 700;
+  color: #d6cced;
+}
+.setup-tabs button[aria-pressed="true"] {
+  color: white;
+  background: #7145ce;
+  border-radius: 9px;
+}
+.setup-picker [hidden] {
+  display: none;
+}
+.setup-picker .grid button {
+  background: #ffffff09;
+  border: 1px solid #ffffff12;
+  border-radius: 12px;
+  min-height: 64px;
+}
+.setup-picker .grid button[aria-pressed="true"] {
+  border-color: var(--volt);
+  color: var(--volt);
+  background: #caff0012;
+}
+.setup-picker img {
+  width: min(100%, 64px);
+  aspect-ratio: 1;
+}
+.join-setup .d-start {
+  justify-content: center;
+  font-size: 20px;
+  padding: 12px;
+  margin-top: 4px;
+}
+@media (max-width: 780px) {
+  .join-setup {
+    padding: 10px 14px 24px;
+  }
+  .join-setup main {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, 440px);
+    gap: 12px;
+    padding: 12px 0;
+  }
+  .setup-stage {
+    width: clamp(120px, 21dvh, 210px);
+  }
+  .setup-scene h1 {
+    font-size: 23px;
+    margin-top: 4px;
+  }
+  .setup-scene > strong {
+    font-size: 18px;
+  }
+  .join-setup form {
+    padding: 16px;
+    gap: 8px;
+    border-radius: 18px;
+  }
+  .join-setup h2 {
+    display: none;
+  }
+  .setup-picker img {
+    width: min(100%, 6.4dvh);
+  }
+  .setup-tabs button {
+    font-size: 12px;
+  }
+  .join-setup input {
+    padding: 10px;
+  }
+}
+
+.setup-stage .d-character[data-crew="false"] img {
+  width: 75%;
+  height: 75%;
+  border-radius: 50%;
+}
+@media (max-width: 780px) and (max-height: 740px) {
+  .join-setup main {
+    padding: 4px 0;
+    gap: 6px;
+  }
+  .join-setup form {
+    padding: 12px;
+    gap: 6px;
+  }
+  .setup-stage {
+    width: clamp(96px, 18dvh, 130px);
+  }
+  .setup-scene > strong {
+    font-size: 16px;
+  }
+  .join-setup .d-start {
+    padding: 8px;
+  }
+  .setup-tabs {
+    margin: 0 0 6px;
+  }
+  .setup-picker .grid button {
+    min-height: 56px;
+  }
+}
