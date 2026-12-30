@@ -1,3 +1,4 @@
+import {Environment,EventMark,ThemePicker} from "@/components/live/Environment";
 import {Results,Remote,Mixer,Crowd,useCheers} from "@/components/live/Show";
 import {playSound} from "@/lib/sound";
 import {usePressure} from "@/components/live/Moments";
@@ -94,6 +95,7 @@ export const Route = createFileRoute("/host/$sessionId")({
 });
 
 type Session = {
+  live_environment?:unknown;
   show_crowd?:boolean; show_board_index?:number|null;
   id: string;
   code: string;
@@ -1075,7 +1077,8 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 
   return (
     <HostShell title="Host" gateSuspended={gameInProgress} immersive={inLobby || session.status==="active"}>
-      {inLobby ? <LiveLobby
+      <Environment id={sessionId} value={session.live_environment}/>
+      {inLobby ? <LiveLobby themes={<ThemePicker id={sessionId} value={session.live_environment} onSave={live_environment=>setSession(old=>old?{...old,live_environment}:old)}/>} eventMark={<EventMark id={sessionId} value={session.live_environment}/>}
         code={session.code} title={session.quiz?.title ?? "Live quiz"} joinUrl={joinUrl}
         copied={linkCopied} copy={copyJoinLink} expanded={qrExpanded} expand={setQrExpanded}
         busy={controlPending} start={startGame} fullscreen={isFullscreen} toggleFullscreen={toggleFullscreen}
@@ -1127,8 +1130,9 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         )}
       /> : (
       <div
-        data-view={activeShow?mode:undefined} data-tools={toolsVisible} data-pressure={pressure.level} className={session.status==="active"?"sig-game live-world sig-host space-y-4":"mx-auto px-4 sm:px-6 pb-32 max-w-5xl py-8 space-y-8"}
+        data-view={activeShow?mode:undefined} data-tools={toolsVisible} data-pressure={pressure.level} className={session.status==="active"?"sig-game live-world sig-host space-y-4":"scene-end px-4 sm:px-6 pb-32 py-8 space-y-8 [&>*]:max-w-5xl [&>*]:mx-auto"}
       >
+        <EventMark id={sessionId} value={session.live_environment}/>
         {branding && <BrandBanner branding={branding} />}
         {activeShow&&revealed&&session.show_crowd&&<Crowd board={boardOpen} events={cheers.events.filter(e=>e.round===currentIndex&&!quiet.includes(e.seat))} people={participants}/>}
         {activeShow&&mode==="presenter"&&<Remote auto={auto} onAuto={()=>setAuto(!auto)} progress={connStatus+" · "+(currentIndex+1)+"/"+totalRounds+" · "+answeredThisRound+"/"+participants.length+" answered"} next={questions.find(q=>q.id===orderedIds[currentIndex+1])?.text}/>}
@@ -1140,7 +1144,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             <select aria-label="Screen mode" className="bg-black/40 rounded-lg px-2" value={mode} onChange={e=>{setMode(e.target.value);setAuto(false)}}>
               <option value="host">Host</option><option value="projector">Projector</option><option value="presenter">Presenter</option>
             </select>
-            {mode!=="projector"&&<details className="show-tools"><summary>Host tools</summary><div>
+            {mode!=="projector"&&<details className="show-tools"><summary>Host tools</summary><div><ThemePicker id={sessionId} value={session.live_environment} onSave={live_environment=>setSession(old=>old?{...old,live_environment}:old)}/>
               <button onClick={()=>navigator.clipboard?.writeText(location.origin+location.pathname+"#presenter").then(()=>toast.success("Open the copied link on your phone with the host account."),()=>toast.error("Select Presenter on your phone instead."))}>Copy remote link</button>
               <button onClick={()=>command(session.show_crowd?"mute":"unmute")}>Reactions {session.show_crowd?"on":"off"}</button>
               <button onClick={()=>setShortcutsOpen(true)}>Shortcuts</button>

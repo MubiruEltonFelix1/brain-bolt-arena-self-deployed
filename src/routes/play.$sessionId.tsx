@@ -1,3 +1,4 @@
+import {Environment,EventMark} from "@/components/live/Environment";
 import {Mixer,Reactions} from "@/components/live/Show";
 import {usePressure,Points,Rivals,Story} from "@/components/live/Moments";
 import {verifiedSplit} from "@/components/live/moment";
@@ -67,6 +68,7 @@ export const Route = createFileRoute("/play/$sessionId")({
 
 
 type Session = {
+  live_environment?:unknown;
   show_crowd?:boolean;
   id: string;
   code: string;
@@ -337,7 +339,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     if (!identity) return;
     const { data: s, error: sErr } = await supabase
       .from("sessions")
-      .select("id,code,status,show_crowd,current_question_index,current_question_started_at,current_question_revealed,team_mode,game_mode,question_order,quiz_id,league_id,paused_at,time_added_ms,quiz:quizzes(time_per_question,title),branding:branding_profiles(id,owner_principal_id,organization_name,logo_url,primary_color,secondary_color)")
+      .select("id,code,status,show_crowd,live_environment,current_question_index,current_question_started_at,current_question_revealed,team_mode,game_mode,question_order,quiz_id,league_id,paused_at,time_added_ms,quiz:quizzes(time_per_question,title),branding:branding_profiles(id,owner_principal_id,organization_name,logo_url,primary_color,secondary_color)")
       .eq("id", sessionId)
       .maybeSingle<Session>();
     if (sErr) { setLoadFailed(true); return; }
@@ -994,7 +996,8 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const ended = session.status === "ended";
 
   return (
-    <div data-pressure={pressure.level} className={session.status==="lobby"?"live-world min-h-screen flex flex-col":session.status==="active"?"sig-game live-world min-h-screen flex flex-col":"min-h-screen bg-background flex flex-col"}>
+    <div data-pressure={pressure.level} className={session.status==="lobby"?"live-world min-h-screen flex flex-col":session.status==="active"?"sig-game live-world min-h-screen flex flex-col":"scene-end min-h-screen bg-background flex flex-col"}>
+      <Environment id={sessionId} value={session.live_environment}/>
       <div className="px-6 py-3 border-b border-border flex items-center justify-between gap-3">
       {session.status==="lobby"?<LiveLogo/>:<>
         <div className="min-w-0 flex items-center gap-3">
@@ -1025,6 +1028,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           {soundOn ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
         </button>
       </div>
+      <EventMark id={sessionId} value={session.live_environment}/>
       {session.branding && (
         <div className="px-6 py-2 border-b border-border">
           <BrandBanner branding={session.branding} variant="compact" />

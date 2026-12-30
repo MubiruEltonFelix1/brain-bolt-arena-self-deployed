@@ -903,6 +903,7 @@ export type Database = {
           code: string;
           created_at: string;
           current_question_index: number;
+          live_environment: Json | null;
           show_crowd: boolean;
           show_board_index: number|null;
           current_question_revealed: boolean;
@@ -1050,6 +1051,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      set_live_environment: {Args:{p_session:string;p_config:Json};Returns:boolean}
       show_control: { Args: {p_session:string;p_round:number;p_action:string};Returns:boolean }
       show_reaction: { Args: {p_session:string;p_round:number;p_seat:string;p_token:string;p_kind:string};Returns:boolean }
       live_lobby_action: {

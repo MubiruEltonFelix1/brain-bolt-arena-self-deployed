@@ -79,6 +79,7 @@ type Props = {
   reactions: Record<string, string>;
   feed: LobbyReactionEvent[];
   teams?: ReactNode;
+  themes?: ReactNode; eventMark?:ReactNode;
   branding?: ReactNode;
 };
 export function LiveLobby({
@@ -98,7 +99,7 @@ export function LiveLobby({
   reactions,
   feed,
   teams,
-  branding,
+  themes,eventMark,branding,
 }: Props) {
   const [panel, setPanel] = useState("");
   const [search, setSearch] = useState("");
@@ -165,9 +166,10 @@ export function LiveLobby({
   return (
     <div className="live-world d-host">
       <header>
-        <LiveLogo />
+        <LiveLogo />{eventMark}
         {branding && <div className="d-brand">{branding}</div>}
         <nav>
+          {themes}
           <Mixer lobby enabled={sound}/>
           <button
             aria-label={sound ? "Mute sounds" : "Enable sounds"}
