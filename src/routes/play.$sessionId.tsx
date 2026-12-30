@@ -1,9 +1,10 @@
+import {QuestionView} from "@/components/live/QuestionView"
 import {settings} from "@/components/hosting/model"
 import {Environment,EventMark} from "@/components/live/Environment";
 import {Mixer,Reactions} from "@/components/live/Show";
 import {usePressure,Points,Rivals,Story} from "@/components/live/Moments";
 import {verifiedSplit} from "@/components/live/moment";
-import { Choices, NumberReveal, SortReveal } from "@/components/live/Signature";
+import { NumberReveal, SortReveal } from "@/components/live/Signature";
 import {completedGames,rememberCrew} from "@/lib/crew";
 import {LiveLogo} from "@/components/lobby/LiveLobby";
 import { IslandPodium } from "@/components/lobby/IslandFinale";
@@ -25,8 +26,6 @@ import { getParticipant, clearParticipant, type ParticipantIdentity } from "@/li
 import { SaveResultPanel } from "@/components/SaveResultPanel";
 import { useAuthState, isAuthResolved } from "@/lib/auth-state";
 import { MapPicker } from "@/components/MapPicker";
-import { NumberGuess } from "@/components/NumberGuess";
-import { OrderingBoard } from "@/components/OrderingBoard";
 import { ConfidencePlayer } from "@/components/confidence/ConfidencePlayer";
 import { formatNumber, getNumberFormat } from "@/lib/number-format";
 import { toast } from "sonner";
@@ -37,7 +36,7 @@ import { getServerAdjustedNow, syncServerClock } from "@/lib/server-clock";
 import { ShareCardPreview, shareShareCard, downloadShareCard, type ShareResultData } from "@/components/ShareResultCard";
 import { BrandBanner } from "@/components/BrandBanner";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
-import { getQuestionType, liveRevealBlur, type GeoRegion } from "@/lib/question-registry";
+import { getQuestionType, type GeoRegion } from "@/lib/question-registry";
 import { playSound, haptic, isSoundMuted, toggleSoundMuted, unlockAudio } from "@/lib/sound";
 import { Confetti } from "@/components/Confetti";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -1083,8 +1082,8 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 
         {bannerSection && <SectionHeader key={bannerSection.id} title={bannerSection.title} />}
 
-        {session.status === "active" && currentQuestion && inIntro && (
-          <QuestionIntro
+        {session.status === "active" && currentQuestion && !revealed && !hasAnswered && (
+          <QuestionIntro key={currentQuestion.id} active={!inIntro} remainingSec={remainingSec} answerProgress={remaining/timeLimitMs}
             variant="player"
             questionText={currentQuestion.text}
             questionType={currentQuestion.question_type}
@@ -1212,253 +1211,6 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     </div>
   );
 }
-
-function DoublePointsBadge() {
-  return (
-    <div className="inline-flex items-center gap-2 px-3 py-1 border border-amber-spark bg-amber-spark/10">
-      <span className="font-mono text-[10px] uppercase tracking-widest text-amber-spark"><MobileIcon symbol="⚡" /> Double Points</span>
-    </div>
-  );
-}
-
-function QuestionView({
-  paused, question, shuffledOptionIdx, remainingSec, remainingMs, totalMs,
-  onAnswer, onSubmitGeo, onSubmitNumber, onSubmitText, onSubmitOrdering, roundNumber, totalRounds, streak,
-}: {
-  question: Question;
-  shuffledOptionIdx: number[];
-  paused:boolean;
-  remainingSec: number;
-  remainingMs: number;
-  totalMs: number;
-  onAnswer: (i: number) => void;
-  onSubmitGeo: (lat: number, lng: number) => void;
-  onSubmitNumber: (value: number) => void;
-  onSubmitText: (text: string) => void;
-  onSubmitOrdering: (order: number[]) => void;
-  roundNumber: number;
-  totalRounds: number;
-  streak: number;
-}) {
-  const isTrueFalse = question.question_type === "true_false";
-  const isMap = question.question_type === "map_pin";
-  const isNum = question.question_type === "number";
-  const isType = question.question_type === "type";
-  const isFeedback = question.question_type === "feedback";
-  const isReveal = question.question_type === "image_reveal";
-  const isAudio = question.question_type === "audio";
-  const isOrdering = question.question_type === "ordering";
-
-  const nMin = question.number_min ?? 0;
-  const nMax = question.number_max ?? 100;
-  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
-  const [num, setNum] = useState<number>(Math.round((nMin + nMax) / 2));
-  const [typed, setTyped] = useState<string>("");
-  const [submittedText, setSubmittedText] = useState(false);
-  const shuffledOrder = useMemo(
-    () => (isOrdering ? seededShuffle(question.options.map((_, i) => i), question.id + "-ord") : []),
-    [isOrdering, question.id, question.options.length],
-  );
-  const [orderItems, setOrderItems] = useState<Array<{ id: string; label: string; orig: number }>>(() =>
-    shuffledOrder.map((orig) => ({ id: `it-${orig}`, orig, label: question.options[orig] })),
-  );
-  useEffect(() => {
-    if (isOrdering) {
-      setOrderItems(shuffledOrder.map((orig) => ({ id: `it-${orig}`, orig, label: question.options[orig] })));
-    }
-  }, [question.id]);
-  const [orderingSubmitted, setOrderingSubmitted] = useState(false);
-  const timedOut = paused || remainingMs <= 0;
-
-  const elapsedMs = Math.max(0, totalMs - remainingMs);
-  const { stage: stageIdx, stages: revealStages, blurPx } = liveRevealBlur(elapsedMs, totalMs, question.reveal_stages);
-
-  // Instant tactile + audio feedback the moment a player commits their answer.
-  const tapFeedback = () => {
-    haptic(15);
-    playSound("select");
-  };
-
-  // Desktop keyboard shortcuts for binary / multiple-choice questions:
-  // 1-6 or A-F for choice options; 1/T or 2/F for True/False.
-  useEffect(() => {
-    if (timedOut || isMap || isNum || isType || isFeedback || isOrdering) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
-        return;
-      }
-      const key = e.key.toLowerCase();
-      if (isTrueFalse) {
-        if (key === "1" || key === "t") {
-          e.preventDefault();
-          tapFeedback();
-          onAnswer(0);
-        } else if (key === "2" || key === "f") {
-          e.preventDefault();
-          tapFeedback();
-          onAnswer(1);
-        }
-        return;
-      }
-      const digit = /^[1-6]$/.test(key) ? parseInt(key, 10) - 1 : -1;
-      const letter = /^[a-f]$/.test(key) ? key.charCodeAt(0) - 97 : -1;
-      const displayIdx = digit >= 0 ? digit : letter;
-      if (displayIdx >= 0 && displayIdx < shuffledOptionIdx.length) {
-        e.preventDefault();
-        tapFeedback();
-        onAnswer(shuffledOptionIdx[displayIdx]);
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  });
-
-  return (
-    <div inert={paused} className="space-y-5 sig-playing">
-      <div className="flex items-center justify-between">
-        <span className="font-mono text-xs uppercase text-foreground/60">ROUND {roundNumber}/{totalRounds} · {getQuestionType(question.question_type).label}</span>
-        {streak >= 2 && (
-          <span className="font-mono text-xs uppercase text-amber-spark"><MobileIcon symbol="🔥" /> STREAK x{streak}</span>
-        )}
-      </div>
-
-      {question.double_points && <DoublePointsBadge />}
-
-      {isReveal && question.image_url && (
-        <div className="bg-card border border-border overflow-hidden">
-          <div className="relative w-full aspect-video bg-background overflow-hidden">
-            <img
-              src={question.image_url}
-              alt={`Progressively revealed image for the question: ${question.text}`}
-              className="absolute inset-0 w-full h-full object-contain"
-              style={{ filter: `blur(${blurPx}px)`, transition: "filter 400ms linear" }}
-            />
-          </div>
-          <div className="px-3 py-2 border-t border-border flex items-center justify-between font-mono text-[10px] uppercase text-foreground/60">
-            <span><MobileIcon symbol="🖼️" /> Reveal stage {stageIdx + 1} / {revealStages}</span>
-            <span className="text-volt">Answer fast — more points</span>
-          </div>
-        </div>
-      )}
-
-      {isAudio && question.audio_url && (
-        <AudioAutoplayer key={question.id} url={question.audio_url} />
-      )}
-
-      {question.image_url && !isMap && !isReveal && (
-        <div className="bg-card border border-border overflow-hidden">
-          <img src={question.image_url} alt={`Illustration for the question: ${question.text}`} className="w-full max-h-72 object-contain bg-background" />
-        </div>
-      )}
-
-      <div className="sig-prompt bg-card border border-border p-6 relative overflow-hidden">
-        <div className="absolute top-0 left-0 h-1 bg-volt/20 w-full" />
-        <div className="absolute top-0 left-0 h-1 bg-volt"
-          style={{ width: `${Math.max(0, (remainingMs / totalMs) * 100)}%`, transition: "width 200ms linear" }} />
-        <div className="flex justify-between items-start gap-4 pt-2">
-          <p className="text-xl font-bold leading-tight">{question.text}</p>
-          <div
-            role="timer"
-            aria-label={`${Math.max(0, remainingSec)} seconds remaining`}
-            className="size-12 shrink-0 border-2 border-volt rounded-full grid place-items-center font-display text-2xl text-volt"
-          >
-            <span aria-hidden="true">{String(Math.max(0, remainingSec)).padStart(2, "0")}</span>
-          </div>
-        </div>
-      </div>
-
-      {isMap ? (
-        <div className="space-y-3">
-          <MapPicker height={340} guess={pin} onPick={(lat, lng) => setPin({ lat, lng })} />
-          <p className="font-mono text-[10px] uppercase text-foreground/60 text-center">
-            {pin ? `Pin @ ${pin.lat.toFixed(3)}, ${pin.lng.toFixed(3)}` : "Tap the map to drop your pin"}
-          </p>
-          <button
-            disabled={timedOut || !pin}
-            onClick={() => { tapFeedback(); if (pin) onSubmitGeo(pin.lat, pin.lng); }}
-            className="w-full bg-volt text-background font-display text-xl py-3 skew-cta disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            LOCK IN PIN
-          </button>
-        </div>
-      ) : isNum ? (
-        <div className="sig-slider space-y-4 bg-card border border-border p-5">
-          <NumberGuess min={nMin} max={nMax} value={num} onChange={setNum} format={getNumberFormat(question.options)} />
-          <div className="flex justify-center gap-5">
-            <button disabled={timedOut || num<=nMin} className="sig-replay" onClick={()=>setNum(Math.max(nMin,num-1))}>− 1</button>
-            <button disabled={timedOut || num>=nMax} className="sig-replay" onClick={()=>setNum(Math.min(nMax,num+1))}>+ 1</button>
-          </div>
-          <button
-            disabled={timedOut} onClick={() => { tapFeedback(); onSubmitNumber(num); }}
-            className="w-full bg-volt text-background font-display text-xl py-3 skew-cta"
-          >
-            LOCK IN {formatNumber(num, getNumberFormat(question.options))}
-          </button>
-        </div>
-      ) : isType || isFeedback ? (
-        <form
-          className="space-y-3 bg-card border border-border p-5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (submittedText || timedOut || !typed.trim()) return;
-            tapFeedback();
-            setSubmittedText(true);
-            onSubmitText(typed);
-          }}
-        >
-          <input
-            type="text"
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            autoFocus
-            autoCapitalize={isFeedback ? "sentences" : "off"}
-            autoComplete="off"
-            autoCorrect={isFeedback ? "on" : "off"}
-            spellCheck={isFeedback}
-            disabled={submittedText || timedOut}
-            placeholder={isFeedback ? (question.options[0] || "Share your thoughts…") : "Type your answer…"}
-            className="w-full bg-background border border-border p-4 text-lg focus:outline-none focus:border-volt disabled:opacity-50"
-          />
-          <button
-            type="submit"
-            disabled={submittedText || timedOut || !typed.trim()}
-            className="w-full bg-volt text-background font-display text-xl py-3 skew-cta disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            {isFeedback ? "SUBMIT RESPONSE" : "LOCK IN ANSWER"}
-          </button>
-        </form>
-      ) : isOrdering ? (
-        <div className="space-y-3 bg-card border border-border p-4">
-          <p className="font-mono text-[10px] uppercase text-foreground/60"><MobileIcon symbol="🔀" /> Drag to reorder — top = first</p>
-          <OrderingBoard
-            showArrows
-            items={orderItems.map((it) => ({ id: it.id, label: it.label }))}
-            onReorder={(next) => setOrderItems(next.map((n) => {
-              const found = orderItems.find((it) => it.id === n.id);
-              return { id: n.id, label: n.label, orig: found ? found.orig : 0 };
-            }))}
-            disabled={orderingSubmitted || timedOut}
-          />
-          <button
-            type="button"
-            disabled={orderingSubmitted || timedOut}
-            onClick={() => { if (orderingSubmitted || timedOut) return; tapFeedback(); setOrderingSubmitted(true); onSubmitOrdering(orderItems.map((it) => it.orig)); }}
-            className="w-full bg-volt text-background font-display text-xl py-3 skew-cta disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            LOCK IN ORDER
-          </button>
-        </div>
-      ) : (
-        <Choices binary={isTrueFalse} options={question.options} indices={shuffledOptionIdx}
-          disabled={timedOut} answer={index=>{tapFeedback();onAnswer(index)}} />
-      )}
-    </div>
-  );
-}
-
 
 function WaitingView({ pending, paused, pick, responseMs, avatarId, playerId, answered, total, remainingSec, roundNumber, totalRounds }: {
   pending:boolean; paused:boolean; pick?:string; responseMs?:number;
@@ -2272,52 +2024,3 @@ function ResultStat({
     </div>
   );
 }
-
-function AudioAutoplayer({ url }: { url: string }) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [ended, setEnded] = useState(false);
-
-  useEffect(() => {
-    const el = audioRef.current;
-    if (!el) return;
-    let cancelled = false;
-    const tryPlay = () => el.play().then(() => { if (!cancelled) setPlaying(true); });
-    tryPlay().catch(() => {
-      // Autoplay blocked — retry on the next user interaction anywhere in the document.
-      const handler = () => {
-        tryPlay().catch(() => {}).finally(() => {
-          document.removeEventListener("pointerdown", handler);
-          document.removeEventListener("keydown", handler);
-          document.removeEventListener("touchstart", handler);
-        });
-      };
-      document.addEventListener("pointerdown", handler, { once: true });
-      document.addEventListener("keydown", handler, { once: true });
-      document.addEventListener("touchstart", handler, { once: true });
-    });
-    return () => { cancelled = true; };
-  }, [url]);
-
-  return (
-    <div className="bg-card border border-border p-4">
-      <div className="flex items-center gap-3">
-        <span className="text-2xl"><MobileIcon symbol="🎧" /></span>
-        <div className="flex-1">
-          <p className="font-mono text-[10px] uppercase text-foreground/60">Audio question</p>
-          <p className="font-mono text-xs uppercase text-volt">
-            {ended ? "Playback complete" : playing ? "Playing — one play only" : "Loading…"}
-          </p>
-        </div>
-      </div>
-      <audio
-        ref={audioRef}
-        src={url}
-        preload="auto"
-        onEnded={() => { setEnded(true); setPlaying(false); }}
-      />
-    </div>
-  );
-}
-
-

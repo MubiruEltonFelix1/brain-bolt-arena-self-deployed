@@ -1203,8 +1203,8 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             {bannerSection && (
               <SectionHeader key={bannerSection.id} title={bannerSection.title} />
             )}
-            {session.status === "active" && currentQuestion && inIntro && (
-              <QuestionIntro
+            {session.status === "active" && currentQuestion && !revealed && (
+              <QuestionIntro key={currentQuestion.id} active={!inIntro} remainingSec={remainingSec} answerProgress={remaining/timeLimitMs}
                 variant="host"
                 questionType={currentQuestion.question_type}
                 progress={timing.introProgress}
@@ -1221,28 +1221,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             )}
 
             {session.status === "active" && currentQuestion && !revealed && !inIntro && (
-              <div className="sig-stage bg-card border border-border p-8 relative overflow-hidden">
-                <div className="absolute top-0 left-0 h-1 bg-volt/20 w-full" />
-                <div
-                  className="absolute top-0 left-0 h-1 bg-volt"
-                  style={{
-                    width: `${(remaining / timeLimitMs) * 100}%`,
-                    transition: "width 250ms linear",
-                  }}
-                />
-                <div className="flex justify-between items-center pt-2 mb-6">
-                  <span className="font-mono text-xs uppercase text-foreground/60">
-                    ROUND {currentIndex + 1}/{totalRounds} · {getQuestionType(currentQuestion.question_type).label}
-                  </span>
-                  {currentQuestion.double_points && (
-                    <span className="font-mono text-xs uppercase text-amber-spark">
-                      <MobileIcon symbol="⚡" /> DOUBLE POINTS
-                    </span>
-                  )}
-                  <div role="timer" className="size-16 border-2 border-volt rounded-full grid place-items-center font-display text-3xl text-volt">
-                    {String(Math.max(0, remainingSec)).padStart(2, "0")}
-                  </div>
-                </div>
+              <div className="sig-stage round-options">
                 {currentQuestion.image_url && currentQuestion.question_type !== "image_reveal" && (
                   <img
                     src={currentQuestion.image_url}
@@ -1305,9 +1284,6 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                     </div>
                   </div>
                 )}
-                <h3 className="font-display text-3xl uppercase leading-tight mb-6">
-                  {currentQuestion.text}
-                </h3>
                 {getAnswerKind(currentQuestion.question_type)==="choice" ?
                   <Choices binary={currentQuestion.question_type==="true_false"} options={currentQuestion.options}/> :
                   <WaitingOnPlayersPanel question={currentQuestion}/>}

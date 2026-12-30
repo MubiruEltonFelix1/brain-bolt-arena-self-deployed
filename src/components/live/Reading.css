@@ -1,0 +1,123 @@
+.bb-reading {
+  margin-inline: auto;
+  max-width: 1180px;
+  color: white;
+  text-shadow: 0 2px 12px #070519;
+  position: relative;
+  text-align: center;
+}
+.bb-reading:before {
+  content: "";
+  position: absolute;
+  inset: -10px 0;
+  background: radial-gradient(ellipse, #090820aa, transparent 74%);
+  pointer-events: none;
+}
+.bb-reading > * {
+  position: relative;
+}
+.bb-reading-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: clamp(12px, 1.1vw, 17px);
+  font-weight: 650;
+}
+.bb-reading-copy {
+  min-height: clamp(150px, 25dvh, 320px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 20px 0;
+}
+.bb-reading .bb-kind {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  text-transform: uppercase;
+  font-weight: 850;
+  color: #d3ff19;
+  font-size: clamp(13px, 1.2vw, 20px);
+  letter-spacing: 0.09em;
+}
+.bb-kind .bb-stamps {
+  font-size: 0.85em;
+  margin: 0;
+  text-shadow: none;
+  letter-spacing: normal;
+}
+.bb-reading h2 {
+  font: 780 clamp(27px, 3.2vw, 56px)/1.14 system-ui;
+  letter-spacing: -0.035em;
+  text-transform: none;
+  text-wrap: balance;
+  max-width: min(100%, 34ch);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.bb-reading.player h2 {
+  font-size: clamp(23px, 5.7vw, 34px);
+}
+.bb-reading.player .bb-reading-copy {
+  min-height: clamp(140px, 20dvh, 205px);
+}
+.bb-read-clock {
+  font-size: 15px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.bb-read-clock > div {
+  background: #ffffff35;
+  border-radius: 8px;
+  height: 6px;
+  overflow: hidden;
+  margin-top: 10px;
+}
+.bb-read-clock i {
+  display: block;
+  height: 100%;
+  background: #d1ff00;
+  transform-origin: left;
+  transition: transform 0.15s linear;
+}
+.bb-reading[data-open="true"] i {
+  background: #40ead3;
+}
+.bb-reading[data-paused="true"] i {
+  transition: none;
+  background: #ffc641;
+}
+.bb-reading[data-open="false"] .bb-read-clock {
+  margin-top: clamp(12px, 18dvh, 200px);
+}
+.sig-host .round-options {
+  padding: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .round-options,
+  .sig-playing {
+    animation: round-unlock 0.23s ease-out both;
+  }
+}
+@keyframes round-unlock {
+  from {
+    opacity: 0.15;
+    transform: translateY(8px);
+  }
+}
+@media (max-height: 600px) {
+  .bb-reading-copy,
+  .bb-reading.player .bb-reading-copy {
+    min-height: 0;
+    gap: 7px;
+    padding: 10px 0;
+  }
+  .bb-reading[data-open="false"] .bb-read-clock {
+    margin-top: 4vh;
+  }
+}
