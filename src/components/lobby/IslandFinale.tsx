@@ -1,3 +1,4 @@
+import {Stamps} from "../live/Moments";
 import { VictoryPhoto } from "./VictoryPhoto";
 import { Medal } from "lucide-react";
 import "./Live.css";
@@ -10,6 +11,7 @@ import { CrewStage } from "./CrewStage";
 import "./IslandFinale.css";
 
 type LaunchProps = {
+  kind?:string;
   seconds: number;
   go: boolean;
   progress: number;
@@ -24,6 +26,7 @@ type LaunchProps = {
   paused?: boolean;
 };
 export function IslandLaunch({
+  kind,
   seconds,
   go,
   progress,
@@ -72,6 +75,7 @@ export function IslandLaunch({
         </div>
         <img src={crewImage("crew1-101")!} alt="" />
       </div>
+      {kind && <Stamps kind={kind}/>}
       <h2>{label}</h2>
       <p>{description}</p>
       {question && <h3>{question}</h3>}

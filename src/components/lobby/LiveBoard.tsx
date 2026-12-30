@@ -1,3 +1,4 @@
+import {Story} from "../live/Moments";
 import { type CSSProperties } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -51,6 +52,7 @@ export function LiveBoard({
           </div>
         );
       })}
+      <Story rows={participants} before={prevRanks}/>
     </div>
   );
   return (

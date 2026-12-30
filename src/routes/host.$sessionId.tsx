@@ -1,3 +1,4 @@
+import {usePressure} from "@/components/live/Moments";
 import { MapPicker } from "@/components/MapPicker";
 import {groupResponses,type Reply} from "@/components/live/responses";
 import { Choices, NumberReveal, SortReveal, ResponseWall } from "@/components/live/Signature";
@@ -593,6 +594,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const remaining = timing.questionRemainingMs;
   const remainingSec = timing.questionRemainingSec;
   const isPaused = timing.isPaused;
+  const pressure = usePressure(remainingSec,session?.status==="active" && !!currentQuestion && !inIntro && !isPaused && !revealed, currentQuestion?.id);
 
   const answeredThisRound = currentQuestion
     ? new Set(
@@ -1079,7 +1081,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         )}
       /> : (
       <div
-        className={session.status==="active"?"sig-game live-world sig-host space-y-4":"mx-auto px-4 sm:px-6 pb-32 max-w-5xl py-8 space-y-8"}
+        data-pressure={pressure.level} className={session.status==="active"?"sig-game live-world sig-host space-y-4":"mx-auto px-4 sm:px-6 pb-32 max-w-5xl py-8 space-y-8"}
       >
         {branding && <BrandBanner branding={branding} />}
         {session.status==="active" ? <div className="sig-head">
@@ -1087,6 +1089,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           <span className="truncate max-w-xs" title={stateCopy.detail}>{session.quiz?.title}</span>
           <div className="flex flex-wrap gap-2 text-sm">
             <button onClick={copyJoinLink}>{linkCopied?"Copied":"PIN "+session.code+" · Copy link"}</button>
+            {pressure.toggle}
             <button onClick={()=>setShortcutsOpen(true)}>Shortcuts</button>
             <button onClick={toggleFullscreen}>{isFullscreen?"Exit full screen":"Full screen"}</button>
           </div>
@@ -1162,7 +1165,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                       <MobileIcon symbol="⚡" /> DOUBLE POINTS
                     </span>
                   )}
-                  <div className="size-16 border-2 border-volt rounded-full grid place-items-center font-display text-3xl text-volt">
+                  <div role="timer" className="size-16 border-2 border-volt rounded-full grid place-items-center font-display text-3xl text-volt">
                     {String(Math.max(0, remainingSec)).padStart(2, "0")}
                   </div>
                 </div>
@@ -1253,7 +1256,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                 roundNumber={currentIndex + 1}
                 totalRounds={totalRounds}
                 participants={ranked}
-                prevRanks={prevRanks}
+                prevRanks={currentIndex>0?prevRanks:new Map()}
                 busy={controlPending}
                 onNext={nextRound}
                 isLast={isLastRound}
