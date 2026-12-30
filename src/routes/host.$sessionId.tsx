@@ -1,5 +1,9 @@
+import { MapPicker } from "@/components/MapPicker";
+import {groupResponses,type Reply} from "@/components/live/responses";
+import { Choices, NumberReveal, SortReveal, ResponseWall } from "@/components/live/Signature";
+import {seededShuffle} from "@/lib/game";
 import {LiveBoard} from "@/components/lobby/LiveBoard";
-import { LiveLobby } from "@/components/lobby/LiveLobby";
+import { LiveLobby, LiveLogo } from "@/components/lobby/LiveLobby";
 import { IslandPodium } from "@/components/lobby/IslandFinale";
 import { useLobbyJoins } from "@/hooks/use-lobby-joins";
 import { mergeSeats } from "@/lib/lobby-joins";
@@ -527,6 +531,17 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     currentIndex >= 0 ? questions.find((q) => q.id === orderedIds[currentIndex]) : null;
   const totalRounds = orderedIds.length;
   const revealed = !!session?.current_question_revealed;
+  const [boardOpen,setBoardOpen] = useState(false);
+  const [replay,setReplay] = useState(0);
+  useEffect(()=>{setBoardOpen(false);setReplay(0)},[currentQuestion?.id,revealed]);
+  useEffect(() => {
+    if (session?.status === "active") window.scrollTo(0,0);
+  }, [session?.status, currentQuestion?.id, revealed]);
+  const showBoard = revealed && currentQuestion?.question_type !== "feedback";
+  function presentOrNext(){
+    if(showBoard)setBoardOpen(true);
+    else void nextRound();
+  }
 
   // Categorized presentation: the current section is derived exclusively from
   // the immutable session snapshot + question_order, never from live quiz
@@ -915,7 +930,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           setConfirmEndEarly(true);
         } else if (session?.status === "active" && !!currentQuestion && revealed && !controlPending) {
           e.preventDefault();
-          void nextRound();
+          presentOrNext();
         }
       }
     }
@@ -1011,7 +1026,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   }
 
   return (
-    <HostShell title="Host" gateSuspended={gameInProgress} immersive={inLobby}>
+    <HostShell title="Host" gateSuspended={gameInProgress} immersive={inLobby || session.status==="active"}>
       {inLobby ? <LiveLobby
         code={session.code} title={session.quiz?.title ?? "Live quiz"} joinUrl={joinUrl}
         copied={linkCopied} copy={copyJoinLink} expanded={qrExpanded} expand={setQrExpanded}
@@ -1064,9 +1079,18 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         )}
       /> : (
       <div
-        className="mx-auto px-4 sm:px-6 pb-32 max-w-5xl py-8 space-y-8"
+        className={session.status==="active"?"sig-game live-world sig-host space-y-4":"mx-auto px-4 sm:px-6 pb-32 max-w-5xl py-8 space-y-8"}
       >
         {branding && <BrandBanner branding={branding} />}
+        {session.status==="active" ? <div className="sig-head">
+          <div className="flex items-center gap-3"><LiveLogo/><GameStatusBadge status={session.status} paused={isPaused}/></div>
+          <span className="truncate max-w-xs" title={stateCopy.detail}>{session.quiz?.title}</span>
+          <div className="flex flex-wrap gap-2 text-sm">
+            <button onClick={copyJoinLink}>{linkCopied?"Copied":"PIN "+session.code+" · Copy link"}</button>
+            <button onClick={()=>setShortcutsOpen(true)}>Shortcuts</button>
+            <button onClick={toggleFullscreen}>{isFullscreen?"Exit full screen":"Full screen"}</button>
+          </div>
+        </div> : (
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
@@ -1095,8 +1119,9 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             </div>
           )}
         </div>
+        )}
 
-        <div className={revealed || session.status==="ended" ? "grid gap-6" : "grid lg:grid-cols-[1fr_320px] gap-6"}>
+        <div className="grid gap-6 min-w-0">
           <div className="space-y-4">
             {bannerSection && (
               <SectionHeader key={bannerSection.id} title={bannerSection.title} />
@@ -1119,7 +1144,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             )}
 
             {session.status === "active" && currentQuestion && !revealed && !inIntro && (
-              <div className="bg-card border border-border p-8 relative overflow-hidden">
+              <div className="sig-stage bg-card border border-border p-8 relative overflow-hidden">
                 <div className="absolute top-0 left-0 h-1 bg-volt/20 w-full" />
                 <div
                   className="absolute top-0 left-0 h-1 bg-volt"
@@ -1130,7 +1155,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                 />
                 <div className="flex justify-between items-center pt-2 mb-6">
                   <span className="font-mono text-xs uppercase text-foreground/60">
-                    ROUND {currentIndex + 1}/{totalRounds}
+                    ROUND {currentIndex + 1}/{totalRounds} · {getQuestionType(currentQuestion.question_type).label}
                   </span>
                   {currentQuestion.double_points && (
                     <span className="font-mono text-xs uppercase text-amber-spark">
@@ -1206,46 +1231,22 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                 <h3 className="font-display text-3xl uppercase leading-tight mb-6">
                   {currentQuestion.text}
                 </h3>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {currentQuestion.question_type === "true_false" ? (
-                    <>
-                      <div className="p-4 border border-volt/30 bg-volt/5 font-display text-2xl italic text-volt text-center">
-                        TRUE
-                      </div>
-                      <div className="p-4 border border-pink-shock/30 bg-pink-shock/10 font-display text-2xl italic text-pink-shock text-center">
-                        FALSE
-                      </div>
-                    </>
-                  ) : getAnswerKind(currentQuestion.question_type) === "choice" ? (
-                    currentQuestion.options.map((opt, i) => (
-                      <div
-                        key={i}
-                        className="p-4 border border-border bg-background flex items-center gap-3"
-                      >
-                        <span className="font-mono text-xs text-foreground/60 size-6 grid place-items-center bg-foreground/5">
-                          {["A", "B", "C", "D", "E", "F"][i]}
-                        </span>
-                        <span className="font-medium">{opt}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <WaitingOnPlayersPanel question={currentQuestion} />
-                  )}
-                </div>
+                {getAnswerKind(currentQuestion.question_type)==="choice" ?
+                  <Choices binary={currentQuestion.question_type==="true_false"} options={currentQuestion.options}/> :
+                  <WaitingOnPlayersPanel question={currentQuestion}/>}
 
-                <div className="mt-6 grid grid-cols-3 gap-4 font-mono text-xs uppercase">
+                <div className="mt-4 grid grid-cols-3 gap-4 font-mono text-xs uppercase">
                   <Stat label="Answered" value={`${answeredThisRound}/${participants.length}`} />
                   <Stat label="Correct" value={String(correctThisRound)} />
                   <Stat label="Time left" value={`${remainingSec}s`} />
                 </div>
-                <p className="mt-6 text-center font-mono text-[10px] uppercase text-foreground/40">
-                  Auto-reveals when all answer or timer ends — use REVEAL ANSWER below
-                </p>
+
               </div>
             )}
 
             {session.status === "active" && currentQuestion && revealed && (
               <RoundResultsView
+                key={currentQuestion.id+":"+replay} boardOpen={boardOpen} setBoardOpen={setBoardOpen}
                 question={currentQuestion}
                 roundStats={roundStats}
                 totalVotes={totalVotes}
@@ -1308,7 +1309,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           {/* The player wall is the lobby's own roster; a second, scoreless copy
               beside it would only compete with the join information. */}
           {!inLobby && (
-          <aside className="space-y-6">
+          <details open={session.status==="ended"}><summary>All players &amp; team standings · {participants.length}</summary><aside className="space-y-6">
             <div className="bg-card border border-border p-4">
               <p className="font-mono text-[10px] uppercase text-foreground/60 mb-3">
                 Leaderboard · {participants.length}
@@ -1371,7 +1372,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                 </div>
               </div>
             )}
-          </aside>
+          </aside></details>
           )}
         </div>
       </div>
@@ -1475,10 +1476,11 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         const showEnded = session.status === "ended";
         if (!showActive && !showNext && !showEnded) return null;
         return (
-          <div className="fixed bottom-0 inset-x-0 z-40 bg-background/95 backdrop-blur border-t border-border">
+          <div className="sig-dock fixed bottom-0 inset-x-0 z-40 bg-background/95 backdrop-blur border-t border-border">
             <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap gap-3 items-center relative">
               {showActive && (
                 <>
+                  <span className="hidden sm:inline text-sm font-bold">{answeredThisRound}/{participants.length} answered</span>
                   <button
                     onClick={togglePause}
                     disabled={controlPending}
@@ -1488,11 +1490,12 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                     {isPaused ? "RESUME" : "PAUSE"}
                     <span className="hidden md:inline text-foreground/40 ml-1.5">[P]</span>
                   </button>
+                  <button disabled={controlPending} className="px-4 py-3 bg-white/10" onClick={()=>addTime(15)}>+15s</button>
                   <button
                     onClick={() => setConfirmEndEarly(true)}
-                    className="flex-1 min-w-[200px] bg-volt text-background font-display text-xl py-3 skew-cta"
+                    className="order-last flex-1 min-w-[200px] bg-volt text-background font-display text-xl py-3 skew-cta"
                   >
-                    REVEAL ANSWER NOW
+                    {currentQuestion?.question_type==="feedback"?"Show feedback":"Reveal answer"}
                     <span className="hidden md:inline font-mono text-[10px] ml-2 opacity-70">[SPACE]</span>
                   </button>
                   <div className="relative">
@@ -1540,14 +1543,17 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                 </>
               )}
               {showNext && (
+                <><button className="px-4 py-3 bg-white/10" onClick={()=>setReplay(x=>x+1)}>Replay reveal</button>
+                {showBoard&&<button className="px-4 py-3 bg-white/10" disabled={controlPending} onClick={nextRound}>Skip standings</button>}
                 <button
-                  onClick={nextRound}
+                  onClick={presentOrNext}
                   disabled={controlPending}
                   className="flex-1 disabled:opacity-60 bg-volt text-background font-display text-xl py-3 skew-cta"
                 >
-                  {isLastRound ? "FINISH GAME" : "NEXT QUESTION →"}
+                  {showBoard ? "TOP 5 →" : isLastRound ? "FINISH GAME" : "NEXT QUESTION →"}
                   <span className="hidden md:inline font-mono text-[10px] ml-2 opacity-70">[SPACE]</span>
                 </button>
+                </>
               )}
               {showEnded && (
                 <button
@@ -1646,19 +1652,13 @@ function WaitingOnPlayersPanel({ question }: { question: Question }) {
   const def = getQuestionType(question.question_type);
   const accent = `var(--${def.accent})`;
 
-  let detail = def.playerHint;
-  if (question.question_type === "number") {
-    detail = `Guessing between ${(question.number_min ?? 0).toLocaleString()} and ${(question.number_max ?? 100).toLocaleString()}`;
-  } else if (question.question_type === "ordering") {
-    const n = question.options.length;
-    detail = `${n} ${n === 1 ? "item" : "items"} to drag into order`;
-  } else if (question.question_type === "feedback") {
-    detail = "Collecting free-form responses — no scoring";
-  }
-
+  if(question.question_type==="map_pin") return <div className="relative isolate overflow-hidden rounded-2xl"><MapPicker disabled height={260}/></div>;
+  if(question.question_type==="ordering") return <div className="sig-sort max-w-3xl mx-auto">{seededShuffle(question.options,question.id+"-ord").map((label,i)=><div key={i}><b className="text-volt mr-4">{i+1}</b>{label}</div>)}</div>;
+  if(question.question_type==="number")return <div className="sig-number max-w-3xl mx-auto"><strong>?</strong><div className="sig-track"/><div className="flex justify-between"><span>{question.number_min??0}</span>Pick a number<span>{question.number_max??100}</span></div></div>;
+  const detail = def.playerHint;
   return (
     <div
-      className="sm:col-span-2 p-6 border text-center"
+      className="rounded-2xl p-6 border text-center"
       style={{
         borderColor: `color-mix(in oklab, ${accent} 40%, transparent)`,
         background: `color-mix(in oklab, ${accent} 5%, transparent)`,
@@ -1683,6 +1683,7 @@ function RoundResultsView({
   totalRounds,
   participants,
   prevRanks,
+  boardOpen,setBoardOpen,
   busy,
   onNext,
   isLast,
@@ -1694,6 +1695,7 @@ function RoundResultsView({
   totalRounds: number;
   participants: (Participant & {rank:number})[];
   prevRanks: Map<string, number>;
+  boardOpen:boolean;setBoardOpen:(v:boolean)=>void;
   busy: boolean;
   onNext: () => void;
   isLast: boolean;
@@ -1722,36 +1724,35 @@ function RoundResultsView({
       <h3 className="font-display text-2xl uppercase leading-tight">{question.text}</h3>
 
       {isFeedback ? (
-        <FeedbackReveal questionId={question.id} />
+        <HostedResponses questionId={question.id} />
       ) : isOrdering ? (
         <OrderingReveal question={question} />
       ) : isMap || isNum || isType ? (
         <div className="border-2 border-volt bg-volt/5 p-6 text-center space-y-2">
-          <p className="font-mono text-[10px] uppercase text-foreground/60">Correct answer</p>
+          <p className="font-mono text-[10px] uppercase text-foreground/60">{isType?"Player answers":"Correct answer"}</p>
           {isMap ? (
+            <>
+            {question.correct_lat!=null && question.correct_lng!=null && !question.geo_region_label && (
+              <div className="relative isolate overflow-hidden rounded-2xl">
+                <MapPicker disabled height={260} correct={{lat:Number(question.correct_lat),lng:Number(question.correct_lng)}} center={[Number(question.correct_lat),Number(question.correct_lng)]} zoom={4}/>
+              </div>
+            )}
             <p className="font-display text-3xl italic text-volt">
               <MobileIcon symbol="🗺️" />{" "}
               {question.geo_region_label ??
                 (question.correct_lat != null
                   ? `${Number(question.correct_lat).toFixed(3)}, ${Number(question.correct_lng).toFixed(3)}`
                   : "—")}
-            </p>
+            </p></>
           ) : isNum ? (
-            <p className="font-display text-4xl italic text-volt">
-              <MobileIcon symbol="🎯" />{" "}
-              {question.correct_number != null
-                ? Number(question.correct_number).toLocaleString()
-                : "—"}
-            </p>
+            question.correct_number!=null?<NumberReveal min={question.number_min??0} max={question.number_max??100} correct={Number(question.correct_number)} options={question.options}/>:null
           ) : (
-            <TextAnswerReveal
+            <HostedResponses
               questionId={question.id}
-              acceptedAnswers={question.accepted_answers ?? []}
+              answer={question.accepted_answers?.[0]}
             />
           )}
-          <p className="font-mono text-xs text-foreground/60">
-            {totalVotes} of {totalVotes} players submitted
-          </p>
+
         </div>
       ) : (
         <div className="space-y-2">
@@ -1788,7 +1789,7 @@ function RoundResultsView({
         </div>
       )}
 
-      <LiveBoard participants={participants} prevRanks={prevRanks} busy={busy} onNext={onNext} isLast={isLast} />
+      {!isFeedback && <LiveBoard open={boardOpen} onOpenChange={setBoardOpen} participants={participants} prevRanks={prevRanks} busy={busy} onNext={onNext} isLast={isLast} />}
     </div>
   );
 }
@@ -1878,230 +1879,29 @@ function FinalReview({ questions, orderedIds }: { questions: Question[]; ordered
   );
 }
 
-function normalizeText(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[\p{P}\p{S}]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function TextAnswerReveal({
-  questionId,
-  acceptedAnswers,
-}: {
-  questionId: string;
-  acceptedAnswers: string[];
-}) {
-  const { sessionId } = Route.useParams();
-  const [groups, setGroups] = useState<
-    Array<{ key: string; label: string; count: number; correct: boolean }>
-  >([]);
-  const [phase, setPhase] = useState<"loading" | "list" | "reveal">("loading");
-  const [loaded, setLoaded] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const { data } = await supabase
-        .from("answers")
-        .select("text_submission")
-        .eq("session_id", sessionId)
-        .eq("question_id", questionId);
-      if (cancelled) return;
-      const map = new Map<string, { label: string; count: number }>();
-      const accepted = new Set(acceptedAnswers.map((a) => normalizeText(a)));
-      const rows = (data ?? []).filter((r) => (r.text_submission ?? "").trim().length > 0);
-      for (const r of rows) {
-        const raw = (r.text_submission ?? "").trim();
-        const key = raw.toLowerCase();
-        const existing = map.get(key);
-        if (existing) existing.count += 1;
-        else map.set(key, { label: raw, count: 1 });
-      }
-      const list = Array.from(map.entries()).map(([key, v]) => ({
-        key,
-        label: v.label,
-        count: v.count,
-        correct: accepted.has(normalizeText(v.label)),
-      }));
-      // Ensure the official correct answer appears even if nobody guessed it
-      const official = acceptedAnswers[0];
-      if (official && !list.some((g) => g.correct)) {
-        list.push({ key: `__official_${official}`, label: official, count: 0, correct: true });
-      }
-      list.sort((a, b) => b.count - a.count);
-      setGroups(list);
-      setLoaded(true);
-      setPhase("list");
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [sessionId, questionId, acceptedAnswers]);
-
-  useEffect(() => {
-    if (!loaded) return;
-    const t = setTimeout(() => setPhase("reveal"), 1000);
-    return () => clearTimeout(t);
-  }, [loaded]);
-
-  const total = groups.reduce((s, g) => s + g.count, 0);
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="font-mono text-[10px] uppercase text-foreground/60">
-          Player answers · {total} submitted
-        </p>
-        <p className="font-mono text-[10px] uppercase text-volt">
-          <MobileIcon symbol="⌨️" /> Correct: {acceptedAnswers[0] ?? "—"}
-        </p>
-      </div>
-
-      {phase === "loading" && (
-        <p className="font-mono text-xs text-foreground/50 p-4">Loading answers…</p>
-      )}
-
-      {phase !== "loading" && groups.length === 0 && (
-        <div className="border-2 border-volt bg-volt/5 rounded-xl p-6 text-center">
-          <p className="font-display text-3xl italic text-volt"><MobileIcon symbol="⌨️" /> {acceptedAnswers[0] ?? "—"}</p>
-          <p className="font-mono text-[10px] uppercase text-foreground/60 mt-2">No submissions</p>
-        </div>
-      )}
-
-      {phase !== "loading" && groups.length > 0 && (
-        <div className="relative">
-          <div className={`grid gap-3 ${phase === "reveal" ? "sm:grid-cols-1" : "sm:grid-cols-2"}`}>
-            {groups.map((g, i) => {
-              const isCorrect = g.correct;
-              const shouldFall = phase === "reveal" && !isCorrect;
-              const rotate = ((i * 37) % 17) - 8; // deterministic -8..+8
-              const delay = i * 65; // ms
-              return (
-                <div
-                  key={g.key}
-                  className={`rounded-xl border-2 px-5 py-4 flex items-center justify-between gap-4 will-change-transform transition-all duration-300 ${
-                    isCorrect
-                      ? phase === "reveal"
-                        ? "border-volt bg-volt/10 scale-105 shadow-[0_0_30px_rgba(204,255,0,0.35)]"
-                        : "border-border bg-background/60"
-                      : "border-border bg-background/60"
-                  } ${phase === "reveal" && isCorrect ? "mx-auto max-w-md w-full" : ""}`}
-                  style={
-                    shouldFall
-                      ? {
-                          animation: `answer-fall 700ms cubic-bezier(0.55, 0.055, 0.675, 0.19) ${delay}ms forwards`,
-                          transform: `rotate(${rotate}deg)`,
-                        }
-                      : undefined
-                  }
-                >
-                  <span className="font-bold text-lg md:text-xl truncate flex items-center gap-2">
-                    {phase === "reveal" && isCorrect && <span className="text-volt">✓</span>}
-                    {g.label}
-                  </span>
-                  <span
-                    className={`font-display text-2xl italic shrink-0 ${
-                      phase === "reveal" && isCorrect ? "text-volt" : "text-foreground/80"
-                    }`}
-                  >
-                    {g.count}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          {phase === "reveal" && groups.some((g) => g.correct) && (
-            <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              <Confetti />
-            </div>
-          )}
-          <style>{`
-            @keyframes answer-fall {
-              0% { transform: translateY(0) rotate(0deg); opacity: 1; }
-              20% { opacity: 1; }
-              100% { transform: translateY(600px) rotate(45deg); opacity: 0; }
-            }
-          `}</style>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function FeedbackReveal({ questionId }: { questionId: string }) {
-  const { sessionId } = Route.useParams();
-  const [groups, setGroups] = useState<Array<{ key: string; label: string; count: number }>>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const { data } = await supabase
-        .from("answers")
-        .select("text_submission")
-        .eq("session_id", sessionId)
-        .eq("question_id", questionId);
-      if (cancelled) return;
-      const map = new Map<string, { label: string; count: number }>();
-      const rows = (data ?? []).filter((r) => (r.text_submission ?? "").trim().length > 0);
-      for (const r of rows) {
-        const raw = (r.text_submission ?? "").trim();
-        const key = normalizeText(raw);
-        const existing = map.get(key);
-        if (existing) existing.count += 1;
-        else map.set(key, { label: raw, count: 1 });
-      }
-      const list = Array.from(map.entries())
-        .map(([key, v]) => ({ key, label: v.label, count: v.count }))
-        .sort((a, b) => b.count - a.count);
-      setGroups(list);
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [sessionId, questionId]);
-
-  const total = groups.reduce((s, g) => s + g.count, 0);
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="font-mono text-[10px] uppercase text-foreground/60">
-          <MobileIcon symbol="💬" /> Open feedback · {total} {total === 1 ? "response" : "responses"}
-        </p>
-        <p className="font-mono text-[10px] uppercase text-cyan-jolt">No scoring</p>
-      </div>
-
-      {loading && <p className="font-mono text-xs text-foreground/50 p-4">Loading responses…</p>}
-
-      {!loading && groups.length === 0 && (
-        <div className="border-2 border-dashed border-border rounded-xl p-6 text-center">
-          <p className="font-mono text-xs uppercase text-foreground/50">No responses submitted</p>
-        </div>
-      )}
-
-      {!loading && groups.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2 max-h-[420px] overflow-auto pr-1">
-          {groups.map((g) => (
-            <div
-              key={g.key}
-              className="rounded-xl border-2 border-border bg-background/60 px-5 py-4 flex items-center justify-between gap-4"
-            >
-              <span className="font-medium text-base md:text-lg text-left break-words min-w-0">
-                {g.label}
-              </span>
-              <span className="font-display text-2xl italic shrink-0 text-cyan-jolt">
-                ×{g.count}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+function HostedResponses({questionId,answer}:{questionId:string;answer?:string}) {
+  const {sessionId}=Route.useParams();
+  const [groups,setGroups]=useState<Reply[] | null>(null);
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>{
+    let cancelled=false;
+    async function load(){
+      const {data,error}=await supabase.from("answers").select("text_submission,is_correct")
+        .eq("session_id",sessionId).eq("question_id",questionId);
+      if(cancelled)return;
+      if(error){setFailed(true);return}
+      setGroups(groupResponses(data??[]));
+    }
+    void load();
+    return ()=>{cancelled=true};
+  },[sessionId,questionId]);
+  if(failed)return <p>Responses unavailable. Use Replay reveal to retry.</p>;
+  if(!groups)return <p>Loading responses…</p>;
+  const total=groups.reduce((sum,g)=>sum+g.count,0);
+  return <div className="space-y-3 text-center">
+    <p>{total} {total===1?"response":"responses"}{!answer && " · No scoring"}</p>
+    <ResponseWall groups={groups} answer={answer}/>
+  </div>
 }
 
 function OrderingReveal({ question }: { question: Question }) {
@@ -2147,7 +1947,7 @@ function OrderingReveal({ question }: { question: Question }) {
         <p className="font-mono text-[10px] uppercase text-foreground/60 text-center">
           <MobileIcon symbol="🔀" /> Correct order (top → bottom)
         </p>
-        <div className="grid gap-1.5">
+        <SortReveal>
           {question.options.map((label, i) => {
             const pct = rows.length ? Math.round((positionCorrect[i] / rows.length) * 100) : 0;
             return (
@@ -2163,7 +1963,7 @@ function OrderingReveal({ question }: { question: Question }) {
               </div>
             );
           })}
-        </div>
+        </SortReveal>
       </div>
       <div className="grid grid-cols-3 gap-2">
         <div className="border border-border p-3 text-center">
