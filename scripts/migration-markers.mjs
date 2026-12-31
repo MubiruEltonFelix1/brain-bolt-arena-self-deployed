@@ -1128,5 +1128,12 @@ export function createMarkers({ q, yes }) {
       guard: () => false,
       guardNote: "Review and apply this migration explicitly.",
     },
+    {
+      file: "20261231230000_event_operations.sql",
+      marker: "live event operations",
+      applied: () => yes("SELECT to_regprocedure('public.event_monitor()') is not null"),
+      guard: () => false,
+      guardNote: "Review and apply this migration explicitly.",
+    },
   ].sort((a, b) => a.file.localeCompare(b.file));
 }
