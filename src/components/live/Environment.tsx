@@ -1,3 +1,4 @@
+import {useDeviceMode} from "./DeviceMode"
 import { useState, useEffect } from "react";
 import { Palette } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -35,15 +36,17 @@ function scene(id: string, x: Config, previewPhoto?: string) {
 // Body scope includes the leaderboard and expanded QR rendered through portals.
 export function Environment({ id, value }: { id: string; value: unknown }) {
   const x = read(value);
+  const {data}=useDeviceMode();
   useEffect(() => {
     const style = scene(id, x);
+    if(data)Object.assign(style,{"--scene-bg":"linear-gradient(145deg,#100b2d,#071428)"});
     document.body.dataset.scene = x.theme;
     for (const [key, v] of Object.entries(style)) document.body.style.setProperty(key, String(v));
     return () => {
       delete document.body.dataset.scene;
       for (const key of Object.keys(style)) document.body.style.removeProperty(key);
     };
-  }, [id, value]);
+  }, [id, value,data]);
   return null;
 }
 export function EventMark({ id, value }: { id: string; value: unknown }) {

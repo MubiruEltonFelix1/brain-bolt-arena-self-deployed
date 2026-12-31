@@ -28,8 +28,8 @@ export async function syncServerClock(force = false): Promise<number> {
       if (rtt < bestRttMs || stale || lastSyncAtMs === 0) {
         bestRttMs = rtt;
         serverSkewMs = serverNow - (t0 + Math.round(rtt / 2));
+        lastSyncAtMs = Date.now();
       }
-      lastSyncAtMs = Date.now();
     }
     return serverSkewMs;
   } catch {

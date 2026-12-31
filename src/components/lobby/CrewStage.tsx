@@ -1,10 +1,13 @@
+import {useDeviceMode} from "../live/DeviceMode"
 import "./CrewStage.css";
 import { recordIssue } from "@/lib/runtime-health";
 import { useEffect, useRef } from "react";
 
 export function CrewStage() {
+  const {lite}=useDeviceMode();
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
+    if(lite)return;
     const canvas = ref.current!;
     let gone = false,
       dispose: (() => void) | undefined;
@@ -23,7 +26,8 @@ export function CrewStage() {
       gone = true;
       dispose?.();
     };
-  }, []);
+  }, [lite]);
+  if(lite)return null;
   return (
     <canvas
       ref={ref}
