@@ -1,14 +1,10 @@
+import { recordIssue } from "@/lib/runtime-health";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { emitJoinEvent } from "@/lib/join-telemetry";
 
-export type LiveStatus =
-  | "connecting"
-  | "connected"
-  | "reconnecting"
-  | "offline"
-  | "error";
+export type LiveStatus = "connecting" | "connected" | "reconnecting" | "offline" | "error";
 
 type Options = {
   /** Only subscribe once prerequisites (identity, ids) are ready. */
@@ -95,8 +91,9 @@ export function useLiveChannel({ enabled, name, setup, onResync, private: isPriv
     const teardown = () => {
       clearTimer();
       if (channelRef.current) {
-        supabase.removeChannel(channelRef.current);
+        const previous = channelRef.current;
         channelRef.current = null;
+        void supabase.removeChannel(previous);
       }
     };
 
@@ -117,6 +114,26 @@ export function useLiveChannel({ enabled, name, setup, onResync, private: isPriv
       }, delay);
     };
 
+    let syncing = false,
+      queued = false,
+      disposed = false;
+    async function refresh() {
+      if (syncing) {
+        queued = true;
+        return;
+      }
+      syncing = true;
+      try {
+        do {
+          queued = false;
+          await resyncRef.current();
+        } while (!disposed && queued && navigator.onLine);
+      } catch {
+        recordIssue("resync");
+      } finally {
+        syncing = false;
+      }
+    }
     const connect = () => {
       if (!mountedRef.current) return;
       teardown();
@@ -137,7 +154,11 @@ export function useLiveChannel({ enabled, name, setup, onResync, private: isPriv
       // resolved; cleared by clearTimer() on success, failure or teardown.
       healthTimerRef.current = setTimeout(() => {
         healthTimerRef.current = null;
-        if (mountedRef.current) setStalled(true);
+        if (mountedRef.current) {
+          setStalled(true);
+          recordIssue("channel");
+          scheduleReconnect();
+        }
       }, JOIN_HEALTH_MS);
       emitJoinEvent({
         event: isReconnect ? "reconnect_attempt" : "join_attempt",
@@ -145,13 +166,11 @@ export function useLiveChannel({ enabled, name, setup, onResync, private: isPriv
         attempt: attemptRef.current,
       });
       const ch = setupRef.current(
-        isPrivate
-          ? supabase.channel(name, { config: { private: true } })
-          : supabase.channel(name),
+        isPrivate ? supabase.channel(name, { config: { private: true } }) : supabase.channel(name),
       );
       channelRef.current = ch;
       ch.subscribe((s) => {
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || channelRef.current !== ch) return;
         if (s === "SUBSCRIBED") {
           const wasDown = everConnectedRef.current;
           // Captured before the reset below: a reconnect_success must report the
@@ -171,7 +190,7 @@ export function useLiveChannel({ enabled, name, setup, onResync, private: isPriv
             attempt,
             connectMs,
           });
-          void resyncRef.current();
+          void refresh();
           if (wasDown) {
             setRecovered(true);
             setTimeout(() => mountedRef.current && setRecovered(false), 2500);
@@ -202,25 +221,32 @@ export function useLiveChannel({ enabled, name, setup, onResync, private: isPriv
     // reading "Reconnecting to game…" for a client that just told us it is
     // offline, which is the one message the player most needs to be accurate.
     const onOffline = () => {
+      teardown();
       setStalled(false);
       setStatus("offline");
     };
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
       if (channelRef.current?.state === "joined") {
-        void resyncRef.current();
+        void refresh();
       } else {
         attemptRef.current = 0;
         connect();
       }
     };
 
+    const restore = (e: PageTransitionEvent) => {
+      if (e.persisted) onOnline();
+    };
+    window.addEventListener("pageshow", restore);
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
     document.addEventListener("visibilitychange", onVisible);
 
     return () => {
+      disposed = true;
       mountedRef.current = false;
+      window.removeEventListener("pageshow", restore);
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
       document.removeEventListener("visibilitychange", onVisible);

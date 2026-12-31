@@ -1,3 +1,4 @@
+import {DeviceMode,useDeviceMode} from "./DeviceMode"
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,14 +8,15 @@ import { toast } from "sonner";
 import "./Show.css";
 
 export function Mixer({ lobby = false, enabled = true,autoMusic=false }: { lobby?: boolean; enabled?: boolean;autoMusic?:boolean }) {
+  const {data}=useDeviceMode();
   const music = useRef<HTMLAudioElement>(null);
   useEffect(()=>{
     const el=music.current
-    if(!el||!autoMusic||!enabled)return
+    if(!el||!autoMusic||!enabled||data)return
     el.volume=.35
     void el.play().catch(()=>toast.info("Select Music → Play music to enable lobby audio."))
     return ()=>el.pause()
-  },[autoMusic,enabled])
+  },[autoMusic,enabled,data])
   const [playing, setPlaying] = useState(false);
   const [level, setLevel] = useState(0.35);
   const [fx, setFx] = useState(effectVolume);
@@ -25,6 +27,7 @@ export function Mixer({ lobby = false, enabled = true,autoMusic=false }: { lobby
     <details className="show-mix">
       <summary aria-label="Sound levels">{lobby ? "Music" : "FX"}</summary>
       <div>
+        <DeviceMode/>
         {lobby && (
           <>
             <audio

@@ -32,7 +32,8 @@ import { toast } from "sonner";
 import { toastError } from "@/lib/errors";
 import { QuestionIntro } from "@/components/QuestionIntro";
 import { getQuestionIntroTiming } from "@/lib/question-intro-timing";
-import { getServerAdjustedNow, syncServerClock } from "@/lib/server-clock";
+import {useRoundClock} from "@/components/live/DeviceMode"
+import { getServerAdjustedNow } from "@/lib/server-clock";
 import { ShareCardPreview, shareShareCard, downloadShareCard, type ShareResultData } from "@/components/ShareResultCard";
 import { BrandBanner } from "@/components/BrandBanner";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -241,7 +242,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const [me, setMe] = useState<Participant | null>(null);
   useEffect(()=>{if(session?.status==="ended"&&me?.id)completedGames(session.id)},[session?.status,session?.id,me?.id]);
   const [participants, setParticipants] = useState<Participant[]>([]);
-  const [now, setNow] = useState(() => getServerAdjustedNow());
+  const now=useRoundClock(session);
   const [receipt,setReceipt]=useState<{id:string;pick:string;ms:number}|null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [myAnswers, setMyAnswers] = useState<MyAnswer[]>([]);
@@ -316,37 +317,28 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const [prevRanks, setPrevRanks] = useState<Map<string, number>>(new Map());
   const prevRankIndexRef = useRef<number>(-1);
 
-  useEffect(() => {
-    syncServerClock(true);
-    const tick = setInterval(() => setNow(getServerAdjustedNow()), 200);
-    const resync = setInterval(() => { syncServerClock(); }, 30_000);
-    const onVis = () => { if (document.visibilityState === "visible") syncServerClock(true); };
-    document.addEventListener("visibilitychange", onVis);
-    return () => { clearInterval(tick); clearInterval(resync); document.removeEventListener("visibilitychange", onVis); };
-  }, []);
-
-  // Re-sync clock immediately when a new intro window begins so both host and
-  // player converge on the same server timeline before rendering the reveal.
-  useEffect(() => {
-    if (!session?.current_question_started_at) return;
-    syncServerClock(true).then(() => setNow(getServerAdjustedNow()));
-  }, [session?.current_question_started_at]);
-
-
+  const readVersion=useRef(0)
+  const roomVersion=useRef(0)
   // Authoritative state read. Used for the initial load, after every realtime
   // (re)connect and when the tab returns to the foreground. It never replays
   // missed events — it rebuilds from the current server state.
   const loadState = useCallback(async () => {
     if (!identity) return;
+    const read=++readVersion.current
+    const revision=roomVersion.current
     const { data: s, error: sErr } = await supabase
       .from("sessions")
       .select("id,code,status,show_crowd,live_environment,live_controls,current_question_index,current_question_started_at,current_question_revealed,team_mode,game_mode,question_order,quiz_id,league_id,paused_at,time_added_ms,quiz:quizzes(time_per_question,title),branding:branding_profiles(id,owner_principal_id,organization_name,logo_url,primary_color,secondary_color)")
       .eq("id", sessionId)
       .maybeSingle<Session>();
+    if(read!==readVersion.current)return
     if (sErr) { setLoadFailed(true); return; }
     if (!s) { setLoadFailed(true); return; }
     setLoadFailed(false);
-    setSession(s);
+    // A live UPDATE may have arrived after this snapshot began.
+    setSession(prev=>revision!==roomVersion.current&&prev?.id===sessionId
+      ? {...(s),...prev,quiz:s.quiz as Session["quiz"]}
+      : s);
 
     const { data: qs } = await supabase.rpc("get_session_questions", { p_session_id: sessionId });
     const mappedQs: Question[] = ((qs as Array<Record<string, unknown>> | null) ?? []).map((r) => ({
@@ -380,7 +372,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     const { data: ans } = await supabase
       .from("answers").select("question_id,selected_index,is_correct,points,response_ms")
       .eq("session_id", sessionId).eq("participant_id", identity.id);
-    if (ans) setMyAnswers(ans as MyAnswer[]);
+    if (ans && read===readVersion.current) setMyAnswers(prev=>[...prev.filter(a=>!ans.some(row=>row.question_id===a.question_id)),...ans as MyAnswer[]]);
 
     if (s.status === "ended") {
       const { data: key } = await supabase.rpc("get_session_answer_key", { p_session_id: sessionId });
@@ -445,7 +437,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     setup: (ch) =>
       ch
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
-          (payload) => setSession((prev) => ({ ...(prev as Session), ...(payload.new as Partial<Session>) } as Session))
+          (payload) => {roomVersion.current++;setSession((prev) => ({ ...(prev as Session), ...(payload.new as Partial<Session>) } as Session))}
         )
         .on("broadcast", { event: "game:join" }, onLobbyJoin)
         .on("broadcast", { event: "lobby:appearance" }, onLobbyJoin)
@@ -772,6 +764,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       .from("answers").select("question_id,selected_index,is_correct,points,response_ms")
       .eq("session_id", sessionId).eq("participant_id", identity!.id);
     const rows = (data as MyAnswer[] | null) ?? [];
+    if(answeredQuestionId.current!==questionId)return;
     if (rows.length) setMyAnswers(rows);
     if (rows.some((a) => a.question_id === questionId)) {
       toast.success("Answer locked in");
@@ -799,6 +792,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       p_selected_index: originalIndex,
       p_response_ms: Math.round(elapsed),
     });
+    if(answeredQuestionId.current!==currentQuestion.id)return;
     const row = Array.isArray(data) ? data[0] : data;
     if (error || !row?.accepted) {
       await handleSubmitFailure(currentQuestion.id, error);
@@ -832,9 +826,11 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       p_confidence_level: confidenceLevel,
       p_response_ms: Math.round(elapsed),
     });
+    if(answeredQuestionId.current!==currentQuestion.id)return;
     const row = Array.isArray(data) ? data[0] : data;
     if (error || !row?.accepted) {
       await handleSubmitFailure(currentQuestion.id, error);
+      if (answeredQuestionId.current!==null)return;
       if (isFeedback) {
         setPendingConfidenceAnswer(null);
         setConfidenceStage("answer");
@@ -879,6 +875,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       p_participant_id: identity!.id, p_secret_token: identity!.secretToken,
       p_question_id: currentQuestion.id, p_lat: lat, p_lng: lng, p_response_ms: Math.round(elapsed),
     });
+    if(answeredQuestionId.current!==currentQuestion.id)return;
     const row = Array.isArray(data) ? data[0] : data;
     if (error || !row?.accepted) {
       await handleSubmitFailure(currentQuestion.id, error); return;
@@ -898,6 +895,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       p_participant_id: identity!.id, p_secret_token: identity!.secretToken,
       p_question_id: currentQuestion.id, p_value: value, p_response_ms: Math.round(elapsed),
     });
+    if(answeredQuestionId.current!==currentQuestion.id)return;
     const row = Array.isArray(data) ? data[0] : data;
     if (error || !row?.accepted) {
       await handleSubmitFailure(currentQuestion.id, error); return;
@@ -917,6 +915,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       p_participant_id: identity!.id, p_secret_token: identity!.secretToken,
       p_question_id: currentQuestion.id, p_text: text, p_response_ms: Math.round(elapsed),
     });
+    if(answeredQuestionId.current!==currentQuestion.id)return;
     const row = Array.isArray(data) ? data[0] : data;
     if (error || !row?.accepted) {
       await handleSubmitFailure(currentQuestion.id, error); return;
@@ -936,6 +935,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       p_participant_id: identity!.id, p_secret_token: identity!.secretToken,
       p_question_id: currentQuestion.id, p_order: order, p_response_ms: Math.round(elapsed),
     });
+    if(answeredQuestionId.current!==currentQuestion.id)return;
     const row = Array.isArray(data) ? data[0] : data;
     if (error || !row?.accepted) {
       await handleSubmitFailure(currentQuestion.id, error); return;

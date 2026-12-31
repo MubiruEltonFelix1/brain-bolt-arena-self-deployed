@@ -1,3 +1,4 @@
+import {autoOnStart,nextPresentation,shouldReveal} from "@/lib/live-progression"
 import {PairButton,usePair} from "@/components/live/RemotePair"
 import {settings,boardDue} from "@/components/hosting/model"
 import {setRoomEffects} from "@/lib/sound"
@@ -31,7 +32,8 @@ import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { QuestionIntro } from "@/components/QuestionIntro";
 import { SectionHeader } from "@/components/SectionHeader";
 import { getQuestionIntroTiming } from "@/lib/question-intro-timing";
-import { getServerAdjustedNow, syncServerClock } from "@/lib/server-clock";
+import {useRoundClock} from "@/components/live/DeviceMode"
+import { getServerAdjustedNow } from "@/lib/server-clock";
 import { BrandBanner } from "@/components/BrandBanner";
 import type { BrandingProfile } from "@/lib/branding";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -192,7 +194,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     Array<{ selected_index: number; vote_count: number }>
   >([]);
   const [prevRanks, setPrevRanks] = useState<Map<string, number>>(new Map());
-  const [now, setNow] = useState(() => getServerAdjustedNow());
+  const now=useRoundClock(session);
   const [qrExpanded, setQrExpanded] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   // Presentation mode: fills a projector/TV screen with the board. Purely a
@@ -278,38 +280,19 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     }
   }
 
-  useEffect(() => {
-    syncServerClock(true);
-    const tick = setInterval(() => setNow(getServerAdjustedNow()), 200);
-    const resync = setInterval(() => {
-      syncServerClock();
-    }, 30_000);
-    const onVis = () => {
-      if (document.visibilityState === "visible") syncServerClock(true);
-    };
-    document.addEventListener("visibilitychange", onVis);
-    return () => {
-      clearInterval(tick);
-      clearInterval(resync);
-      document.removeEventListener("visibilitychange", onVis);
-    };
-  }, []);
-
-  // Re-sync clock immediately when a new intro window begins so both host and
-  // player converge on the same server timeline before rendering the reveal.
-  useEffect(() => {
-    if (!session?.current_question_started_at) return;
-    syncServerClock(true).then(() => setNow(getServerAdjustedNow()));
-  }, [session?.current_question_started_at]);
-
+  const readVersion=useRef(0)
+  const roomVersion=useRef(0)
   // Authoritative read: initial load, every realtime (re)connect and on
   // foreground return. The competition itself keeps running server-side.
   const load = useCallback(async () => {
+    const read=++readVersion.current
+    const revision=roomVersion.current
     const { data: s, error: sErr } = await supabase
       .from("sessions")
       .select("*, quiz:quizzes(title,time_per_question)")
       .eq("id", sessionId)
       .maybeSingle();
+    if(read!==readVersion.current)return
     if (sErr) {
       setLoadFailed(true);
       return;
@@ -319,7 +302,10 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       return;
     }
     setLoadFailed(false);
-    setSession(s as unknown as Session);
+    // A live UPDATE may have arrived after this snapshot began.
+    setSession(prev=>revision!==roomVersion.current&&prev?.id===sessionId
+      ? {...(s as unknown as Session),...prev,quiz:s.quiz as Session["quiz"]}
+      : s as unknown as Session);
     const bpId = (s as { branding_profile_id?: string | null }).branding_profile_id;
     if (bpId) {
       const { data: b } = await supabase
@@ -360,7 +346,10 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         .select("question_id,participant_id,is_correct")
         .eq("session_id", sessionId)
         .eq("question_id", qid);
-      if (as) setAnswersForRound(as as Answer[]);
+      if (as && read===readVersion.current && revision===roomVersion.current) {
+        const seen=new Set(as.map(row=>row.participant_id));
+        setAnswersForRound(prev=>[...prev.filter(a=>a.question_id===qid&&!seen.has(a.participant_id)),...as as Answer[]]);
+      }
     }
   }, [sessionId]);
 
@@ -442,6 +431,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           "postgres_changes",
           { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
           (payload) => {
+            roomVersion.current++;
             setSession(
               (prev) => ({ ...(prev as Session), ...(payload.new as Partial<Session>) }) as Session,
             );
@@ -572,6 +562,12 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     }
   },[mode]);
   const [auto,setAuto]=useState(false);
+  useEffect(()=>{
+    if(connStatus!=="connected")setAuto(false)
+    const stop=()=>{if(document.hidden)setAuto(false)}
+    document.addEventListener("visibilitychange",stop)
+    return ()=>document.removeEventListener("visibilitychange",stop)
+  },[connStatus]);
   const [quiet,setQuiet]=useState<string[]>([]);
   const controls=settings(session?.live_controls)
   const due=boardDue(controls.board,currentIndex,currentIndex+1>=totalRounds)
@@ -579,7 +575,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     if(!session?.id)return
     const remote=location.hash==="#presenter"||location.hash.startsWith("#remote=")
     setMode(remote?"presenter":controls.view)
-    setAuto(!remote&&controls.auto)
+    setAuto(false)
     setRoomEffects(controls.effects)
     return ()=>setRoomEffects(true)
   },[session?.id]);
@@ -597,7 +593,8 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   useEffect(()=>{
     if((pair.paired&&!pair.phone)||!auto||!activeShow||!revealed||controlPending||session?.paused_at||connStatus!=="connected"||confirmEndEarly)return;
     const timer=setTimeout(()=>{
-      if(due&&!boardOpen&&currentQuestion?.question_type!=="feedback")setBoardOpen(true);
+      if(document.hidden){setAuto(false);return}
+      if(nextPresentation(due,boardOpen,currentQuestion?.question_type)==="board")setBoardOpen(true);
       else void nextRound()
     },8000);
     return ()=>clearTimeout(timer)
@@ -607,7 +604,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   useEffect(() => {
     if (session?.status === "active") window.scrollTo(0,0);
   }, [session?.status, currentQuestion?.id, revealed]);
-  const showBoard = due && revealed && currentQuestion?.question_type !== "feedback";
+  const showBoard = revealed && nextPresentation(due,boardOpen,currentQuestion?.question_type)==="board";
   function presentOrNext(){
     if(showBoard)setBoardOpen(true);
     else void nextRound();
@@ -711,6 +708,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       // delivered via the same Realtime event.
       const { error } = await supabase.rpc("advance_question", { p_session_id: sessionId });
       if (error) toastError(error, { context: "startGame (advance_question)" });
+      else if (autoOnStart(session?.live_controls,pair.paired)) setAuto(true);
     });
   }
 
@@ -745,14 +743,10 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         return;
       }
       lastRevealKey.current = key;
-      // Fetch stats
-      if (currentQuestion) {
-        const { data } = await supabase.rpc("get_round_stats", {
-          p_session_id: sessionId,
-          p_question_id: currentQuestion.id,
-        });
-        setRoundStats((data as Array<{ selected_index: number; vote_count: number }> | null) ?? []);
-      }
+      // The write succeeded even if the realtime echo was lost.
+      setSession(prev=>prev?.id===sessionId && prev.current_question_started_at===session?.current_question_started_at && prev.current_question_index===currentIndex
+        ? {...prev,current_question_revealed:true}:prev);
+      // Fetch stats once, from the authoritative reveal event below.
     });
   }
 
@@ -840,23 +834,18 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         return;
       }
       lastEndEarlyKey.current = key;
-      if (currentQuestion) {
-        const { data } = await supabase.rpc("get_round_stats", {
-          p_session_id: sessionId,
-          p_question_id: currentQuestion.id,
-        });
-        setRoundStats((data as Array<{ selected_index: number; vote_count: number }> | null) ?? []);
-      }
+      // Fetch stats once, from the authoritative reveal event below.
     });
   }
 
   // Auto-reveal: when timer hits zero OR everyone answered (never while paused/intro)
   useEffect(() => {
     if (!session || session.status !== "active" || !currentQuestion || revealed) return;
-    if (isPaused || inIntro) return;
     const timedOut = startedAt > 0 && remaining <= 0;
-    const everyone = participants.length > 0 && answeredThisRound >= participants.length;
-    if (timedOut || everyone) {
+    if (shouldReveal({
+      online:connStatus!=="offline",paused:isPaused,reading:inIntro,revealed,
+      expired:timedOut,players:participants.length,answered:answeredThisRound
+    })) {
       const t = setTimeout(() => {
         revealRound();
       }, 250);
@@ -868,6 +857,8 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     currentQuestion?.id,
     revealed,
     remaining <= 0,
+    connStatus,
+    session?.current_question_started_at,
     answeredThisRound,
     participants.length,
     isPaused,
@@ -883,13 +874,16 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   // When round becomes revealed (e.g., by another tab/auto), pull stats
   useEffect(() => {
     if (!revealed || !currentQuestion) return;
+    let stale=false;
     (async () => {
       const { data } = await supabase.rpc("get_round_stats", {
         p_session_id: sessionId,
         p_question_id: currentQuestion.id,
       });
+      if(stale)return;
       setRoundStats((data as Array<{ selected_index: number; vote_count: number }> | null) ?? []);
     })();
+    return ()=>{stale=true}
   }, [revealed, currentQuestion?.id, sessionId]);
 
   useEffect(() => {
@@ -942,7 +936,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         if (qrExpanded && e.key.toLowerCase()==="q") setQrExpanded(false);
         return;
       }
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
@@ -1161,6 +1155,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           <div className="flex items-center gap-3"><LiveLogo/><GameStatusBadge status={session.status} paused={isPaused}/></div>
           <span className="truncate max-w-xs" title={stateCopy.detail}>{session.quiz?.title}</span>
           <div className="flex flex-wrap gap-2 text-sm">
+            {auto&&<button className="text-volt" onClick={()=>setAuto(false)}>Stop auto advance</button>}
             <button onClick={copyJoinLink}>{linkCopied?"Copied":"PIN "+session.code+" · Copy link"}</button>
             <select aria-label="Screen mode" className="bg-black/40 rounded-lg px-2" value={mode} onChange={e=>{overrideView(true);setMode(e.target.value);setAuto(false)}}>
               <option value="host">Host</option><option value="projector">Projector</option><option value="presenter">Remote</option>

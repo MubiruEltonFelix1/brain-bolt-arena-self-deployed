@@ -222,6 +222,7 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
           view: opts.view,
           reading: opts.reading,
           auto: opts.auto,
+          explicitAuto: opts.auto,
           board: opts.board,
           music: opts.music,
           ticks: opts.ticks,

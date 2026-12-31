@@ -1,3 +1,4 @@
+import {DeviceMode} from "../live/DeviceMode"
 import { MobileIcon } from "@/components/MobileIcon";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -68,6 +69,7 @@ export function PlayerLobby({
   return (
     <div className="space-y-5">
       <section className="d-player" aria-labelledby="player-lobby-heading">
+        <DeviceMode/>
         <h1 id="player-lobby-heading">You're in!</h1>
         <p className="font-bold break-words">{quizTitle}</p>
         {mine && (

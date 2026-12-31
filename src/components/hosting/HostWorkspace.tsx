@@ -1,4 +1,4 @@
-import {ScanLine} from "lucide-react"
+import { ScanLine } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -72,7 +72,7 @@ export function HostWorkspace(props: Props) {
     props.quizzes.find((q) => q.id === quiz) ??
     props.quizzes.find((q) => q.question_count) ??
     props.quizzes[0];
-  const saved = prefs.data ?? base;
+  const saved = { ...(prefs.data ?? base), auto: false };
   const editing = tab === 2;
   const config = (editing ? edit : draft) ?? saved;
   const launchLocked =
@@ -92,6 +92,7 @@ export function HostWorkspace(props: Props) {
     pick(s.quiz_id);
     setDraft({
       ...settings(s.live_controls ?? saved),
+      auto: false,
       teamMode: s.team_mode,
       gameMode: s.game_mode,
       brandingProfileId: s.branding_profile_id ?? "",
@@ -238,7 +239,10 @@ export function HostWorkspace(props: Props) {
             {t}
           </button>
         ))}
-        <Link to="/remote" className="inline-flex items-center gap-2 font-bold text-volt px-2 py-3"><ScanLine size={19}/>Scan remote QR</Link>
+        <Link to="/remote" className="inline-flex items-center gap-2 font-bold text-volt px-2 py-3">
+          <ScanLine size={19} />
+          Scan remote QR
+        </Link>
       </nav>
       {!run && <h1>{tabs[tab]}</h1>}
       {tab === 1 ? (
@@ -495,18 +499,20 @@ export function HostWorkspace(props: Props) {
                   ["effects", "Sound effects"],
                   ["ticks", "Countdown ticks"],
                   ["crowd", "Crowd reactions"],
-                  ["auto", "Auto advance · 8s per reveal / board"],
+                  ["auto", "Auto advance this game · 8s per reveal / board"],
                 ] as const
-              ).map(([key, label]) => (
-                <label key={key}>
-                  {label}
-                  <input
-                    type="checkbox"
-                    checked={config[key]}
-                    onChange={(e) => update({ [key]: e.target.checked })}
-                  />
-                </label>
-              ))}
+              ).map(([key, label]) =>
+                editing && key === "auto" ? null : (
+                  <label key={key}>
+                    {label}
+                    <input
+                      type="checkbox"
+                      checked={config[key]}
+                      onChange={(e) => update({ [key]: e.target.checked })}
+                    />
+                  </label>
+                ),
+              )}
               <footer>
                 <button
                   className="primary"
