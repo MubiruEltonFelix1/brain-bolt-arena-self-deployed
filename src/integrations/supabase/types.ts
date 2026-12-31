@@ -548,6 +548,7 @@ export type Database = {
       };
       participants: {
         Row: {
+          confidence_streak: number;
           avatar_id: string | null;
           id: string;
           joined_at: string;

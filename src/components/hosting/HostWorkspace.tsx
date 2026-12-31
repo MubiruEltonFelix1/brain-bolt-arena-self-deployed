@@ -1,3 +1,4 @@
+import {Readiness} from "@/components/live/EventOps";
 import { ScanLine } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -350,6 +351,7 @@ export function HostWorkspace(props: Props) {
                     </>
                   ))}
               </div>
+              {!editing&&current&&<Readiness key={current.id+banner} id={current.id} art={banner}/>}
               <section>
                 <h2>Environment</h2>
                 <div className="hub-tiles">

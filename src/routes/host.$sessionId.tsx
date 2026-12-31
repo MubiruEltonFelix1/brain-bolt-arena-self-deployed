@@ -1,3 +1,4 @@
+import {roster,useBatch,operations,EventActions,usePulse} from "@/components/live/EventOps";
 import {autoOnStart,nextPresentation,shouldReveal} from "@/lib/live-progression"
 import {PairButton,usePair} from "@/components/live/RemotePair"
 import {settings,boardDue} from "@/components/hosting/model"
@@ -100,6 +101,7 @@ export const Route = createFileRoute("/host/$sessionId")({
 });
 
 type Session = {
+  recovery_version?:number;round_reset?:number;
   host_id:string;
   live_controls?:unknown;
   live_environment?:unknown;
@@ -315,19 +317,16 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         .maybeSingle();
       setBranding((b as BrandingProfile | null) ?? null);
     }
-    const { data: qs } = await supabase
+    let { data: qs } = await supabase
       .from("questions")
       .select(
         "id,text,options,correct_index,position,time_limit_sec,point_value,question_type,image_url,double_points,is_playable,correct_lat,correct_lng,correct_number,number_min,number_max,max_distance_km,accepted_answers,reveal_stages,audio_url,geo_region_label",
       )
       .eq("quiz_id", s.quiz_id)
       .order("position");
+    if(!qs?.length && (s as unknown as Session).recovery_version)qs=(await operations<typeof qs>("event_deck",{room_id:sessionId})).data;
     if (qs) setQuestions(qs as Question[]);
-    const { data: ps } = await supabase
-      .from("participants")
-      .select("id,nickname,score,team_id,avatar_id,joined_at")
-      .eq("session_id", sessionId)
-      .order("score", { ascending: false }).order("joined_at");
+    const ps = await roster(sessionId);
     if (ps) setParticipants(ps as Participant[]);
     const { data: ts } = await supabase
       .from("teams")
@@ -341,11 +340,17 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     const idx = (s as unknown as Session).current_question_index ?? -1;
     const qid = idx >= 0 && idx < order.length ? order[idx] : null;
     if (qid) {
-      const { data: as } = await supabase
+      const getAnswers=(offset:number)=>supabase
         .from("answers")
         .select("question_id,participant_id,is_correct")
         .eq("session_id", sessionId)
-        .eq("question_id", qid);
+        .eq("question_id", qid).order("participant_id").range(offset,offset+499);
+      const {data:as}=await getAnswers(0)
+      while(as?.length&&as.length%500===0){
+        const next=await getAnswers(as.length)
+        if(!next.data?.length)break
+        as.push(...next.data)
+      }
       if (as && read===readVersion.current && revision===roomVersion.current) {
         const seen=new Set(as.map(row=>row.participant_id));
         setAnswersForRound(prev=>[...prev.filter(a=>a.question_id===qid&&!seen.has(a.participant_id)),...as as Answer[]]);
@@ -391,11 +396,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   // Realtime emits one row event per participant; coalesce bursts into a
   // single authoritative refetch instead of one round-trip per row.
   const refetchParticipants = useCallback(async () => {
-    const { data } = await supabase
-      .from("participants")
-      .select("id,nickname,score,team_id,avatar_id,joined_at")
-      .eq("session_id", sessionId)
-      .order("score", { ascending: false }).order("joined_at");
+    const data = await roster(sessionId);
     if (data) setParticipants(data as Participant[]);
   }, [sessionId]);
   const refetchTeams = useCallback(async () => {
@@ -421,6 +422,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   }, load);
 
   const cheers=useCheers();
+  const parseBatch=useBatch(session);
   const { status: connStatus, recovered: connRecovered, stalled: connStalled } = useLiveChannel({
     enabled: true,
     name: `session:${sessionId}`,
@@ -464,6 +466,15 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
                 : x
             ),
           );
+        })
+        .on("broadcast",{event:"game:batch"}, msg=>{
+          const batch=parseBatch(msg)
+          if(!batch)return
+          setParticipants(prev=>prev.map(batch.update))
+          setAnswersForRound(prev=>{
+            const seen=new Set(prev.filter(a=>a.question_id===batch.q).map(a=>a.participant_id))
+            return [...prev,...batch.answered.filter(r=>!seen.has(r[0])).map(r=>({participant_id:r[0],question_id:batch.q,is_correct:!!r[5]}))]
+          })
         })
         .on("broadcast", { event: "game:answer_row" }, (msg) => {
           const a = (msg?.payload ?? msg) as Answer;
@@ -584,6 +595,21 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     if(error||!data)toast.error("Couldn't update this round. Check your connection.");
   }
   function setBoardOpen(open:boolean){if(!open)setAuto(false);void command(open?"board":"results")}
+  usePulse(sessionId,pair.allowed&&(!pair.phone||!pair.paired)&&session?.recovery_version!=null,pair.paired,participants.length>=100,connStatus==="connected"&&!connStalled)
+  const recovery=session&&pair.allowed?<EventActions room={session} onDone={()=>{setAuto(false);void load()}}/>:null
+  const wasOwner=useRef<string|null>(null)
+  useEffect(()=>{
+    if(pair.allowed&&session)wasOwner.current=session.host_id
+    else if(wasOwner.current&&session&&wasOwner.current!==session.host_id)window.location.replace("/hosting")
+  },[pair.allowed,session?.host_id])
+  const prevRecovery=useRef<number|undefined>(undefined)
+  useEffect(()=>{
+    if(session?.recovery_version==null)return
+    if(prevRecovery.current!=null&&prevRecovery.current!==session.recovery_version){
+      setAuto(false);setAnswersForRound([]);setRoundStats([]);void load()
+    }
+    prevRecovery.current=session.recovery_version
+  },[session?.recovery_version,load])
   const activeShow=session?.status==="active";
   useEffect(()=>{
     if(mode==="presenter")return;
@@ -884,7 +910,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       setRoundStats((data as Array<{ selected_index: number; vote_count: number }> | null) ?? []);
     })();
     return ()=>{stale=true}
-  }, [revealed, currentQuestion?.id, sessionId]);
+  }, [revealed, currentQuestion?.id, sessionId,session?.recovery_version]);
 
   useEffect(() => {
     if (!session?.id || !currentQuestion || !session.current_question_started_at) return;
@@ -1093,7 +1119,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   return (
     <HostShell title="Host" gateSuspended={gameInProgress} immersive={inLobby || session.status==="active"}>
       <Environment id={sessionId} value={session.live_environment}/>
-      {inLobby ? <LiveLobby pairedDisplay={pair.paired&&!pair.phone&&!toolsVisible} music={controls.music&&!pair.phone} themes={<><PairButton pair={pair}/><ThemePicker id={sessionId} value={session.live_environment} onSave={live_environment=>setSession(old=>old?{...old,live_environment}:old)}/></>} eventMark={<EventMark id={sessionId} value={session.live_environment}/>}
+      {inLobby ? <LiveLobby pairedDisplay={pair.paired&&!pair.phone&&!toolsVisible} music={controls.music&&!pair.phone} themes={<>{recovery}<PairButton pair={pair}/><ThemePicker id={sessionId} value={session.live_environment} onSave={live_environment=>setSession(old=>old?{...old,live_environment}:old)}/></>} eventMark={<EventMark id={sessionId} value={session.live_environment}/>}
         code={session.code} title={session.quiz?.title ?? "Live quiz"} joinUrl={joinUrl}
         copied={linkCopied} copy={copyJoinLink} expanded={qrExpanded} expand={setQrExpanded}
         busy={controlPending} start={startGame} fullscreen={isFullscreen} toggleFullscreen={toggleFullscreen}
@@ -1160,7 +1186,7 @@ function HostScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
             <select aria-label="Screen mode" className="bg-black/40 rounded-lg px-2" value={mode} onChange={e=>{overrideView(true);setMode(e.target.value);setAuto(false)}}>
               <option value="host">Host</option><option value="projector">Projector</option><option value="presenter">Remote</option>
             </select>
-            <PairButton pair={pair}/>
+            {recovery}<PairButton pair={pair}/>
             {mode!=="projector"&&<details className="show-tools"><summary>Host tools</summary><div><ThemePicker id={sessionId} value={session.live_environment} onSave={live_environment=>setSession(old=>old?{...old,live_environment}:old)}/>
               {!pair.phone&&pair.url&&<button onClick={pair.copy}>Copy remote link</button>}
               <button onClick={()=>command(session.show_crowd?"mute":"unmute")}>Reactions {session.show_crowd?"on":"off"}</button>

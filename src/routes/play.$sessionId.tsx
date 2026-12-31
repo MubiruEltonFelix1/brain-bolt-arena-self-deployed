@@ -1,3 +1,4 @@
+import {roster,useBatch} from "@/components/live/EventOps";
 import {QuestionView} from "@/components/live/QuestionView"
 import {settings} from "@/components/hosting/model"
 import {Environment,EventMark} from "@/components/live/Environment";
@@ -69,6 +70,7 @@ export const Route = createFileRoute("/play/$sessionId")({
 
 
 type Session = {
+  recovery_version?:number;round_reset?:number;
   live_controls?:unknown;
   live_environment?:unknown;
   show_crowd?:boolean;
@@ -326,11 +328,10 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     if (!identity) return;
     const read=++readVersion.current
     const revision=roomVersion.current
-    const { data: s, error: sErr } = await supabase
-      .from("sessions")
-      .select("id,code,status,show_crowd,live_environment,live_controls,current_question_index,current_question_started_at,current_question_revealed,team_mode,game_mode,question_order,quiz_id,league_id,paused_at,time_added_ms,quiz:quizzes(time_per_question,title),branding:branding_profiles(id,owner_principal_id,organization_name,logo_url,primary_color,secondary_color)")
-      .eq("id", sessionId)
-      .maybeSingle<Session>();
+    const snapshot=(extra:string)=>supabase.from("sessions").select(extra+"id,code,status,show_crowd,live_environment,live_controls,current_question_index,current_question_started_at,current_question_revealed,team_mode,game_mode,question_order,quiz_id,league_id,paused_at,time_added_ms,quiz:quizzes(time_per_question,title),branding:branding_profiles(id,owner_principal_id,organization_name,logo_url,primary_color,secondary_color)").eq("id",sessionId).maybeSingle<Session>()
+    let response=await snapshot("recovery_version,round_reset,")
+    if(response.error?.code==="42703")response=await snapshot("")
+    const {data:s,error:sErr}=response
     if(read!==readVersion.current)return
     if (sErr) { setLoadFailed(true); return; }
     if (!s) { setLoadFailed(true); return; }
@@ -360,9 +361,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     }));
     if (mappedQs.length) setQuestions(mappedQs);
 
-    const { data: all } = await supabase
-      .from("participants").select("id,nickname,score,streak,confidence_streak,team_id,avatar_id,joined_at")
-      .eq("session_id", sessionId).order("score", { ascending: false }).order("joined_at", { ascending: true }).returns<Participant[]>();
+    const all = await roster(sessionId);
     if (all) {
       setParticipants(all as Participant[]);
       const mine = (all as Participant[]).find((p) => p.id === identity.id);
@@ -430,6 +429,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     if (mine) setMe((prev) => prev ? mergeSeats([prev], [mine])[0] : mine);
   }, loadState);
 
+  const parseBatch=useBatch(session);
   const { status: connStatus, recovered: connRecovered, stalled: connStalled } = useLiveChannel({
     enabled: !!identity,
     name: `session:${sessionId}`,
@@ -441,6 +441,14 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         )
         .on("broadcast", { event: "game:join" }, onLobbyJoin)
         .on("broadcast", { event: "lobby:appearance" }, onLobbyJoin)
+        .on("broadcast",{event:"game:batch"}, msg=>{
+          const batch=parseBatch(msg)
+          if(!batch)return
+          setParticipants(prev=>prev.map(batch.update))
+          setMe(prev=>prev?batch.update(prev):prev)
+          for(const row of batch.answered)seenAnsweredRef.current.add(row[0])
+          setProgress(prev=>({...prev,answered:Math.max(prev.answered,seenAnsweredRef.current.size)}))
+        })
         .on("broadcast", { event: "game:answer_row" }, (msg) => countAnsweredEvent(msg))
         // game:answer — optimistic single-seat delta for the scoreboard and my
         // own row. NO full refetch: with N players each answering, a full
@@ -510,6 +518,12 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
 
   const orderedQuestionIds = session?.question_order ?? questions.map((q) => q.id);
   const currentIdx = session?.current_question_index ?? -1;
+  const nextArt=questions.find(q=>q.id===orderedQuestionIds[currentIdx+1])?.image_url
+  useEffect(()=>{
+    if(!nextArt || session?.status!=="active" || (navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData)return
+    const id=setTimeout(()=>{const img=new Image();img.fetchPriority="low";img.src=nextArt},Math.random()*2000)
+    return ()=>clearTimeout(id)
+  },[nextArt,session?.status])
   const currentQId = currentIdx >= 0 && currentIdx < orderedQuestionIds.length ? orderedQuestionIds[currentIdx] : null;
   const currentQuestion = currentQId ? questions.find((q) => q.id === currentQId) : null;
   const revealed = !!session?.current_question_revealed;
@@ -547,6 +561,18 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
   const myCurrentAnswer = currentQId ? myAnswers.find((a) => a.question_id === currentQId) : null;
   const hasAnswered = !!myCurrentAnswer || selectedIndex !== null;
 
+  const lastRecovery=useRef<{version:number;reset:number}|null>(null)
+  useEffect(()=>{
+    if(session?.recovery_version==null)return
+    const prev=lastRecovery.current
+    lastRecovery.current={version:session.recovery_version,reset:session.round_reset??0}
+    if(!prev||prev.version===session.recovery_version)return
+    if(prev.reset!==session.round_reset){
+      setMyAnswers([]);progressQidRef.current=null;seenAnsweredRef.current.clear()
+    }
+    const timer=setTimeout(()=>void loadState(),Math.random()*650)
+    return ()=>clearTimeout(timer)
+  },[session?.recovery_version,session?.round_reset,loadState])
   // Reset per-round local state whenever the host moves to a new question
   useEffect(() => {
     setSelectedIndex(null);
@@ -557,7 +583,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
     setConfidenceStage("answer");
     setPendingConfidenceAnswer(null);
     setProgress({ answered: 0, total: 0 });
-  }, [currentQId]);
+  }, [currentQId,session?.round_reset]);
 
   // Snapshot previous ranks before a new round (so reveal shows movement)
   useEffect(() => {
@@ -597,7 +623,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
       }
     });
     return () => { cancelled = true; };
-  }, [currentQId, sessionId, session?.status, participants.length, connStatus]);
+  }, [currentQId, sessionId, session?.status, participants.length, connStatus,session?.round_reset]);
 
   // When round revealed: fetch result + correct index
   useEffect(() => {
@@ -1083,7 +1109,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         {bannerSection && <SectionHeader key={bannerSection.id} title={bannerSection.title} />}
 
         {session.status === "active" && currentQuestion && !revealed && !hasAnswered && (
-          <QuestionIntro key={currentQuestion.id} active={!inIntro} remainingSec={remainingSec} answerProgress={remaining/timeLimitMs}
+          <QuestionIntro key={currentQuestion.id+"-"+session.round_reset} active={!inIntro} remainingSec={remainingSec} answerProgress={remaining/timeLimitMs}
             variant="player"
             questionText={currentQuestion.text}
             questionType={currentQuestion.question_type}
@@ -1104,7 +1130,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
           gameMode === "confidence_level" &&
           (confidenceStage === "confidence" || (confidenceStage === null && pendingConfidenceAnswer)) ? (
             <ConfidencePlayer
-              key={currentQuestion.id + "-" + confidenceStage}
+              key={currentQuestion.id + "-" + confidenceStage+"-"+session.round_reset}
               answerLabel={describeAnswer(pendingConfidenceAnswer, currentQuestion.options)}
               paused={timing.isPaused}
               onChangeAnswer={() => {
@@ -1163,7 +1189,7 @@ function PlayScreen({ onConn }: { onConn: (c: ConnInfo) => void }) {
         {session.status === "active" && currentQuestion && revealed && roundResult && (
           <>{session.show_crowd&&<Reactions session={sessionId} seat={identity.id} token={identity.secretToken} round={currentIdx} />}
           <RoundRevealView
-            key={currentQuestion.id}
+            key={currentQuestion.id+"-"+session.round_reset}
             confidence={gameMode==="confidence_level"}
             responseMs={myCurrentAnswer?.response_ms??pick?.ms}
             timeLimitMs={timeLimitMs}

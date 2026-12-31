@@ -1,3 +1,4 @@
+import {EventMonitor} from "@/components/live/EventOps";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Hourglass, Radio, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -84,6 +85,7 @@ export function LiveSessionsSection() {
 
   return (
     <div className="space-y-6">
+      <EventMonitor/>
       <Toolbar>
         <Segmented
           ariaLabel="Filter by status"
