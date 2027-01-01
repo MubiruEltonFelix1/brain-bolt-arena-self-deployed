@@ -1,5 +1,7 @@
-import {Readiness} from "@/components/live/EventOps";
-import { ScanLine } from "lucide-react";
+import { cover } from "@/lib/arena-discovery";
+import { STARTER_TEMPLATES } from "@/lib/quiz/templates";
+import { Readiness } from "@/components/live/EventOps";
+import { ScanLine, LibraryBig, Sparkles, Plus } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -13,6 +15,8 @@ import { SessionReport } from "./Report";
 import "./hosting.css";
 type Quiz = { id: string; title: string; question_count?: number; time_per_question: number };
 type Props = {
+  initialSearch?: { quiz?: string; panel?: string; starter?: string };
+  prepare: (index: number) => Promise<string | undefined>;
   owner: string;
   quizzes: Quiz[];
   profiles: { id: string; organization_name: string }[];
@@ -58,9 +62,18 @@ export function HostWorkspace(props: Props) {
       }
     },
   });
-  const [tab, change] = useState(0);
+  const [tab, change] = useState(
+    props.initialSearch?.panel === "history"
+      ? 1
+      : props.initialSearch?.panel === "settings"
+        ? 2
+        : 0,
+  );
+  const [starter, choose] = useState(
+    STARTER_TEMPLATES.findIndex((t) => t.id === props.initialSearch?.starter),
+  );
   const [run, report] = useState<Run>();
-  const [quiz, pick] = useState("");
+  const [quiz, pick] = useState(props.initialSearch?.quiz ?? "");
   const [draft, setDraft] = useState<Settings>();
   const [edit, setEdit] = useState<Settings>();
   const [filter, search] = useState("");
@@ -69,10 +82,10 @@ export function HostWorkspace(props: Props) {
   const [term, find] = useState("");
   const [saving, saveBusy] = useState(false);
   const [limit, more] = useState(25);
-  const current =
-    props.quizzes.find((q) => q.id === quiz) ??
-    props.quizzes.find((q) => q.question_count) ??
-    props.quizzes[0];
+  const current = quiz
+    ? props.quizzes.find((q) => q.id === quiz)
+    : (props.quizzes.find((q) => q.question_count) ?? props.quizzes[0]);
+  const sample = starter >= 0 ? STARTER_TEMPLATES[starter] : undefined;
   const saved = { ...(prefs.data ?? base), auto: false };
   const editing = tab === 2;
   const config = (editing ? edit : draft) ?? saved;
@@ -132,6 +145,7 @@ export function HostWorkspace(props: Props) {
       config.custom.source &&
       asset(config.custom.source, config.custom.photo)) ||
     preset(config.theme);
+  const artwork = !editing && current ? cover(current.id, current.title) : banner;
   const canRepeat = (s: Run) => !s.league_id && props.quizzes.some((q) => q.id === s.quiz_id);
   const title = (s: Run) => s.quizzes?.title || "Session " + s.code;
   const runs = (history.data ?? []).filter(
@@ -245,7 +259,16 @@ export function HostWorkspace(props: Props) {
           Scan remote QR
         </Link>
       </nav>
-      {!run && <h1>{tabs[tab]}</h1>}
+      {!run && (
+        <div className="flex items-center justify-between gap-3">
+          <h1>{tabs[tab]}</h1>
+          {tab === 0 && (
+            <Link to="/hosting" search={{ panel: "guide" }}>
+              Quick setup →
+            </Link>
+          )}
+        </div>
+      )}
       {tab === 1 ? (
         run ? (
           <SessionReport
@@ -280,78 +303,143 @@ export function HostWorkspace(props: Props) {
           {prefs.isError && (
             <button onClick={() => prefs.refetch()}>Saved settings unavailable · Retry</button>
           )}
+          {!editing && quiz && !current && !props.busy && (
+            <button onClick={() => pick("")}>Selected quiz unavailable · Use another quiz</button>
+          )}
+          <div
+            className="hub-cover"
+            style={{
+              backgroundImage: "linear-gradient(90deg,#040518ee,#04051a33),url(" + artwork + ")",
+            }}
+          >
+            <small>
+              {editing
+                ? "FUTURE GAMES"
+                : current
+                  ? current.question_count +
+                    " questions · " +
+                    current.time_per_question +
+                    "s per round"
+                  : "FROM YOUR LIBRARY"}
+            </small>
+            <h2>{editing ? "Your hosting setup" : current?.title || "Choose a quiz to begin"}</h2>
+            {!editing &&
+              (current ? (
+                <Dialog open={open} onOpenChange={toggle}>
+                  <div className="launch-row">
+                    <DialogTrigger>Change quiz</DialogTrigger>
+                    <button
+                      className="primary"
+                      disabled={launchLocked}
+                      onClick={() => props.launch(current.id, config)}
+                    >
+                      {props.busy ? "Preparing…" : "Launch quiz →"}
+                    </button>
+                  </div>
+                  <DialogContent className="hub hub-picker" aria-describedby={undefined}>
+                    <DialogTitle>Choose a quiz</DialogTitle>
+                    <input
+                      placeholder="Search your library"
+                      value={term}
+                      onChange={(e) => find(e.target.value)}
+                    />
+                    <div>
+                      {props.quizzes
+                        .filter((q) => q.title.toLowerCase().includes(term.toLowerCase()))
+                        .map((q) => (
+                          <button
+                            className="hr"
+                            key={q.id}
+                            onClick={() => {
+                              pick(q.id);
+                              toggle(false);
+                              find("");
+                            }}
+                          >
+                            {q.title}
+                            <small>{q.question_count} questions</small>
+                          </button>
+                        ))}
+                      <Link to="/dashboard">Open Library →</Link>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              ) : (
+                <>
+                  <Link to="/create">Create quiz →</Link>
+                  <button disabled={props.busy} onClick={props.sample}>
+                    Try sample quiz
+                  </button>
+                </>
+              ))}
+          </div>
+
+          {!editing && (
+            <>
+              <div className="quick-host">
+                <Link to="/dashboard">
+                  <LibraryBig />
+                  My library
+                </Link>
+                <Link to="/create">
+                  <Sparkles />
+                  Create with Bolt AI
+                </Link>
+                <Link to="/create" search={{ blank: true }}>
+                  <Plus />
+                  Start from scratch
+                </Link>
+              </div>
+              <div className="hr">
+                <h2>Ready to play</h2>
+                <Link to="/hosting" search={{ panel: "guide" }}>
+                  First game? Take a walkthrough →
+                </Link>
+              </div>
+              <div className="starter-strip">
+                {STARTER_TEMPLATES.map((t, i) => (
+                  <button
+                    key={t.id}
+                    style={{
+                      backgroundImage:
+                        "linear-gradient(transparent,#070715ed),url(" + cover(t.id, t.name) + ")",
+                    }}
+                    aria-pressed={starter === i}
+                    onClick={() => choose(starter === i ? -1 : i)}
+                  >
+                    {t.name}
+                    <small>{t.tag}</small>
+                  </button>
+                ))}
+              </div>
+              {sample && (
+                <section>
+                  <h2>{sample.name}</h2>
+                  <p>{sample.description}</p>
+                  <button
+                    className="primary mt-3"
+                    disabled={props.busy || props.locked}
+                    onClick={async () => {
+                      const id = await props.prepare(starter);
+                      if (id) {
+                        pick(id);
+                        choose(-1);
+                        window.scrollTo(0, 0);
+                      }
+                    }}
+                  >
+                    Save to library &amp; select
+                  </button>
+                  {props.locked && <Link to="/request-hosting">Check hosting access</Link>}
+                </section>
+              )}
+            </>
+          )}
           <div className="hub-grid">
             <div>
-              <div
-                className="hub-cover"
-                style={{
-                  backgroundImage: "linear-gradient(90deg,#040518ee,#04051a33),url(" + banner + ")",
-                }}
-              >
-                <small>
-                  {editing
-                    ? "FUTURE GAMES"
-                    : current
-                      ? current.question_count +
-                        " questions · " +
-                        current.time_per_question +
-                        "s per round"
-                      : "FROM YOUR LIBRARY"}
-                </small>
-                <h2>
-                  {editing ? "Your hosting setup" : current?.title || "Choose a quiz to begin"}
-                </h2>
-                {!editing &&
-                  (current ? (
-                    <Dialog open={open} onOpenChange={toggle}>
-                      <div className="launch-row">
-                        <DialogTrigger>Change quiz</DialogTrigger>
-                        <button
-                          className="primary"
-                          disabled={launchLocked}
-                          onClick={() => props.launch(current.id, config)}
-                        >
-                          {props.busy ? "Preparing…" : "Launch quiz →"}
-                        </button>
-                      </div>
-                      <DialogContent className="hub hub-picker" aria-describedby={undefined}>
-                        <DialogTitle>Choose a quiz</DialogTitle>
-                        <input
-                          placeholder="Search your library"
-                          value={term}
-                          onChange={(e) => find(e.target.value)}
-                        />
-                        <div>
-                          {props.quizzes
-                            .filter((q) => q.title.toLowerCase().includes(term.toLowerCase()))
-                            .map((q) => (
-                              <button
-                                className="hr"
-                                key={q.id}
-                                onClick={() => {
-                                  pick(q.id);
-                                  toggle(false);
-                                  find("");
-                                }}
-                              >
-                                {q.title}
-                                <small>{q.question_count} questions</small>
-                              </button>
-                            ))}
-                          <Link to="/dashboard">Open Library →</Link>
-                        </div>
-                      </DialogContent>
-                    </Dialog>
-                  ) : (
-                    <>
-                      <Link to="/create">Create quiz →</Link>
-                      <button disabled={props.busy} onClick={props.sample}>
-                        Try sample quiz
-                      </button>
-                    </>
-                  ))}
-              </div>
-              {!editing&&current&&<Readiness key={current.id+banner} id={current.id} art={banner}/>}
+              {!editing && current && (
+                <Readiness key={current.id + banner} id={current.id} art={banner} />
+              )}
               <section>
                 <h2>Environment</h2>
                 <div className="hub-tiles">
@@ -519,7 +607,7 @@ export function HostWorkspace(props: Props) {
                 <button
                   className="primary"
                   disabled={launchLocked}
-                  onClick={() => (editing ? save() : props.launch(current.id, config))}
+                  onClick={() => (editing ? save() : current && props.launch(current.id, config))}
                 >
                   {editing
                     ? saving

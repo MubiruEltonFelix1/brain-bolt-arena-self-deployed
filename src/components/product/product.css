@@ -1,0 +1,187 @@
+.island .island-hero {
+  min-height: clamp(490px, 41vw, 660px);
+}
+.bb-explore {
+  width: min(92%, 1100px);
+  margin: auto;
+  padding-top: 18px;
+}
+.bb-explore h2 {
+  font: 800 23px/1.2 var(--font-sans);
+  letter-spacing: -0.04em;
+}
+.bb-tabs,
+.bb-tabs button,
+.bb-switch,
+.bb-options button,
+.bb-stat,
+.bb-spot li,
+.bb-go {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bb-tabs {
+  padding: 10px 0;
+  border-block: 1px solid #ffffff20;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.bb-tabs button,
+.bb-options button,
+.bb-switch,
+.bb-scene button,
+.bb-go {
+  font-weight: 700;
+  font-size: 14px;
+  border-radius: 11px;
+  padding: 13px 16px;
+  cursor: pointer;
+}
+.bb-options button,
+.bb-switch {
+  width: 100%;
+}
+.bb-switch {
+  display: none;
+}
+:is(.bb-tabs, .bb-options) button:is([aria-pressed="true"], :hover),
+.bb-switch {
+  color: var(--color-volt);
+  background: #21252a;
+}
+.bb-spot {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  align-items: center;
+  gap: 6%;
+  min-height: 78svh;
+  padding: 44px 0;
+}
+.bb-spot h3 {
+  font: 800 clamp(40px, 4vw, 62px)/1.06 var(--font-sans);
+  letter-spacing: -0.055em;
+  margin: 18px 0;
+}
+.bb-spot p {
+  font-size: 17px;
+  line-height: 1.6;
+  color: #bdbdcb;
+}
+.bb-spot ul {
+  margin: 24px 0;
+}
+.bb-spot li {
+  margin: 12px 0;
+  font-size: 15px;
+}
+.bb-go {
+  width: fit-content;
+  justify-content: center;
+  background: #cdff00;
+  color: #090a13;
+}
+.bb-scene {
+  min-height: clamp(400px, 57svh, 620px);
+  border-radius: 24px;
+  padding: 28px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+  background: center/cover;
+  border: 1px solid #ffffff21;
+}
+.bb-scene button,
+.bb-switch {
+  border: 1px solid #ffffff42;
+}
+.bb-scene button {
+  background: #0b1025bb;
+}
+.bb-scene button:hover {
+  border-color: #cdff00;
+}
+.bb-scene b {
+  font: italic clamp(42px, 5vw, 70px) var(--font-display);
+  text-transform: uppercase;
+}
+.bb-scene h4 {
+  font: 800 clamp(21px, 2vw, 30px)/1.2 var(--font-sans);
+  letter-spacing: -0.03em;
+}
+.bb-stat {
+  width: min(100%, 340px);
+  padding: 12px;
+  background: #131425d9;
+  border-radius: 10px;
+  font-weight: 700;
+}
+@media (max-width: 800px) {
+  .bb-tabs {
+    display: none;
+  }
+  .bb-switch {
+    display: flex;
+    margin-top: 7px;
+  }
+  .bb-explore h2 {
+    font-size: 19px;
+  }
+  .bb-explore {
+    padding-top: 6px;
+    font-size: 13px;
+  }
+  .bb-spot {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 24px 0;
+    min-height: 82svh;
+  }
+  .bb-spot h3 {
+    font-size: 35px;
+    margin: 0 0 12px;
+  }
+  .bb-spot p {
+    font-size: 15px;
+  }
+  .bb-spot ul {
+    margin: 14px 0 20px;
+  }
+  .bb-spot li {
+    margin: 7px 0;
+    font-size: 13px;
+  }
+  .bb-scene {
+    padding: 18px;
+    gap: 14px;
+    min-height: 345px;
+  }
+  .bb-go {
+    width: 100%;
+  }
+  .bb-scene b {
+    font-size: 39px;
+  }
+}
+@media (orientation: portrait) {
+  .island .island-scene {
+    object-fit: cover;
+    object-position: center 12%;
+  }
+  .island .island-hero {
+    padding-top: clamp(95px, 30vw, 150px);
+    min-height: clamp(510px, 125vw, 670px);
+  }
+  .island .island-join {
+    padding: 0 0 18px;
+  }
+  .island .island-join h1 {
+    font-size: clamp(39px, 12vw, 65px);
+    margin-bottom: 18px;
+  }
+  .island .island-join form:first-of-type > :is(input, button) {
+    height: 52px;
+  }
+}

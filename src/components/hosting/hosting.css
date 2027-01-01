@@ -267,3 +267,80 @@
 .hub .launch-row .primary:disabled {
   opacity: 0.55;
 }
+.hub > .hub-cover {
+  min-height: clamp(250px, 26vw, 365px);
+  padding: clamp(20px, 4vw, 52px);
+  justify-content: center;
+  overflow-wrap: anywhere;
+}
+.hub > .hub-cover h2 {
+  font-size: clamp(34px, 5.3vw, 74px);
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+.hub .quick-host,
+.hub .starter-strip {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.hub .quick-host a {
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #191922;
+  border-radius: 14px;
+  color: white;
+}
+.quick-host svg {
+  color: #cdff00;
+}
+.quick-host a:nth-child(2) svg {
+  color: #c197ff;
+}
+.quick-host a:last-child svg {
+  color: #55dfff;
+}
+.hub .starter-strip {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 15px 0 22px;
+}
+.hub .starter-strip button {
+  background-size: cover;
+  background-position: center;
+  min-height: 132px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: start;
+  color: white;
+  text-shadow: 0 2px 5px black;
+}
+.hub .starter-strip button[aria-pressed="true"] {
+  outline: 2px solid #cdff00;
+}
+.hub .starter-strip small {
+  color: white;
+}
+@media (max-width: 720px) {
+  .hub .quick-host {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .hub .quick-host a {
+    padding: 12px;
+  }
+  .hub .starter-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hub .starter-strip button {
+    font-size: 14px;
+    padding: 10px;
+  }
+  .hub > .hub-cover {
+    padding-top: 80px;
+    justify-content: end;
+  }
+}

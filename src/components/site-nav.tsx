@@ -189,6 +189,14 @@ export function SiteNav({
           {signedIn && link("/dashboard", "Library", Library)}
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {pathname === "/" && (
+            <button
+              className="hidden min-[365px]:inline-flex md:!hidden whitespace-nowrap border border-white/25 rounded-lg py-2 px-2 text-xs font-bold"
+              onClick={() => (signedIn ? void navigate({ to: "/hosting" }) : signIn("host"))}
+            >
+              Host
+            </button>
+          )}
           {signedIn ? (
             <Link to="/create" className={action + " hidden md:inline-flex"}>
               <Plus size={18} />
@@ -203,7 +211,7 @@ export function SiteNav({
                 type="button"
                 disabled={authPending}
                 onClick={() => signIn("sign-in")}
-                className="min-h-11 px-2 hover:text-volt"
+                className="min-h-11 whitespace-nowrap px-1 hover:text-volt"
               >
                 Sign in
               </button>

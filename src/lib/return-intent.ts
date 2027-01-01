@@ -3,7 +3,7 @@
 // The bug this replaces: every sign-in redirect passed a bare `next` string
 // that defaulted to `/dashboard`. The homepage nav links, the host shell and
 // the profile page all dropped the destination entirely, so a player who
-// clicked "Host" while looking at a Game PIN came back to the dashboard  - 
+// clicked "Host" while looking at a Game PIN came back to the dashboard  -
 // the wrong page, with the session deep-link gone.
 //
 // Design rules:
@@ -85,7 +85,7 @@ const ALLOWED_DESTINATIONS: readonly RegExp[] = [
  * Returns the path only when it is a known internal route, otherwise `null`
  * so the caller can fall back to its own default. Rejects: non-strings,
  * control characters, protocol-relative and scheme-absolute URLs, backslash
- * separators, and queries or fragments except the exact My Arena link.
+ * separators, and queries or fragments except explicitly supported internal selections.
  */
 export function sanitizeReturnPath(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
@@ -95,7 +95,15 @@ export function sanitizeReturnPath(raw: unknown): string | null {
   // `//host` is protocol-relative and `/\host` is normalized to `//host` by
   // several browsers. Neither is an internal route.
   if (raw.startsWith("//") || raw.startsWith("/\\")) return null;
-  // Only this literal dashboard destination may carry a query.
+  // Retain only recognized product selections across a sign-in.
+  if (raw === "/create" || raw === "/create?blank=true") return raw;
+  if (
+    /^\/hosting\?(panel=(history|settings|guide)|starter=(icebreaker|knowledge-check|trivia-rounds|speed-blitz))$/.test(
+      raw,
+    )
+  )
+    return raw;
+  if (new RegExp(`^/hosting[?]quiz=${UUID}$`).test(raw)) return raw;
   if (raw === "/arena?tab=me") return raw;
   if (raw.includes("?") || raw.includes("#")) return null;
   if (!ALLOWED_DESTINATIONS.some((re) => re.test(raw))) return null;
@@ -105,7 +113,11 @@ export function sanitizeReturnPath(raw: unknown): string | null {
 /** Internal path of the current location, or "" when unavailable. */
 export function currentInternalPath(): string {
   if (typeof window === "undefined") return "";
-  return sanitizeReturnPath(window.location.pathname) ?? "";
+  return (
+    sanitizeReturnPath(window.location.pathname + window.location.search) ??
+    sanitizeReturnPath(window.location.pathname) ??
+    ""
+  );
 }
 
 /** Where to send a user who has no usable intent. */
@@ -169,9 +181,10 @@ export function rememberReturnIntent({ path, reason }: RememberArgs): string | n
     // `randomUUID` needs a secure context. It is absent on a plain-HTTP LAN
     // origin, and a throw here would take down the click handler that called
     // us, so fall back rather than fail the sign-in flow.
-    id: typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+    id:
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
   });
   return safe;
 }

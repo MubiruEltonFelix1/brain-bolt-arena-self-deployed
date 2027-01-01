@@ -91,7 +91,7 @@ export default function Rehearsal(props: Props) {
     );
   return <Room {...props} slides={query.data} />;
 }
-function Room({
+export function Room({
   quiz,
   config,
   exit,
