@@ -1,3 +1,4 @@
+import { PlayOptions } from "@/components/product/PlayOptions";
 import { Explore } from "@/components/product/Explore";
 import "@fontsource/lilita-one/latin-400.css";
 import { ArrowRight } from "lucide-react";
@@ -163,102 +164,7 @@ function Landing() {
           </div>
         </section>
         <Explore />
-        <div className="max-w-4xl mx-auto px-5 py-10 space-y-10">
-          {/* Everything below the PIN is secondary: equal, compact, tappable rows. */}
-          <section
-            aria-labelledby="more-ways"
-            className="space-y-3 animate-float [animation-delay:60ms]"
-          >
-            <h2
-              id="more-ways"
-              className="font-mono text-[10px] uppercase tracking-widest text-foreground/60"
-            >
-              More ways to play
-            </h2>
-            <ul className="grid sm:grid-cols-3 gap-2">
-              <PlayTile
-                to="/arena"
-                accent="volt"
-                title="Arena"
-                body="Play solo at your own pace and chase your best score."
-              />
-              <PlayTile
-                to="/training"
-                accent="cyan-jolt"
-                title="Training"
-                body="Explore the formats and practice both game modes."
-              />
-              <PlayTile
-                to="/leagues"
-                accent="pink-shock"
-                title="Leagues"
-                body="Register once, play every matchday, climb the season table."
-              />
-            </ul>
-          </section>
-
-          <section
-            aria-labelledby="how-it-works"
-            className="space-y-3 animate-float [animation-delay:90ms]"
-          >
-            <h2
-              id="how-it-works"
-              className="font-mono text-[10px] uppercase tracking-widest text-foreground/60"
-            >
-              How it works
-            </h2>
-            <ol className="grid grid-cols-3 gap-2">
-              {[
-                ["01", "Host shows a PIN"],
-                ["02", "You join on any device"],
-                ["03", "Answer fast, score higher"],
-              ].map(([n, text]) => (
-                <li key={n} className="rounded-2xl bg-card border border-border p-3">
-                  <span className="block font-display text-2xl italic text-volt leading-none">
-                    {n}
-                  </span>
-                  <span className="mt-2 block text-xs text-foreground/70 leading-snug">{text}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          <section
-            aria-labelledby="host-your-own"
-            className="rounded-2xl border border-border bg-card p-5 space-y-3 animate-float [animation-delay:120ms]"
-          >
-            <div>
-              <h2 id="host-your-own" className="font-display text-2xl italic uppercase">
-                Host your own game
-              </h2>
-              <p className="text-sm text-foreground/60 mt-1">
-                Build a quiz in minutes, or let AI draft it from a topic or document.
-              </p>
-            </div>
-            {signedIn ? (
-              <Link
-                to="/dashboard"
-                className="flex min-h-12 w-full items-center justify-center border-2 border-volt text-volt font-display text-lg uppercase italic hover:bg-volt hover:text-background transition-colors"
-              >
-                Go to your quizzes
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => startSignIn("host")}
-                className="flex min-h-12 w-full items-center justify-center border-2 border-volt text-volt font-display text-lg uppercase italic hover:bg-volt hover:text-background transition-colors"
-              >
-                Sign in to host
-              </button>
-            )}
-            <Link
-              to="/request-hosting"
-              className="block text-center min-h-11 pt-2 font-mono text-[10px] uppercase tracking-widest text-foreground/50 hover:text-volt"
-            >
-              Need hosting access? Request it →
-            </Link>
-          </section>
-        </div>
+        <PlayOptions signedIn={signedIn} onSignIn={() => startSignIn("host")} />
       </main>
     </div>
   );
@@ -335,46 +241,5 @@ function LeagueCodeEntry() {
         </p>
       )}
     </form>
-  );
-}
-
-const TILE_ACCENT = {
-  volt: { bar: "bg-volt", text: "text-volt", hover: "hover:border-volt" },
-  "cyan-jolt": { bar: "bg-cyan-jolt", text: "text-cyan-jolt", hover: "hover:border-cyan-jolt" },
-  "pink-shock": { bar: "bg-pink-shock", text: "text-pink-shock", hover: "hover:border-pink-shock" },
-} as const;
-
-/** One secondary way to play: the whole row is the link. */
-function PlayTile({
-  to,
-  accent,
-  title,
-  body,
-}: {
-  to: "/arena" | "/training" | "/leagues";
-  accent: keyof typeof TILE_ACCENT;
-  title: string;
-  body: string;
-}) {
-  const a = TILE_ACCENT[accent];
-  return (
-    <li>
-      <Link
-        to={to}
-        className={`group flex items-center gap-4 rounded-2xl bg-card border border-border p-4 transition-colors ${a.hover} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt`}
-      >
-        <span aria-hidden="true" className={`h-10 w-1.5 shrink-0 skew-x-[-12deg] ${a.bar}`} />
-        <span className="min-w-0 flex-1">
-          <span className="block font-display text-xl italic uppercase leading-none">{title}</span>
-          <span className="mt-1 block text-sm text-foreground/60">{body}</span>
-        </span>
-        <span
-          aria-hidden="true"
-          className={`font-mono text-sm ${a.text} transition-transform group-hover:translate-x-0.5`}
-        >
-          →
-        </span>
-      </Link>
-    </li>
   );
 }

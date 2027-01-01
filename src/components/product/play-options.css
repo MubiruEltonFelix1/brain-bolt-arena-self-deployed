@@ -1,0 +1,290 @@
+.play-options {
+  width: min(92%, 1100px);
+  margin: 0 auto;
+  padding: 32px 0 68px;
+  border-top: 1px solid #ffffff20;
+  color: #fff;
+}
+.play-options h2 {
+  font: 800 clamp(25px, 2.25vw, 36px)/1.15 var(--font-sans);
+  letter-spacing: -0.05em;
+}
+.play-paths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 22px 0 12px;
+}
+.play-paths li {
+  --glow: #ba95ff;
+  --ink: #281855;
+  --lit: #7542dc;
+}
+.play-paths li:nth-child(2) {
+  --glow: #71e9ff;
+  --ink: #06304c;
+  --lit: #0082b0;
+}
+.play-paths li:nth-child(3) {
+  --glow: #ffbf65;
+  --ink: #481930;
+  --lit: #cf5632;
+}
+.play-path {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  position: relative;
+  isolation: isolate;
+  border-radius: 20px;
+  overflow: hidden;
+  padding: 24px;
+  min-height: 224px;
+  height: 100%;
+  background: radial-gradient(ellipse at 95% 30%, var(--lit), transparent 72%), var(--ink);
+  box-shadow: inset 0 0 0 1px #ffffff20;
+}
+.play-path:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: repeating-radial-gradient(
+    circle at 84% 35%,
+    transparent 0 25px,
+    #ffffff29 26px,
+    transparent 27px 38px
+  );
+  mask-image: linear-gradient(100deg, transparent 10%, black);
+}
+.play-path img {
+  position: absolute;
+  z-index: -1;
+  right: -1%;
+  top: 1%;
+  width: 48%;
+  max-width: 168px;
+  transform: rotate(8deg);
+  filter: drop-shadow(0 10px 10px #02041655);
+}
+.play-path > svg:first-child {
+  color: var(--glow);
+}
+.play-path strong,
+.play-host h2 {
+  font: italic 400 clamp(34px, 3.1vw, 50px)/1.12 var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+.play-path > span {
+  max-width: 68%;
+  text-shadow: 0 2px 8px #06052188;
+}
+.play-path span span {
+  display: block;
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.path-arrow {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  background: #08081a80;
+  border-radius: 50%;
+  padding: 7px;
+  width: 36px;
+  height: 36px;
+}
+.play-path:is(:hover, :focus-visible) .path-arrow {
+  background: #cdff00;
+  color: #080811;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .play-path img {
+    transition: transform 0.25s ease;
+  }
+  .play-path:is(:hover, :focus-visible) img {
+    transform: translateY(-4px) rotate(-3deg) scale(1.04);
+  }
+}
+.play-help {
+  margin: 0 0 18px;
+}
+.play-help summary,
+.play-help li,
+.play-host div,
+.play-host a,
+.play-host button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.play-help summary {
+  cursor: pointer;
+  padding: 19px 0;
+  font-weight: 700;
+  list-style: none;
+}
+.play-help summary::-webkit-details-marker {
+  display: none;
+}
+.play-help summary svg:last-child {
+  margin-left: auto;
+}
+.play-help[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.play-help ol {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(3, 1fr);
+  font-size: 14px;
+  color: #d7d8ea;
+}
+.play-help svg {
+  flex: none;
+  color: #cdff00;
+}
+.play-help button {
+  font-weight: 700;
+  color: #cdff00;
+  min-height: 46px;
+  cursor: pointer;
+}
+.play-host {
+  background:
+    linear-gradient(90deg, #051627 0%, #051627f2 37%, #05162700 88%),
+    url(/island.webp) right center/cover;
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 1px #ffffff20;
+  padding: clamp(24px, 3.2vw, 52px);
+}
+.play-host p {
+  max-width: min(55%, 440px);
+  color: #d6dfea;
+  margin: 14px 0 22px;
+  line-height: 1.55;
+}
+.play-host div {
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+.play-host a,
+.play-host button {
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 46px;
+  cursor: pointer;
+}
+.play-primary {
+  background: #cdff00;
+  color: #071022;
+  padding: 10px 18px;
+  border-radius: 11px;
+}
+.play-host a:hover,
+.play-host button:hover {
+  text-decoration: underline;
+}
+@media (min-width: 901px) {
+  .play-path strong {
+    display: block;
+    font-size: clamp(27px, 2.95vw, 38px);
+    font-weight: 800;
+    transform: scaleX(0.82);
+    transform-origin: left;
+  }
+  .play-path span span {
+    min-height: 2.9em;
+  }
+}
+@media (max-width: 900px) {
+  .play-options {
+    padding: 24px 0 100px;
+  }
+  .play-paths {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin: 18px 0 4px;
+  }
+  .play-path {
+    min-height: 120px;
+    padding: 18px 40px 18px 29%;
+    justify-content: center;
+    border-radius: 16px;
+  }
+  .play-path:before {
+    transform: scaleX(-1);
+  }
+  .play-path {
+    background: radial-gradient(ellipse at 5% 45%, var(--lit), transparent 60%), var(--ink);
+  }
+  .play-path img {
+    left: 0;
+    top: 50%;
+    width: 28%;
+    max-width: 124px;
+    transform: translateY(-50%) rotate(-6deg);
+  }
+  .play-path:is(:hover, :focus-visible) img {
+    transform: translateY(-50%);
+  }
+  .play-path > svg:first-child {
+    display: none;
+  }
+  .play-path > span {
+    max-width: 100%;
+  }
+  .play-path strong {
+    font-size: 30px;
+  }
+  .play-path span span {
+    font-size: 13px;
+    margin-top: 5px;
+  }
+  .path-arrow {
+    right: 10px;
+    bottom: auto;
+    width: 29px;
+    height: 29px;
+    padding: 5px;
+  }
+  .play-help ol {
+    grid-template-columns: 1fr;
+  }
+  .play-help summary {
+    font-size: 14px;
+    gap: 8px;
+  }
+  .play-host {
+    background-image:
+      linear-gradient(90deg, #061325f5, #061325ba 53%, #06132510),
+      linear-gradient(0deg, #061325 5%, transparent 76%), url(/island.webp);
+    padding: 23px;
+  }
+  .play-host h2 {
+    max-width: 66%;
+    font-size: 34px;
+  }
+  .play-host p {
+    font-size: 14px;
+    max-width: 80%;
+    margin: 12px 0;
+  }
+}
+@media (max-width: 480px) {
+  .play-host div {
+    display: grid;
+    gap: 2px;
+  }
+  .play-host a,
+  .play-host button {
+    justify-content: center;
+  }
+  .play-host p {
+    max-width: 100%;
+  }
+}
