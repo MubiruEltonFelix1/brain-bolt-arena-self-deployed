@@ -40,6 +40,9 @@ import { toastError } from "@/lib/errors";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/create")({
+  validateSearch: (s: Record<string, unknown>): { blank?: boolean } => ({
+    blank: s.blank === true || undefined,
+  }),
   component: CreateQuiz,
 });
 
@@ -103,7 +106,7 @@ function CreateQuiz() {
   const { user } = useAuthUser();
 
   const [csvMode, setCsvMode] = useState(false);
-  const [source, setSource] = useState<SourceId | null>(null);
+  const [source, setSource] = useState<SourceId | null>(Route.useSearch().blank ? "blank" : null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
   // Shared / AI brief state

@@ -1,8 +1,10 @@
+import { Library } from "./product/Library";
+import type { Book as Quiz } from "@/lib/library";
 import { BarakaEditor } from "./admin/BarakaEditor";
 import { feature } from "@/lib/baraka";
 import { useBrandingProfiles } from "@/hooks/use-branding-profiles";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { HostShell } from "@/components/host-shell";
@@ -27,15 +29,13 @@ import { QuestionInbox } from "@/components/quiz/question-inbox";
 import { HostWorkspace } from "./hosting/HostWorkspace";
 import type { Settings } from "./hosting/model";
 import { initial } from "./live/environment-config";
-type Quiz = {
-  id: string;
-  title: string;
-  description: string | null;
-  time_per_question: number;
-  created_at: string;
-  question_count?: number;
-};
-export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
+export function QuizWorkspace({
+  mode,
+  initialSearch,
+}: {
+  initialSearch?: { quiz?: string; panel?: string; starter?: string };
+  mode: "host" | "library";
+}) {
   const hosting = mode === "host";
   const {
     user,
@@ -53,28 +53,42 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [seedingSample, setSeedingSample] = useState(false);
   const [loadingQuizzes, setLoadingQuizzes] = useState(true);
-  const [search, setSearch] = useState("");
+  const latest = useRef(0);
+  const [ready, setReady] = useState("");
 
-  async function load() {
-    if (!user) return;
-    const { data, error } = await supabase
-      .from("quizzes")
-      .select("id,title,description,time_per_question,created_at,questions(count)")
-      .eq("owner_principal_id", user.id)
-      .is("archived_at", null)
-      .order("created_at", { ascending: false });
-    setLoadingQuizzes(false);
-    if (error) {
-      toastError(error, { context: "load quizzes", retry: load });
-      return;
-    }
-    setQuizzes(
-      ((data as Array<Quiz & { questions: { count: number }[] }> | null) ?? []).map((q) => ({
-        ...q,
-        question_count: q.questions?.[0]?.count ?? 0,
-      })),
-    );
-  }
+  const owner = user?.id;
+  const load = useCallback(
+    async function load() {
+      if (!owner) return;
+      const token = ++latest.current;
+      const all: Quiz[] = [];
+      for (let offset = 0; ; offset += 250) {
+        const request = supabase
+          .from("quizzes")
+          .select(
+            "id,title,description,time_per_question,created_at,archived_at,arena_publication_status,arena_category,play_count,questions(count)",
+          )
+          .eq("owner_principal_id", owner)
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(offset, offset + 249);
+        const { data, error } = await (hosting ? request.is("archived_at", null) : request);
+        if (token !== latest.current) return;
+        if (error) {
+          setLoadingQuizzes(false);
+          toastError(error, { context: "load quizzes", retry: load });
+          return;
+        }
+        const batch = data as unknown as Array<Quiz & { questions: { count: number }[] }>;
+        all.push(...batch.map((q) => ({ ...q, question_count: q.questions?.[0]?.count ?? 0 })));
+        if (batch.length < 250) break;
+      }
+      setReady(owner);
+      setQuizzes(all);
+      setLoadingQuizzes(false);
+    },
+    [owner, hosting],
+  );
 
   async function archiveQuiz(quizId: string, title: string) {
     if (
@@ -86,10 +100,13 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
     const { error } = await supabase
       .from("quizzes")
       .update({ archived_at: new Date().toISOString() } as never)
-      .eq("id", quizId);
+      .eq("id", quizId)
+      .eq("owner_principal_id", user!.id)
+      .select("id")
+      .single();
     if (error) return toastError(error, { context: "archive quiz" });
-    toast.success("Quiz deleted");
-    setQuizzes((qs) => qs.filter((q) => q.id !== quizId));
+    toast.success("Archived to Trash");
+    await load();
   }
 
   async function duplicateQuiz(quizId: string) {
@@ -101,7 +118,7 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
       toastError(error, { context: "duplicate quiz", fallback: "Couldn't duplicate quiz." });
       return;
     }
-    setQuizzes((qs) => [quiz, ...qs]);
+    await load();
     toast.success(`Duplicated "${quiz.title}"`, {
       action: {
         label: "Edit",
@@ -127,8 +144,11 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
   }
 
   useEffect(() => {
-    load(); /* eslint-disable-next-line */
-  }, [user?.id]);
+    setQuizzes([]);
+    setReady("");
+    setLoadingQuizzes(true);
+    void load();
+  }, [load]);
 
   async function startSession(quizId: string, opts: Settings) {
     if (!user) return;
@@ -252,32 +272,36 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
     navigate({ to: "/host/$sessionId", params: { sessionId: data.id } });
   }
 
-  const filteredQuizzes = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return quizzes;
-    return quizzes.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) || (item.description ?? "").toLowerCase().includes(q),
-    );
-  }, [quizzes, search]);
-
-  const hasSpotlight = !hosting && !!user && !hostLoading && isAdmin;
-  const showSpotlight =
-    hasSpotlight &&
-    `${feature.title} Spotlight fan challenge music`
-      .toLowerCase()
-      .includes(search.trim().toLowerCase());
-  const total = quizzes.length + Number(hasSpotlight);
-  const visible = filteredQuizzes.length + Number(showSpotlight);
-
+  const hasSpotlight = !!user && !hostLoading && isAdmin;
+  const active = quizzes.filter((q) => !q.archived_at);
+  async function prepare(index: number) {
+    if (!user || seedingSample || !canHost) return;
+    setSeedingSample(true);
+    try {
+      const { quizId, error } = await createQuizFromTemplate(user.id, STARTER_TEMPLATES[index]);
+      if (!quizId || error) {
+        toastError(error, { context: "prepare starter" });
+        return;
+      }
+      await load();
+      toast.success("Saved to your Library");
+      return quizId;
+    } catch {
+      toast.error("Could not prepare the template.");
+    } finally {
+      setSeedingSample(false);
+    }
+  }
   if (hosting)
     return (
-      <HostShell title="Host" path="/hosting">
+      <HostShell title="Host">
         {user && (
           <HostWorkspace
-            key={user.id}
+            key={user.id + JSON.stringify(initialSearch)}
+            initialSearch={initialSearch}
+            prepare={prepare}
             owner={user.id}
-            quizzes={quizzes}
+            quizzes={ready === user.id ? active : []}
             profiles={brands.data?.profiles ?? []}
             locked={!canHost || hostLoading || brands.isLoading}
             busy={!!creatingId || seedingSample || loadingQuizzes}
@@ -300,147 +324,56 @@ export function QuizWorkspace({ mode }: { mode: "host" | "library" }) {
     );
   return (
     <HostShell title="Library" path="/dashboard">
-      <div className="max-w-5xl mx-auto px-4 sm:px-8 py-8 space-y-6">
-        <header className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="font-display text-4xl sm:text-5xl italic uppercase">
-              My library
-              <span className="text-volt">.</span>
-            </h1>
-            <p className="text-sm text-foreground/65 mt-2">Edit, copy or archive your quizzes.</p>
-          </div>
-          <Link to="/hosting" className="text-volt font-semibold">
-            Host a game →
-          </Link>
-        </header>
-        {canHost && <QuestionInbox quizzes={quizzes} onAccepted={() => void load()} />}
-
-        {loadingQuizzes ? (
-          <SkeletonList rows={3} height="h-24" />
-        ) : total === 0 ? (
-          <EmptyState
-            eyebrow="Library"
-            title="Build your first quiz"
-            body="Quizzes are the source of every BrainBolt match. Create one from a template, paste questions, or let AI draft it — then start a live session and share the game code."
-          >
-            <button
-              onClick={() => navigate({ to: "/create" })}
-              className="bg-volt text-background font-display text-lg px-6 py-3 skew-cta active:scale-95"
-            >
-              CREATE A QUIZ
-            </button>
-            <button
-              type="button"
-              disabled={seedingSample}
-              onClick={() => void trySampleQuiz()}
-              className="border border-volt/40 text-volt px-5 py-3 font-mono text-xs uppercase hover:bg-volt/10 transition-colors disabled:opacity-50"
-            >
-              {seedingSample ? "Creating..." : "Try 5-Q sample quiz"}
-            </button>
-            <Link
-              to="/arena"
-              className="border border-border px-6 py-3 font-mono text-xs uppercase hover:border-volt hover:text-volt transition-colors"
-            >
-              See example challenges
-            </Link>
-          </EmptyState>
-        ) : (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <p className="font-mono text-xs uppercase text-foreground/50">
-                {visible} of {total} quiz
-                {total === 1 ? "" : "zes"}
-              </p>
-              {(hasSpotlight || total > 2 || search) && (
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Filter quizzes..."
-                  aria-label="Filter quizzes"
-                  className="w-full sm:w-64 bg-card border border-border px-3 py-2 font-mono text-xs focus:outline-none focus:border-volt"
-                />
-              )}
-            </div>
-            {hasSpotlight && (
-              <div hidden={!showSpotlight}>
-                <BarakaEditor key={user.id} library />
-              </div>
+      {loadingQuizzes ? (
+        <SkeletonList rows={3} height="h-24" />
+      ) : user && ready !== user.id ? (
+        <button onClick={() => void load()}>Reload quizzes</button>
+      ) : (
+        user && (
+          <>
+            <Library
+              key={user.id}
+              owner={user.id}
+              books={quizzes}
+              copy={duplicateQuiz}
+              archive={archiveQuiz}
+              busy={duplicatingId}
+              reload={load}
+              spotTitle={feature.title}
+              spotlight={hasSpotlight ? <BarakaEditor key={user.id} library /> : null}
+              inbox={canHost && <QuestionInbox quizzes={active} onAccepted={() => void load()} />}
+            />
+            {!quizzes.length && !hasSpotlight && (
+              <EmptyState
+                eyebrow="Library"
+                title="Build your first quiz"
+                body="Quizzes are the source of every BrainBolt match. Create one from a template, paste questions, or let AI draft it — then start a live session and share the game code."
+              >
+                <button
+                  onClick={() => navigate({ to: "/create" })}
+                  className="bg-volt text-background font-display text-lg px-6 py-3 skew-cta active:scale-95"
+                >
+                  CREATE A QUIZ
+                </button>
+                <button
+                  type="button"
+                  disabled={seedingSample}
+                  onClick={() => void trySampleQuiz()}
+                  className="border border-volt/40 text-volt px-5 py-3 font-mono text-xs uppercase hover:bg-volt/10 transition-colors disabled:opacity-50"
+                >
+                  {seedingSample ? "Creating..." : "Try 5-Q sample quiz"}
+                </button>
+                <Link
+                  to="/arena"
+                  className="border border-border px-6 py-3 font-mono text-xs uppercase hover:border-volt hover:text-volt transition-colors"
+                >
+                  See example challenges
+                </Link>
+              </EmptyState>
             )}
-            {visible === 0 ? (
-              <div className="border border-border bg-card p-6 text-center font-mono text-xs uppercase text-foreground/50">
-                No quizzes match &ldquo;{search}&rdquo;
-              </div>
-            ) : (
-              <div className="grid gap-3">
-                {filteredQuizzes.map((q) => (
-                  <QuizCard
-                    key={q.id}
-                    quiz={q}
-                    onDuplicate={() => duplicateQuiz(q.id)}
-                    onDelete={() => archiveQuiz(q.id, q.title)}
-                    duplicating={duplicatingId === q.id}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+          </>
+        )
+      )}
     </HostShell>
-  );
-}
-
-function QuizCard({
-  quiz,
-  onDuplicate,
-  onDelete,
-  duplicating,
-}: {
-  quiz: Quiz;
-  onDuplicate: () => void;
-  onDelete: () => void;
-  duplicating: boolean;
-}) {
-  return (
-    <div className="bg-card rounded-2xl p-5 flex flex-col gap-4 md:flex-row md:items-center">
-      <div className="flex-1 min-w-0">
-        <Link
-          to="/quizzes/$id"
-          params={{ id: quiz.id }}
-          className="font-bold text-lg break-words hover:text-volt"
-        >
-          {quiz.title}
-        </Link>
-        <p className="font-mono text-xs uppercase text-foreground/40 mt-1">
-          {quiz.question_count ?? 0} questions · {quiz.time_per_question}s/round
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Link
-          to="/quizzes/$id"
-          params={{ id: quiz.id }}
-          className="rounded-xl bg-volt text-background font-bold px-5 py-2"
-        >
-          Edit
-        </Link>
-        <button
-          type="button"
-          onClick={onDuplicate}
-          disabled={duplicating}
-          title="Duplicate quiz"
-          className="border border-border px-3 py-2.5 font-mono text-xs uppercase text-foreground/70 hover:border-volt hover:text-volt transition-colors disabled:opacity-40"
-        >
-          {duplicating ? "..." : "Copy"}
-        </button>
-        <button
-          onClick={onDelete}
-          title="Archive quiz"
-          aria-label="Archive quiz"
-          className="border border-border px-3 py-2.5 font-mono text-xs uppercase text-foreground/60 hover:border-pink-shock hover:text-pink-shock transition-colors"
-        >
-          Archive
-        </button>
-      </div>
-    </div>
   );
 }

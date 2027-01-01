@@ -1,3 +1,4 @@
+import { Explore } from "@/components/product/Explore";
 import "@fontsource/lilita-one/latin-400.css";
 import { ArrowRight } from "lucide-react";
 import { GameScanner } from "@/components/game-scanner";
@@ -161,6 +162,7 @@ function Landing() {
             <LeagueCodeEntry />
           </div>
         </section>
+        <Explore />
         <div className="max-w-4xl mx-auto px-5 py-10 space-y-10">
           {/* Everything below the PIN is secondary: equal, compact, tappable rows. */}
           <section
